@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: vale-dos-dados
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: ROOM_CODE
+        sync: false
+      - key: NODE_VERSION
+        value: "22"

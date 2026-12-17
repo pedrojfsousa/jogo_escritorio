@@ -1,0 +1,54 @@
+import { MAP_H, MAP_W, TILE } from './constants';
+
+export interface Rect { x: number; y: number; w: number; h: number }
+export type ZoneId = 'dashboards' | 'mina' | 'processos' | 'vibecoding' | 'design' | 'central';
+export interface Zone { id: ZoneId; name: string; rect: Rect; open: boolean; sign?: { x: number; y: number } }
+
+/** Retângulo em tiles → px de mundo. */
+const t = (x: number, y: number, w: number, h: number): Rect => ({ x: x * TILE, y: y * TILE, w: w * TILE, h: h * TILE });
+/** Centro de um tile em px de mundo. */
+const c = (x: number, y: number) => ({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE });
+
+const walls: Rect[] = [
+  // borda
+  t(0, 0, MAP_W, 1), t(0, MAP_H - 1, MAP_W, 1), t(0, 0, 1, MAP_H), t(MAP_W - 1, 0, 1, MAP_H),
+  // zonas fechadas à esquerda (Mina em cima, Processos embaixo)
+  t(1, 7, 12, 1), t(1, 22, 12, 1),
+  // zonas fechadas à direita (Vibecoding e Design)
+  t(26, 1, 1, 28), t(27, 14, 12, 1),
+  // sala de reunião (porta embaixo, no tile x=19)
+  t(15, 2, 9, 1), t(15, 2, 1, 7), t(23, 2, 1, 7), t(15, 8, 4, 1), t(20, 8, 4, 1),
+];
+
+const plots: { id: number; x: number; y: number }[] = [];
+[12, 14].forEach((ty) => [3, 5, 7, 9, 11].forEach((tx) => plots.push({ id: plots.length, ...c(tx, ty) })));
+
+export const MAP = {
+  walls,
+  zones: [
+    { id: 'dashboards', name: 'Plantação de Dashboards', rect: t(1, 8, 13, 14), open: true },
+    { id: 'central', name: 'Escritório Central', rect: t(14, 1, 12, 28), open: true },
+    { id: 'mina', name: 'Mina de Dados', rect: t(1, 1, 12, 6), open: false, sign: c(6, 8) },
+    { id: 'processos', name: 'Pântano dos Processos', rect: t(1, 23, 12, 6), open: false, sign: c(6, 21) },
+    { id: 'vibecoding', name: 'Laboratório de Vibecoding', rect: t(27, 1, 12, 13), open: false, sign: c(25, 7) },
+    { id: 'design', name: 'Ateliê de Design', rect: t(27, 15, 12, 14), open: false, sign: c(25, 22) },
+  ] as Zone[],
+  plots,
+  meetingRoom: t(16, 3, 7, 5),
+  board: c(19, 12),
+  directorDoor: c(22, 20),
+  spawn: c(19, 16),
+};
+
+export function isInside(r: Rect, x: number, y: number): boolean {
+  return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+}
+
+/** Círculo (x,y,radius) encosta em alguma parede? */
+export function collides(x: number, y: number, radius: number): boolean {
+  return walls.some((w) => {
+    const nx = Math.max(w.x, Math.min(x, w.x + w.w));
+    const ny = Math.max(w.y, Math.min(y, w.y + w.h));
+    return (x - nx) ** 2 + (y - ny) ** 2 < radius * radius;
+  });
+}

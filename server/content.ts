@@ -1,0 +1,119 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DAY_END_MIN, DAY_START_MIN, DAYS } from '../shared/constants';
+import { emptyStats, type Stats } from './state';
+
+export interface MissionTemplate {
+  id: string; type: 'harvest' | 'meeting'; title: string; description: string;
+  perPlayer?: number; deadlineMin: number; mudancinhaText: string; fromDay?: number;
+}
+export interface EventTemplate { kind: 'email-meeting'; title: string; texts: string[] }
+export interface AwardTemplate { id: string; title: string; description: string; stat: keyof Stats }
+export interface FallbackAward { title: string; description: string }
+
+export interface Content {
+  missions: MissionTemplate[];
+  events: EventTemplate[];
+  headlines: string[];
+  dashboards: string[];
+  awards: AwardTemplate[];
+  fallbackAwards: FallbackAward[];
+}
+
+function read(dir: string, file: string): unknown {
+  const full = path.join(dir, file);
+  if (!fs.existsSync(full)) throw new Error(`Arquivo de conteúdo faltando: ${file}`);
+  try {
+    return JSON.parse(fs.readFileSync(full, 'utf8'));
+  } catch (e) {
+    throw new Error(`Arquivo de conteúdo inválido: ${file} (${(e as Error).message})`);
+  }
+}
+
+type Obj = Record<string, unknown>;
+const fail = (file: string, i: number | null, msg: string): never => {
+  throw new Error(`Arquivo de conteúdo inválido: ${file}${i === null ? '' : `, item #${i + 1}`}: ${msg}`);
+};
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+
+function list(data: unknown, file: string): unknown[] {
+  if (!Array.isArray(data) || data.length === 0) fail(file, null, 'precisa ser uma lista com pelo menos um item');
+  return data as unknown[];
+}
+function obj(v: unknown, file: string, i: number): Obj {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) fail(file, i, 'precisa ser um objeto { ... }');
+  return v as Obj;
+}
+function text(o: Obj, key: string, file: string, i: number): string {
+  if (!isText(o[key])) fail(file, i, `campo "${key}" precisa ser um texto não vazio`);
+  return o[key] as string;
+}
+function texts(data: unknown, file: string): string[] {
+  return list(data, file).map((v, i) => (isText(v) ? v : fail(file, i, 'precisa ser um texto não vazio')));
+}
+
+const STATS = Object.keys(emptyStats());
+
+function missions(data: unknown): MissionTemplate[] {
+  const F = 'missions.json';
+  const out = list(data, F).map((v, i): MissionTemplate => {
+    const o = obj(v, F, i);
+    const type = o.type;
+    if (type !== 'harvest' && type !== 'meeting') fail(F, i, 'campo "type" precisa ser "harvest" ou "meeting"');
+    const d = o.deadlineMin;
+    if (typeof d !== 'number' || !Number.isInteger(d) || d < DAY_START_MIN || d > DAY_END_MIN) {
+      fail(F, i, `campo "deadlineMin" precisa ser um número entre ${DAY_START_MIN} (9h) e ${DAY_END_MIN} (18h)`);
+    }
+    if (o.perPlayer !== undefined && (typeof o.perPlayer !== 'number' || !(o.perPlayer > 0))) fail(F, i, 'campo "perPlayer" precisa ser um número maior que 0');
+    if (o.fromDay !== undefined && (!Number.isInteger(o.fromDay) || (o.fromDay as number) < 1 || (o.fromDay as number) > DAYS)) {
+      fail(F, i, `campo "fromDay" precisa ser um número de 1 a ${DAYS}`);
+    }
+    return {
+      id: text(o, 'id', F, i), type: type as MissionTemplate['type'], title: text(o, 'title', F, i),
+      description: text(o, 'description', F, i), mudancinhaText: text(o, 'mudancinhaText', F, i),
+      deadlineMin: d as number, perPlayer: o.perPlayer as number | undefined, fromDay: o.fromDay as number | undefined,
+    };
+  });
+  for (const kind of ['harvest', 'meeting'] as const) {
+    if (!out.some((m) => m.type === kind && (m.fromDay ?? 1) === 1)) fail(F, null, `precisa de pelo menos uma missão do tipo "${kind}" disponível no dia 1`);
+  }
+  return out;
+}
+
+function events(data: unknown): EventTemplate[] {
+  const F = 'events.json';
+  return list(data, F).map((v, i) => {
+    const o = obj(v, F, i);
+    if (o.kind !== 'email-meeting') fail(F, i, 'campo "kind" precisa ser "email-meeting"');
+    if (!Array.isArray(o.texts) || o.texts.length === 0 || !o.texts.every(isText)) fail(F, i, 'campo "texts" precisa ser uma lista de falas (textos)');
+    return { kind: 'email-meeting', title: text(o, 'title', F, i), texts: o.texts as string[] };
+  });
+}
+
+function awardsFile(data: unknown): { awards: AwardTemplate[]; fallback: FallbackAward[] } {
+  const F = 'awards.json';
+  if (typeof data !== 'object' || data === null) fail(F, null, 'precisa ser um objeto { "awards": [...], "fallback": [...] }');
+  const d = data as Obj;
+  const awards = list(d.awards, F).map((v, i): AwardTemplate => {
+    const o = obj(v, F, i);
+    if (!STATS.includes(o.stat as string)) fail(F, i, `campo "stat" precisa ser um destes: ${STATS.join(', ')}`);
+    return { id: text(o, 'id', F, i), title: text(o, 'title', F, i), description: text(o, 'description', F, i), stat: o.stat as keyof Stats };
+  });
+  const fallback = list(d.fallback, `${F} (fallback)`).map((v, i) => {
+    const o = obj(v, `${F} (fallback)`, i);
+    return { title: text(o, 'title', `${F} (fallback)`, i), description: text(o, 'description', `${F} (fallback)`, i) };
+  });
+  return { awards, fallback };
+}
+
+export function loadContent(dir = 'content'): Content {
+  const aw = awardsFile(read(dir, 'awards.json'));
+  return {
+    missions: missions(read(dir, 'missions.json')),
+    events: events(read(dir, 'events.json')),
+    headlines: texts(read(dir, 'headlines.json'), 'headlines.json'),
+    dashboards: texts(read(dir, 'dashboards.json'), 'dashboards.json'),
+    awards: aw.awards,
+    fallbackAwards: aw.fallback,
+  };
+}

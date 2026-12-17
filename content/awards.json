@@ -1,0 +1,19 @@
+{
+  "awards": [
+    { "id": "jardineiro", "title": "Jardineiro(a) de KPI", "description": "Colheu mais dashboards do que a diretoria consegue ignorar.", "stat": "harvests" },
+    { "id": "regador", "title": "Regador(a) de Dashboard Alheio", "description": "Cuidou do trabalho dos outros como se fosse seu. Ninguém agradeceu.", "stat": "wateredOthers" },
+    { "id": "curador", "title": "Curador(a) de Dashboards que Ninguém Abre", "description": "Deixou mais dashboards murcharem. Pelo menos foi honesto(a).", "stat": "withered" },
+    { "id": "alinhamento", "title": "Mestre do Alinhamento", "description": "Esteve em todas as reuniões. Alinhadíssimo(a).", "stat": "meetings" },
+    { "id": "email", "title": "Podia Ser um E-mail", "description": "Mandou mais mensagens no chat do que uma thread de 'Re: Re: Fwd:'.", "stat": "chats" },
+    { "id": "engajamento", "title": "Gerente de Engajamento", "description": "Distribuiu emojis como quem distribui feedback positivo.", "stat": "emotes" },
+    { "id": "faxina", "title": "Analista de Governança de Dados", "description": "Limpou o que os outros deixaram murchar.", "stat": "cleared" },
+    { "id": "plantador", "title": "Visionário(a) de Roadmap", "description": "Plantou mais ideias do que conseguiu colher.", "stat": "plants" }
+  ],
+  "fallback": [
+    { "title": "Participação Especial no Standup", "description": "Disse 'sem impedimentos' e foi embora." },
+    { "title": "Câmera Desligada de Ouro", "description": "Estava lá. Provavelmente." },
+    { "title": "Guardião(ã) do Backlog", "description": "Deixou tudo para a próxima sprint™." },
+    { "title": "Especialista em 'Vou Verificar'", "description": "Vai verificar e te retorna." },
+    { "title": "Embaixador(a) do Cafezinho", "description": "Manteve o moral do time com cafeína." }
+  ]
+}

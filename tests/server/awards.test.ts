@@ -1,0 +1,41 @@
+import { describe, it, expect } from 'vitest';
+import { computeAwards } from '../../server/awards';
+import { loadContent } from '../../server/content';
+import { emptyStats, type ServerPlayer, type Stats } from '../../server/state';
+
+const content = loadContent();
+const mk = (name: string, stats: Partial<Stats> = {}): ServerPlayer => ({
+  id: name, name, avatar: 0, x: 0, y: 0, dir: 'down', moving: false, connected: true, isHost: false, frozen: false,
+  inventory: [], socketId: null, token: null, stats: { ...emptyStats(), ...stats }, emotesToday: 0, holdingMeeting: false,
+});
+
+describe('computeAwards', () => {
+  it('cada um de 5 jogadores recebe exatamente um prêmio, sem títulos repetidos', () => {
+    const ps = [mk('A', { harvests: 5 }), mk('B', { harvests: 4, meetings: 2 }), mk('C', { chats: 9 }), mk('D'), mk('E')];
+    const aw = computeAwards(ps, content.awards, content.fallbackAwards);
+    expect(aw).toHaveLength(5);
+    expect(new Set(aw.map((a) => a.playerId)).size).toBe(5);
+    expect(new Set(aw.map((a) => a.title)).size).toBe(5);
+  });
+  it('quem tem mais harvests leva "Jardineiro(a) de KPI"', () => {
+    const aw = computeAwards([mk('A', { harvests: 1 }), mk('B', { harvests: 3 })], content.awards, content.fallbackAwards);
+    expect(aw.find((a) => a.title === 'Jardineiro(a) de KPI')!.playerName).toBe('B');
+  });
+  it('empate vai para quem entrou primeiro', () => {
+    const aw = computeAwards([mk('A', { harvests: 2 }), mk('B', { harvests: 2 })], content.awards, content.fallbackAwards);
+    expect(aw.find((a) => a.title === 'Jardineiro(a) de KPI')!.playerName).toBe('A');
+  });
+  it('jogador com stats zeradas recebe prêmio de fallback', () => {
+    const aw = computeAwards([mk('A')], content.awards, content.fallbackAwards);
+    expect(content.fallbackAwards.map((f) => f.title)).toContain(aw[0].title);
+  });
+  it('1 jogador → 1 prêmio', () => {
+    expect(computeAwards([mk('A', { emotes: 3 })], content.awards, content.fallbackAwards)).toHaveLength(1);
+  });
+  it('se faltar fallback, ainda dá um prêmio genérico distinto', () => {
+    const ps = [mk('A'), mk('B'), mk('C')];
+    const aw = computeAwards(ps, content.awards, [{ title: 'Só um', description: '' }]);
+    expect(aw).toHaveLength(3);
+    expect(new Set(aw.map((a) => a.title)).size).toBe(3);
+  });
+});

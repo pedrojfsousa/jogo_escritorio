@@ -1,0 +1,145 @@
+import Phaser from 'phaser';
+import { AVATAR_COUNT } from '../shared/constants';
+
+/** Paletas dos bonecos: [cabelo, camisa, calça, pele]. */
+export const AVATARS: [number, number, number, number][] = [
+  [0x3b2417, 0x3f7fd9, 0x2f3542, 0xf1c27d],
+  [0xd9a441, 0xe0566b, 0x3d3d6b, 0xffdbac],
+  [0x111111, 0x2bb673, 0x4a3b2a, 0x8d5524],
+  [0xa83232, 0xf2c94c, 0x2f3542, 0xf1c27d],
+  [0x6b4f2a, 0x9b59b6, 0x22313f, 0xc68642],
+  [0xe8e8e8, 0x16a085, 0x5b4636, 0xffdbac],
+  [0x2c1a0e, 0xff8c42, 0x1f2a44, 0xe0ac69],
+  [0x7d3cff, 0x34495e, 0x6b6b6b, 0xf1c27d],
+];
+
+type G = Phaser.GameObjects.Graphics;
+const px = (g: G, color: number, x: number, y: number, w: number, h: number, alpha = 1) => {
+  g.fillStyle(color, alpha);
+  g.fillRect(x, y, w, h);
+};
+
+function make(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: G) => void) {
+  if (scene.textures.exists(key)) return;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  draw(g);
+  g.generateTexture(key, w, h);
+  g.destroy();
+}
+
+/** Ruído determinístico para salpicar pixels. */
+function specks(g: G, color: number, seed: number, n: number, size = 32) {
+  let s = seed;
+  for (let i = 0; i < n; i++) {
+    s = (s * 9301 + 49297) % 233280;
+    const x = Math.floor((s / 233280) * size);
+    s = (s * 9301 + 49297) % 233280;
+    const y = Math.floor((s / 233280) * size);
+    px(g, color, x, y, 2, 2);
+  }
+}
+
+function drawAvatar(g: G, i: number, dir: 'down' | 'up' | 'left' | 'right') {
+  const [hair, shirt, pants, skin] = AVATARS[i];
+  px(g, 0x000000, 8, 28, 16, 3, 0.25); // sombra
+  px(g, pants, 11, 23, 4, 6); px(g, pants, 17, 23, 4, 6);
+  px(g, 0x222222, 11, 28, 4, 2); px(g, 0x222222, 17, 28, 4, 2);
+  px(g, shirt, 9, 14, 14, 10);
+  px(g, skin, 7, 15, 2, 7); px(g, skin, 23, 15, 2, 7);
+  px(g, skin, 10, 3, 12, 11);
+  px(g, hair, 9, 1, 14, 5);
+  if (dir === 'up') {
+    px(g, hair, 9, 1, 14, 12);
+  } else if (dir === 'down') {
+    px(g, hair, 9, 3, 2, 6); px(g, hair, 21, 3, 2, 6);
+    px(g, 0x1b1b1b, 13, 8, 2, 2); px(g, 0x1b1b1b, 17, 8, 2, 2);
+    px(g, 0xc0392b, 15, 11, 2, 1);
+  } else if (dir === 'left') {
+    px(g, hair, 17, 3, 6, 8);
+    px(g, 0x1b1b1b, 11, 8, 2, 2);
+  } else {
+    px(g, hair, 9, 3, 6, 8);
+    px(g, 0x1b1b1b, 19, 8, 2, 2);
+  }
+}
+
+/** Gráfico de barras crescendo do canteiro. */
+function bars(g: G, heights: number[], colors: number[]) {
+  heights.forEach((h, k) => px(g, colors[k % colors.length], 7 + k * 5, 22 - h, 4, h));
+}
+
+export function generateTextures(scene: Phaser.Scene): void {
+  make(scene, 'tile-grass', 32, 32, (g) => { px(g, 0x5a9e4b, 0, 0, 32, 32); specks(g, 0x4c8a3f, 7, 10); specks(g, 0x6fb35c, 13, 6); });
+  make(scene, 'tile-grass-dark', 32, 32, (g) => { px(g, 0x3f6e35, 0, 0, 32, 32); specks(g, 0x355d2d, 7, 10); });
+  make(scene, 'tile-floor', 32, 32, (g) => {
+    px(g, 0xc9a46b, 0, 0, 32, 32);
+    [0, 8, 16, 24].forEach((y) => px(g, 0xb08d58, 0, y, 32, 1));
+    px(g, 0xb08d58, 12, 0, 1, 8); px(g, 0xb08d58, 26, 8, 1, 8); px(g, 0xb08d58, 6, 16, 1, 8); px(g, 0xb08d58, 20, 24, 1, 8);
+  });
+  make(scene, 'tile-carpet', 32, 32, (g) => { px(g, 0x6c4a8f, 0, 0, 32, 32); specks(g, 0x7b58a0, 3, 8); });
+  make(scene, 'tile-wall', 32, 32, (g) => {
+    px(g, 0x4b4f63, 0, 0, 32, 32);
+    [0, 8, 16, 24].forEach((y, r) => {
+      px(g, 0x3a3d4d, 0, y, 32, 1);
+      for (let x = r % 2 ? 0 : 8; x < 32; x += 16) px(g, 0x3a3d4d, x, y, 1, 8);
+    });
+    px(g, 0x5c6178, 0, 0, 32, 2);
+  });
+  make(scene, 'plot-empty', 32, 32, (g) => {
+    px(g, 0x6b4423, 2, 4, 28, 24);
+    [9, 15, 21].forEach((y) => px(g, 0x553519, 4, y, 24, 2));
+  });
+  const soil = (g: G) => { px(g, 0x6b4423, 2, 4, 28, 24); px(g, 0x553519, 4, 22, 24, 2); };
+  make(scene, 'plot-growing-0', 32, 32, (g) => { soil(g); [9, 16, 23].forEach((x) => { px(g, 0x7ed957, x, 17, 2, 5); px(g, 0x7ed957, x - 2, 16, 2, 2); }); });
+  make(scene, 'plot-growing-1', 32, 32, (g) => { soil(g); bars(g, [4, 7, 5, 8], [0x7ed957, 0x5ab3e8]); });
+  make(scene, 'plot-growing-2', 32, 32, (g) => { soil(g); bars(g, [8, 12, 9, 14], [0x7ed957, 0x5ab3e8]); });
+  make(scene, 'plot-ready', 32, 32, (g) => {
+    soil(g);
+    px(g, 0xffffff, 5, 5, 1, 18); px(g, 0xffffff, 5, 22, 23, 1);
+    bars(g, [9, 15, 11, 17], [0x3f7fd9, 0xf2c94c, 0xe0566b, 0x2bb673]);
+    px(g, 0xfff6a8, 26, 3, 2, 2); px(g, 0xfff6a8, 3, 2, 2, 2); px(g, 0xffffff, 28, 9, 1, 1);
+  });
+  make(scene, 'plot-withered', 32, 32, (g) => {
+    soil(g);
+    px(g, 0x8a8a7a, 8, 16, 4, 6); px(g, 0x8a8a7a, 10, 14, 4, 3);
+    px(g, 0x8a8a7a, 16, 18, 4, 4); px(g, 0x8a8a7a, 23, 15, 4, 7); px(g, 0x8a8a7a, 25, 13, 4, 3);
+    px(g, 0xdddddd, 3, 5, 1, 6, 0.6); px(g, 0xdddddd, 3, 5, 6, 1, 0.6);
+  });
+  make(scene, 'icon-thirsty', 12, 14, (g) => {
+    px(g, 0x5ab3e8, 5, 0, 2, 2); px(g, 0x5ab3e8, 4, 2, 4, 3); px(g, 0x5ab3e8, 2, 5, 8, 6); px(g, 0x5ab3e8, 3, 11, 6, 2);
+    px(g, 0xffffff, 4, 6, 2, 2);
+  });
+  make(scene, 'board', 32, 40, (g) => {
+    px(g, 0x5b3a1e, 4, 24, 3, 16); px(g, 0x5b3a1e, 25, 24, 3, 16);
+    px(g, 0x8b5a2b, 0, 2, 32, 24); px(g, 0x6e4522, 0, 2, 32, 2);
+    px(g, 0xfaf3dd, 4, 6, 8, 10); px(g, 0xfff3a3, 14, 5, 7, 8); px(g, 0xd6f0ff, 23, 7, 6, 9); px(g, 0xffd6e0, 13, 15, 9, 7);
+    px(g, 0xe74c3c, 7, 6, 2, 2); px(g, 0xe74c3c, 17, 5, 2, 2); px(g, 0xe74c3c, 25, 7, 2, 2);
+  });
+  make(scene, 'sign-obras', 32, 32, (g) => {
+    px(g, 0x5b3a1e, 14, 18, 4, 14);
+    px(g, 0xf39c12, 2, 4, 28, 14);
+    for (let x = 2; x < 30; x += 8) px(g, 0x222222, x, 4, 4, 14);
+    px(g, 0x222222, 2, 4, 28, 1); px(g, 0x222222, 2, 17, 28, 1);
+  });
+  make(scene, 'door', 32, 32, (g) => {
+    px(g, 0x3b2a1a, 4, 0, 24, 32); px(g, 0x5b3a1e, 6, 2, 20, 30);
+    px(g, 0xf2c94c, 21, 16, 3, 3); px(g, 0xd4af37, 9, 5, 14, 5);
+  });
+  make(scene, 'table', 96, 40, (g) => {
+    px(g, 0x000000, 4, 34, 88, 5, 0.2);
+    px(g, 0x7a4a24, 0, 6, 96, 26); px(g, 0x93602f, 0, 6, 96, 4);
+    px(g, 0xffffff, 14, 14, 10, 7); px(g, 0xffffff, 60, 16, 10, 7); px(g, 0x6b4423, 40, 12, 6, 6);
+  });
+  make(scene, 'npc-speaker', 32, 32, (g) => {
+    px(g, 0x000000, 8, 28, 16, 3, 0.25);
+    px(g, 0x222831, 11, 23, 4, 6); px(g, 0x222831, 17, 23, 4, 6);
+    px(g, 0x2c3e50, 9, 14, 14, 10); px(g, 0xffffff, 14, 14, 4, 5); px(g, 0xc0392b, 15, 15, 2, 6);
+    px(g, 0xf1c27d, 10, 3, 12, 11); px(g, 0x7f8c8d, 9, 1, 14, 4);
+    px(g, 0x1b1b1b, 13, 8, 2, 2); px(g, 0x1b1b1b, 17, 8, 2, 2);
+  });
+  for (let i = 0; i < AVATAR_COUNT; i++) {
+    for (const dir of ['down', 'up', 'left', 'right'] as const) {
+      make(scene, `avatar-${i}-${dir}`, 32, 32, (g) => drawAvatar(g, i, dir));
+    }
+  }
+}
