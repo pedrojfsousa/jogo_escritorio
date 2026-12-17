@@ -1,0 +1,32 @@
+[
+  {
+    "id": "acesso",
+    "name": "Solicitar acesso ao sistema",
+    "steps": ["Abrir chamado no portal", "Esperar o gestor aprovar", "Segurança da informação analisa", "TI cria o usuário", "Trocar a senha no primeiro acesso"],
+    "fakes": ["Imprimir, assinar e escanear o pedido", "Mandar mensagem pro colega que tem acesso"]
+  },
+  {
+    "id": "reembolso",
+    "name": "Pedir reembolso",
+    "steps": ["Juntar as notas fiscais", "Preencher a planilha de despesas", "Anexar tudo no sistema", "Gestor aprova", "Financeiro paga no próximo ciclo"],
+    "fakes": ["Aguardar o sistema voltar", "Reenviar porque a nota estava torta"]
+  },
+  {
+    "id": "dashboard-novo",
+    "name": "Aprovar um dashboard novo",
+    "steps": ["Levantar os requisitos com a área", "Desenhar o protótipo", "Validar os números com a fonte", "Apresentar para a diretoria", "Publicar no portal"],
+    "fakes": ["Trocar todas as cores porque o diretor não gostou", "Exportar para Excel antes de abrir"]
+  },
+  {
+    "id": "ferramenta",
+    "name": "Contratar uma ferramenta",
+    "steps": ["Escrever a justificativa", "Pedir três orçamentos", "Jurídico revisa o contrato", "Compras emite o pedido", "TI libera a instalação"],
+    "fakes": ["Usar a versão gratuita até alguém perceber", "Esperar o próximo ano fiscal"]
+  },
+  {
+    "id": "coluna",
+    "name": "Mudar uma coluna no relatório",
+    "steps": ["Receber o pedido por e-mail", "Descobrir quem é dono do relatório", "Alterar a consulta", "Testar com dados reais", "Avisar quem usa o relatório"],
+    "fakes": ["Fazer uma reunião de alinhamento sobre a coluna", "Criar um relatório novo só com essa coluna"]
+  }
+]

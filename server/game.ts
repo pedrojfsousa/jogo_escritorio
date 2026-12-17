@@ -274,6 +274,7 @@ export class Game {
         connected: p.connected, isHost: p.isHost, frozen: p.frozen, inventory: [...p.inventory],
         points: p.points, tokens: Math.floor(p.tokens), tokensMax: p.tokensMax, locked: p.locked,
         bag: p.bag.map((f) => ({ kind: f.kind, name: f.name })),
+        hand: [],
       })),
       plots: s.plots.map((pl) => ({ ...pl })),
       missions: s.missions.map((m) => ({ ...m })),
@@ -292,6 +293,7 @@ export class Game {
       meeting: meetingStatus(s),
       blocks: s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y, ready: b.respawnMs <= 0 })),
       station: { busyBy: s.cleaning?.playerId ?? null },
+      process: null,
       daily: s.daily && s.phase === 'daily' ? { ...s.daily, remainingMs: Math.max(0, s.dailyRemainingMs) } : null,
       ceremony: s.ceremony,
     };

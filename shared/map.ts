@@ -18,6 +18,8 @@ const walls: Rect[] = [
   t(26, 1, 1, 28), t(27, 14, 12, 1),
   // lateral da Mina: a boca fica na coluna 13, linha 6
   t(13, 1, 1, 5),
+  // lateral do Pântano: a boca fica na coluna 13, linha 23
+  t(13, 24, 1, 5),
   // sala de reunião (porta embaixo, no tile x=19)
   t(15, 2, 9, 1), t(15, 2, 1, 7), t(23, 2, 1, 7), t(15, 8, 4, 1), t(20, 8, 4, 1),
 ];
@@ -35,13 +37,15 @@ export const MAP = {
     { id: 'dashboards', name: 'Plantação de Dashboards', rect: t(1, 8, 13, 14), open: true },
     { id: 'central', name: 'Escritório Central', rect: t(14, 1, 12, 28), open: true },
     { id: 'mina', name: 'Mina de Dados', rect: t(1, 1, 12, 6), open: true },
-    { id: 'processos', name: 'Pântano dos Processos', rect: t(1, 23, 12, 6), open: false, sign: c(6, 21) },
+    { id: 'processos', name: 'Pântano dos Processos', rect: t(1, 23, 12, 6), open: true },
     { id: 'vibecoding', name: 'Laboratório de Vibecoding', rect: t(27, 1, 12, 13), open: false, sign: c(25, 7) },
     { id: 'design', name: 'Ateliê de Design', rect: t(27, 15, 12, 14), open: false, sign: c(25, 22) },
   ] as Zone[],
   plots,
   mineBlocks,
   station: c(12, 5),
+  npcs: [c(2, 24), c(2, 27), c(11, 27), c(11, 24)].map((p, id) => ({ id, ...p })),
+  processBoard: c(7, 24),
   meetingRoom: t(16, 3, 7, 5),
   board: c(19, 12),
   directorDoor: c(22, 20),

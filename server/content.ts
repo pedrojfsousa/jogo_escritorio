@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, DAYS } from '../shared/constants';
+import { CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, DAYS, NPC_COUNT, PROCESS_FAKES, PROCESS_STEPS } from '../shared/constants';
 import type { MissionType } from '../shared/types';
 import { emptyStats, type Stats } from './state';
 
@@ -11,6 +11,8 @@ export interface MissionTemplate {
 export interface EventTemplate { kind: 'email-meeting'; title: string; callTexts: string[]; texts: string[] }
 export interface AwardTemplate { id: string; title: string; description: string; stat: keyof Stats }
 export interface FallbackAward { title: string; description: string }
+export interface ProcessTemplate { id: string; name: string; steps: string[]; fakes: string[] }
+export interface NpcTemplate { name: string; lines: string[]; asides: string[] }
 export interface DefectTemplate { id: string; label: string; header: string[]; rows: string[][] }
 
 export interface Content {
@@ -22,6 +24,8 @@ export interface Content {
   fallbackAwards: FallbackAward[];
   defects: DefectTemplate[];
   files: string[];
+  processes: ProcessTemplate[];
+  npcs: NpcTemplate[];
 }
 
 function read(dir: string, file: string): unknown {
@@ -133,6 +137,39 @@ function defects(data: unknown): DefectTemplate[] {
   return out;
 }
 
+const MIN_PROCESSES = 5;
+
+function processes(data: unknown): ProcessTemplate[] {
+  const F = 'processes.json';
+  const textList = (o: Obj, key: string, n: number, i: number): string[] => {
+    const v = o[key];
+    if (!Array.isArray(v) || v.length !== n || !v.every(isText)) fail(F, i, `campo "${key}" precisa ser uma lista com exatamente ${n} textos`);
+    return v as string[];
+  };
+  const out = list(data, F).map((v, i): ProcessTemplate => {
+    const o = obj(v, F, i);
+    const p = { id: text(o, 'id', F, i), name: text(o, 'name', F, i), steps: textList(o, 'steps', PROCESS_STEPS, i), fakes: textList(o, 'fakes', PROCESS_FAKES, i) };
+    const all = [...p.steps, ...p.fakes].map((s) => s.trim());
+    if (new Set(all).size !== all.length) fail(F, i, 'as etapas ("steps" e "fakes") precisam ter textos todos diferentes');
+    return p;
+  });
+  if (out.length < MIN_PROCESSES) fail(F, null, `precisa de pelo menos ${MIN_PROCESSES} processos`);
+  if (new Set(out.map((p) => p.id)).size !== out.length) fail(F, null, 'os "id" dos processos precisam ser diferentes');
+  return out;
+}
+
+function npcs(data: unknown): NpcTemplate[] {
+  const F = 'npcs.json';
+  const out = list(data, F).map((v, i): NpcTemplate => {
+    const o = obj(v, F, i);
+    if (!Array.isArray(o.lines) || o.lines.length === 0 || !o.lines.every(isText)) fail(F, i, 'campo "lines" precisa ser uma lista de falas (textos)');
+    if (!Array.isArray(o.asides) || !o.asides.every(isText)) fail(F, i, 'campo "asides" precisa ser uma lista de falas (pode ser vazia)');
+    return { name: text(o, 'name', F, i), lines: o.lines as string[], asides: o.asides as string[] };
+  });
+  if (out.length !== NPC_COUNT) fail(F, null, `precisa ter exatamente ${NPC_COUNT} personagens`);
+  return out;
+}
+
 export function loadContent(dir = 'content'): Content {
   const aw = awardsFile(read(dir, 'awards.json'));
   return {
@@ -144,5 +181,7 @@ export function loadContent(dir = 'content'): Content {
     fallbackAwards: aw.fallback,
     defects: defects(read(dir, 'defects.json')),
     files: texts(read(dir, 'files.json'), 'files.json'),
+    processes: processes(read(dir, 'processes.json')),
+    npcs: npcs(read(dir, 'npcs.json')),
   };
 }

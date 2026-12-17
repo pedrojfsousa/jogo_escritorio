@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Analista do Financeiro",
+    "lines": ["Aqui a gente faz tudo pelo manual. Qual manual? Esse que eu tenho de cabeça.", "Anota aí, que eu só falo uma vez."],
+    "asides": ["Na verdade a gente pula essa etapa.", "Mas isso só às terças."]
+  },
+  {
+    "name": "Gerente que aprovou o processo em 2019",
+    "lines": ["Esse processo foi desenhado com muito carinho em 2019.", "Está tudo documentado. Em algum lugar."],
+    "asides": ["Ninguém nunca reclamou. Ninguém nunca usou também.", "Era pra ser provisório."]
+  },
+  {
+    "name": "Estagiário que faz tudo de verdade",
+    "lines": ["Oficialmente é assim. Mas quem faz sou eu.", "Posso te mostrar como funciona de verdade?"],
+    "asides": ["Não conta pro gerente.", "Tem um atalho, mas é segredo."]
+  },
+  {
+    "name": "Pessoa que diz 'sempre foi assim'",
+    "lines": ["Sempre foi assim.", "Por que mudar se sempre funcionou? Mais ou menos."],
+    "asides": ["Já tentaram mudar em 2021. Não deu certo.", "Sempre foi assim."]
+  }
+]
