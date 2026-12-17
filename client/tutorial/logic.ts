@@ -1,0 +1,52 @@
+import { INTERACT_RADIUS } from '../../shared/constants';
+import { MAP, isInside } from '../../shared/map';
+import type { Snapshot } from '../../shared/types';
+
+export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mina' | 'pantano';
+export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mina', 'pantano'];
+
+const zoneRect = (id: string) => MAP.zones.find((z) => z.id === id)!.rect;
+
+/** Cartões devidos agora (ainda não vistos), na ordem de TUTORIAL_ORDER. */
+export function dueTutorials(
+  s: Snapshot, me: { x: number; y: number } | null, myId: string | null, seen: ReadonlySet<TutorialId>,
+): TutorialId[] {
+  if (s.phase !== 'day' || s.paused || !me || !myId) return [];
+  const p = s.players.find((x) => x.id === myId);
+  const rules: Record<TutorialId, () => boolean> = {
+    inicio: () => true,
+    plantacao: () => s.plots.some((pl) => Math.hypot(pl.x - me.x, pl.y - me.y) <= INTERACT_RADIUS),
+    tokens: () => !!p && p.tokens < p.tokensMax,
+    reuniao: () => s.missions.some((m) => m.type === 'meeting' && m.status === 'active') && isInside(MAP.meetingRoom, me.x, me.y),
+    convocacao: () => !!s.summon?.calledIds.includes(myId),
+    mina: () => isInside(zoneRect('mina'), me.x, me.y),
+    pantano: () => isInside(zoneRect('processos'), me.x, me.y),
+  };
+  return TUTORIAL_ORDER.filter((id) => !seen.has(id) && rules[id]());
+}
+
+const HOWTO: Record<string, { howTo: string; unit: string }> = {
+  harvest: { howTo: 'Plante, regue e colha na Plantação (segure E nos canteiros)', unit: 'dashboards colhidos' },
+  meeting: { howTo: 'Juntem o time na Sala de Reunião e segurem E', unit: 'reunião' },
+  clean: { howTo: 'Minere na Mina e acerte o defeito na Estação de Limpeza', unit: 'dados limpos' },
+  'clean-harvest': { howTo: 'Regue um canteiro com dados limpos 💎 e colha', unit: 'dashboards com dados limpos' },
+};
+
+export function missionHowTo(type: string): { howTo: string; unit: string } {
+  return HOWTO[type] ?? { howTo: '', unit: 'feitos' };
+}
+
+export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
+  { icon: '📦', label: 'Entregas', desc: 'Missões do quadro que o time concluiu.' },
+  { icon: '💪', label: 'Moral', desc: 'Humor do time. Alta, os tokens de todos recarregam mais rápido.' },
+  { icon: '📊', label: 'Dashboards', desc: 'Dashboards que você colheu.' },
+  { icon: '🎒', label: 'Mochila', desc: 'Arquivos de dados que você carrega (até 3).' },
+  { icon: '📄', label: 'Dado bruto', desc: 'Saiu da Mina. Leve à Estação de Limpeza.' },
+  { icon: '💎', label: 'Dado limpo', desc: 'Regar com ele faz o dashboard crescer 2× e dá bônus.' },
+  { icon: '⚠️', label: 'Dado duvidoso', desc: 'Limpeza errada. Dá para limpar de novo (ou arriscar…).' },
+  { icon: '🗂️', label: 'Processo do dia', desc: 'O fluxo a mapear no Pântano e quantas etapas já estão no quadro.' },
+  { icon: '📝', label: 'Post-its', desc: 'Etapas que você coletou entrevistando. Algumas são falsas!' },
+  { icon: '⭐', label: 'Pontos', desc: 'Seus pontos. A cada 50, seu plano de tokens cresce.' },
+  { icon: '🪙', label: 'Tokens', desc: 'Energia para andar e agir. Parado, recarrega. Zerou? Espere encher.' },
+  { icon: '🔁', label: 'Só uma mudancinha', desc: 'O pedido mudou: a missão ficou maior.' },
+];
