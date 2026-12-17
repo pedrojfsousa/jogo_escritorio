@@ -1,0 +1,132 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { Game } from '../../server/game';
+import { loadContent } from '../../server/content';
+import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
+
+const content = loadContent();
+let g: Game;
+let emit: { toast: ReturnType<typeof vi.fn<(id: string | null, t: string) => void>>; banner: ReturnType<typeof vi.fn<(a: string, b: string) => void>> };
+const join = (name: string) => g.join(name, { code: 'vale', name, avatar: 0 });
+
+function run(ms: number, step = 1000) {
+  for (let t = 0; t < ms; t += step) g.tick(step);
+}
+
+beforeEach(() => {
+  emit = { toast: vi.fn(), banner: vi.fn() };
+  g = new Game({ content, roomCode: 'vale', rng: () => 0.99, emit });
+});
+
+describe('Game', () => {
+  it('sessão completa: 5 dias e 5 dailies, termina em ceremony com 2 prêmios', () => {
+    join('A'); join('B');
+    g.start('A');
+    expect(g.snapshot().phase).toBe('day');
+    expect(g.snapshot().missions.length).toBeGreaterThan(0);
+    run(DAYS * (DAY_REAL_MS + DAILY_MS) + 5000);
+    const s = g.snapshot();
+    expect(s.phase).toBe('ceremony');
+    expect(s.ceremony!.awards).toHaveLength(2);
+  });
+  it('quem aperta start vira host; start fora do lobby é ignorado', () => {
+    join('A'); join('B');
+    g.start('B');
+    g.start('A');
+    const ps = g.snapshot().players;
+    expect(ps.find((p) => p.name === 'B')!.isHost).toBe(true);
+    expect(ps.find((p) => p.name === 'A')!.isHost).toBe(false);
+  });
+  it('só o host pausa; pausado, tick não anda o relógio', () => {
+    join('A'); join('B');
+    g.start('A');
+    g.host('B', 'pause');
+    expect(g.snapshot().paused).toBe(false);
+    g.host('A', 'pause');
+    const before = g.snapshot().minuteOfDay;
+    g.tick(60_000);
+    expect(g.snapshot().minuteOfDay).toBe(before);
+    g.host('A', 'resume');
+    g.tick(60_000);
+    expect(g.snapshot().minuteOfDay).toBeGreaterThan(before);
+  });
+  it('todos desconectam → autoPaused; reconexão retoma', () => {
+    join('A');
+    g.start('A');
+    g.disconnect('A');
+    const before = g.snapshot().minuteOfDay;
+    g.tick(60_000);
+    expect(g.snapshot().minuteOfDay).toBe(before);
+    g.join('A2', { code: 'vale', name: 'A', avatar: 0 });
+    g.tick(60_000);
+    expect(g.snapshot().minuteOfDay).toBeGreaterThan(before);
+  });
+  it('skip-day pelo host leva ao daily com manchete', () => {
+    join('A');
+    g.start('A');
+    g.host('A', 'skip-day');
+    const s = g.snapshot();
+    expect(s.phase).toBe('daily');
+    expect(content.headlines).toContain(s.daily!.headline);
+    expect(s.daily!.remainingMs).toBe(DAILY_MS);
+  });
+  it('missões ativas no fim do dia viram failed', () => {
+    join('A');
+    g.start('A');
+    g.host('A', 'skip-day');
+    expect(g.snapshot().missions.every((m) => m.status !== 'active')).toBe(true);
+    expect(g.snapshot().daily!.failed).toBeGreaterThan(0);
+  });
+  it('reset volta ao lobby mantendo conectados', () => {
+    join('A'); join('B');
+    g.start('A');
+    g.host('A', 'reset');
+    const s = g.snapshot();
+    expect(s.phase).toBe('lobby');
+    expect(s.players).toHaveLength(2);
+    expect(s.moral).toBe(MORAL_START);
+  });
+  it('move de jogador congelado é ignorado; move fora do mapa é limitado', () => {
+    join('A');
+    g.start('A');
+    g.move('A', { x: -500, y: 99999, dir: 'left', moving: true });
+    let p = g.snapshot().players[0];
+    expect(p.x).toBeGreaterThan(0);
+    expect(p.y).toBeLessThan(30 * 32);
+    g.state.players.get(p.id)!.frozen = true;
+    g.move('A', { x: 300, y: 300, dir: 'left', moving: true });
+    p = g.snapshot().players[0];
+    expect(p.x).not.toBe(300);
+  });
+  it('snapshot não expõe socketId nem stats', () => {
+    join('A');
+    const p = g.snapshot().players[0] as unknown as Record<string, unknown>;
+    expect(p.socketId).toBeUndefined();
+    expect(p.stats).toBeUndefined();
+  });
+  it('chat: trim, corta em 140, ignora vazio, conta stats', () => {
+    join('A');
+    expect(g.chat('A', '   ')).toBeNull();
+    const m = g.chat('A', '  ' + 'x'.repeat(200));
+    expect(m!.text).toHaveLength(140);
+    expect(g.state.players.get(m!.playerId)!.stats.chats).toBe(1);
+  });
+  it('emote: índice inválido → null; moral sobe até o limite diário', () => {
+    join('A');
+    g.start('A');
+    expect(g.emote('A', 9)).toBeNull();
+    for (let i = 0; i < 10; i++) g.emote('A', 0);
+    expect(g.snapshot().moral).toBe(MORAL_START + 5);
+  });
+  it('plantar pelo Game manda toast ao jogador', () => {
+    join('A');
+    g.start('A');
+    const pl = g.snapshot().plots[0];
+    g.move('A', { x: pl.x, y: pl.y + 20, dir: 'up', moving: false });
+    g.interact('A', { kind: 'plot', id: 0 });
+    expect(g.snapshot().plots[0].state).toBe('growing');
+    expect(emit.toast).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('plantada'));
+  });
+  it('socket desconhecido não quebra nada', () => {
+    expect(() => { g.move('x', { x: 1, y: 1, dir: 'up', moving: false }); g.interact('x', { kind: 'plot', id: 0 }); g.chat('x', 'oi'); g.host('x', 'pause'); g.meetingHold('x', true); }).not.toThrow();
+  });
+});

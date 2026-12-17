@@ -1,0 +1,199 @@
+import {
+  EMOTE_MORAL_CAP_PER_DAY, EMOTES, EVENT_FREEZE_MS, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
+} from '../shared/constants';
+import type { InteractPayload, JoinPayload, JoinResult, MovePayload } from '../shared/protocol';
+import type { HostAction, Snapshot } from '../shared/types';
+import { computeAwards } from './awards';
+import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
+import type { Content } from './content';
+import { planDayEvent, tickEvents } from './events';
+import { interactPlot, tickFarm } from './farm';
+import { addMoral, dealMissions, meetingStatus, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
+import { claimHost, connectedCount, disconnectPlayer, joinPlayer } from './room';
+import { createInitialState, type ServerPlayer, type ServerState } from './state';
+
+export interface Emitter {
+  toast(playerId: string | null, text: string): void;
+  banner(title: string, text: string): void;
+}
+
+const DIRS = new Set(['up', 'down', 'left', 'right']);
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export class Game {
+  readonly state: ServerState = createInitialState();
+  private readonly content: Content;
+  private readonly roomCode: string;
+  private readonly rng: () => number;
+  private readonly emit: Emitter;
+
+  constructor(opts: { content: Content; roomCode: string; rng?: () => number; emit: Emitter }) {
+    this.content = opts.content;
+    this.roomCode = opts.roomCode;
+    this.rng = opts.rng ?? Math.random;
+    this.emit = opts.emit;
+  }
+
+  private bySocket(socketId: string): ServerPlayer | undefined {
+    for (const p of this.state.players.values()) if (p.socketId === socketId) return p;
+    return undefined;
+  }
+
+  private readonly hooks: ClockHooks = {
+    onDayEnd: (s) => {
+      for (const m of s.missions) {
+        if (m.status === 'active') { m.status = 'failed'; addMoral(s, MORAL_MISSION_FAILED); }
+      }
+      s.event = null;
+      s.eventPlan = null;
+      for (const p of s.players.values()) { p.frozen = false; p.holdingMeeting = false; }
+      const headlines = this.content.headlines;
+      s.daily = {
+        day: s.day,
+        done: s.missions.filter((m) => m.status === 'done').length,
+        failed: s.missions.filter((m) => m.status === 'failed').length,
+        harvests: s.harvestsToday,
+        headline: headlines[Math.floor(this.rng() * headlines.length)],
+      };
+    },
+    onDailyEnd: (s) => this.beginDay(s),
+    onCeremony: (s) => {
+      s.ceremony = {
+        entregas: s.entregas, moral: s.moral,
+        awards: computeAwards([...s.players.values()], this.content.awards, this.content.fallbackAwards),
+      };
+    },
+  };
+
+  private beginDay(s: ServerState): void {
+    s.harvestsToday = 0;
+    s.daily = null;
+    for (const p of s.players.values()) p.emotesToday = 0;
+    dealMissions(s, this.content.missions, this.rng);
+    planDayEvent(s, this.rng);
+  }
+
+  private readonly missionEmit: MissionEmit = ({ kind, mission }) => {
+    if (kind === 'done') this.emit.toast(null, `✅ Missão concluída: ${mission.title}`);
+    else if (kind === 'failed') this.emit.toast(null, `❌ Prazo perdido: ${mission.title}`);
+    else {
+      const t = this.content.missions.find((m) => m.id === mission.templateId);
+      this.emit.banner('🔁 Só uma mudancinha…', t?.mudancinhaText ?? 'O diretor pediu só uma mudancinha.');
+    }
+  };
+
+  join(socketId: string, p: JoinPayload): JoinResult {
+    const r = joinPlayer(this.state, { ...p, socketId }, this.roomCode);
+    if (r.ok) this.state.autoPaused = false;
+    return r;
+  }
+
+  disconnect(socketId: string): void {
+    disconnectPlayer(this.state, socketId);
+    if (this.state.phase !== 'lobby' && connectedCount(this.state) === 0) this.state.autoPaused = true;
+  }
+
+  move(socketId: string, m: MovePayload): void {
+    const p = this.bySocket(socketId);
+    if (!p || p.frozen || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
+    if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
+    p.x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
+    p.y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
+    if (DIRS.has(m.dir)) p.dir = m.dir;
+    p.moving = !!m.moving;
+  }
+
+  start(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (!p || this.state.phase !== 'lobby') return;
+    startSession(this.state);
+    claimHost(this.state, p.id);
+    this.beginDay(this.state);
+  }
+
+  interact(socketId: string, i: InteractPayload): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p || s.phase !== 'day' || s.paused || i?.kind !== 'plot') return;
+    const r = interactPlot(s, p.id, i.id, this.rng, this.content.dashboards, i.expect);
+    if (r.harvested) onHarvest(s);
+    this.emit.toast(p.id, r.message);
+  }
+
+  meetingHold(socketId: string, holding: boolean): void {
+    const p = this.bySocket(socketId);
+    if (p) setMeetingHold(this.state, p.id, !!holding);
+  }
+
+  chat(socketId: string, text: string): { playerId: string; name: string; text: string } | null {
+    const p = this.bySocket(socketId);
+    const t = typeof text === 'string' ? text.trim().slice(0, 140) : '';
+    if (!p || !t) return null;
+    p.stats.chats++;
+    return { playerId: p.id, name: p.name, text: t };
+  }
+
+  emote(socketId: string, i: number): { playerId: string; emoji: string } | null {
+    const p = this.bySocket(socketId);
+    const emoji = EMOTES[i];
+    if (!p || !Number.isInteger(i) || !emoji) return null;
+    p.stats.emotes++;
+    if (this.state.phase === 'day' && p.emotesToday < EMOTE_MORAL_CAP_PER_DAY) {
+      p.emotesToday++;
+      addMoral(this.state, MORAL_EMOTE);
+    }
+    return { playerId: p.id, emoji };
+  }
+
+  host(socketId: string, action: HostAction): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p?.isHost || s.phase === 'lobby') return;
+    if (action === 'pause') s.paused = true;
+    else if (action === 'resume') s.paused = false;
+    else if (action === 'skip-day') skipDay(s, this.hooks);
+    else if (action === 'reset') resetToLobby(s);
+  }
+
+  tick(dtMs: number): void {
+    const s = this.state;
+    if (s.paused || s.autoPaused) return;
+    if (s.phase === 'day') {
+      tickFarm(s, dtMs, () => {
+        addMoral(s, MORAL_WITHERED);
+        this.emit.toast(null, '🥀 Um dashboard murchou e virou "Dashboard que ninguém abre"');
+      });
+      tickMissions(s, dtMs, this.rng, this.missionEmit);
+      tickEvents(s, dtMs, this.content.events, this.rng, (t, x) => this.emit.banner(t, x));
+    }
+    advanceClock(s, dtMs, this.hooks);
+  }
+
+  snapshot(): Snapshot {
+    const s = this.state;
+    const ev = s.event;
+    return {
+      phase: s.phase,
+      paused: s.paused,
+      day: s.day,
+      minuteOfDay: minuteOfDay(s),
+      players: [...s.players.values()].map((p) => ({
+        id: p.id, name: p.name, avatar: p.avatar, x: p.x, y: p.y, dir: p.dir, moving: p.moving,
+        connected: p.connected, isHost: p.isHost, frozen: p.frozen, inventory: [...p.inventory],
+      })),
+      plots: s.plots.map((pl) => ({ ...pl })),
+      missions: s.missions.map((m) => ({ ...m })),
+      entregas: s.entregas,
+      moral: s.moral,
+      event: ev
+        ? {
+            kind: ev.kind, title: ev.title, remainingMs: Math.max(0, ev.remainingMs),
+            text: ev.texts[Math.floor((EVENT_FREEZE_MS - ev.remainingMs) / 5000) % ev.texts.length] ?? '',
+          }
+        : null,
+      meeting: meetingStatus(s),
+      daily: s.daily && s.phase === 'daily' ? { ...s.daily, remainingMs: Math.max(0, s.dailyRemainingMs) } : null,
+      ceremony: s.ceremony,
+    };
+  }
+}

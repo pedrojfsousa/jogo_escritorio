@@ -9,7 +9,7 @@ import { MAP, isInside } from '../../shared/map';
 
 const templates: EventTemplate[] = [{ kind: 'email-meeting', title: 'Reunião', texts: ['bla'] }];
 let s: ServerState;
-let banner: ReturnType<typeof vi.fn>;
+let banner: ReturnType<typeof vi.fn<(title: string, text: string) => void>>;
 
 function players(n: number): ServerPlayer[] {
   return Array.from({ length: n }, (_, i) => {
@@ -19,7 +19,7 @@ function players(n: number): ServerPlayer[] {
   });
 }
 
-beforeEach(() => { s = createInitialState(); startSession(s); banner = vi.fn(); });
+beforeEach(() => { s = createInitialState(); startSession(s); banner = vi.fn<(title: string, text: string) => void>(); });
 
 describe('evento reunião-email', () => {
   it('planDayEvent sorteia dentro da janela', () => {
