@@ -17,7 +17,7 @@ export function addMoral(s: ServerState, delta: number): void {
 const pick = <T>(arr: T[], rng: () => number): T | undefined => arr[Math.floor(rng() * arr.length)];
 
 function toMission(s: ServerState, t: MissionTemplate): Mission {
-  const target = t.type === 'harvest' ? Math.max(2, (t.perPlayer ?? 1) * connectedCount(s)) : 1;
+  const target = t.type === 'meeting' ? 1 : Math.max(2, (t.perPlayer ?? 1) * connectedCount(s));
   return {
     id: `${s.day}-${t.id}`, templateId: t.id, type: t.type, title: t.title, description: t.description,
     target, progress: 0, deadlineMin: t.deadlineMin, status: 'active', mudancinha: false,
@@ -33,12 +33,19 @@ export function dealMissions(s: ServerState, templates: MissionTemplate[], rng: 
   if (h1) chosen.push(h1);
   const m = pick(meetings, rng);
   if (m) chosen.push(m);
-  if (s.day >= 3) {
-    const h2 = pick(harvests.filter((t) => t !== h1), rng);
-    if (h2) chosen.push(h2);
-  }
+  const mine = available.filter((t) => (s.day === 1 ? t.type === 'clean' : t.type === 'clean' || t.type === 'clean-harvest'));
+  const c = pick(mine, rng);
+  if (c) chosen.push(c);
   s.missions = chosen.map((t) => toMission(s, t));
   s.meetingHeldMs = 0;
+}
+
+export function onClean(s: ServerState): void {
+  for (const m of s.missions) if (m.type === 'clean' && m.status === 'active') m.progress++;
+}
+
+export function onCleanHarvest(s: ServerState): void {
+  for (const m of s.missions) if (m.type === 'clean-harvest' && m.status === 'active') m.progress++;
 }
 
 export function onHarvest(s: ServerState): void {
@@ -83,7 +90,7 @@ export function tickMissions(
     if (m.status !== 'active' || m.progress < m.target) continue;
     if (!m.mudancinha && rng() < MUDANCINHA_CHANCE) {
       m.mudancinha = true;
-      if (m.type === 'harvest') m.target += MUDANCINHA_EXTRA;
+      if (m.type !== 'meeting') m.target += MUDANCINHA_EXTRA;
       else m.progress = 0;
       emit({ kind: 'mudancinha', mission: m });
       continue;

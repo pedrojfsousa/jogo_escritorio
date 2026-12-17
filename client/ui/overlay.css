@@ -134,3 +134,17 @@ input.field {
 .podium-step.p1 .podium-block { height: 90px; }
 .podium-step.p2 .podium-block { height: 64px; background: #e3e3e3; }
 .podium-step.p3 .podium-block { height: 44px; background: #e0a96d; }
+
+/* Mina: minijogo de limpeza */
+.clean { width: min(520px, 94vw); text-align: center; }
+.clean-head { font-size: 18px; margin-bottom: 8px; }
+.clean-table { margin: 0 auto 10px; border-collapse: collapse; font-family: monospace; font-size: 14px; background: #fff; }
+.clean-table th, .clean-table td { border: 1px solid #c9b88f; padding: 3px 8px; text-align: left; }
+.clean-table th { background: #e9dcc0; }
+.clean-q { font-weight: 700; margin: 6px 0; }
+.clean-opts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.clean-opts .btn { text-align: left; }
+.clean-time { width: 100%; }
+.clean-msg { min-height: 1.4em; margin-top: 8px; font-weight: 700; }
+.clean-msg.ok { color: var(--good); }
+.clean-msg.bad { color: var(--bad); }

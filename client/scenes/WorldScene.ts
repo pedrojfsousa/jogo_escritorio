@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GROW_MS, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS, MOVE_SEND_HZ, TILE } from '../../shared/constants';
+import { BAG_DATA_MAX, GROW_MS, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS, MOVE_SEND_HZ, TILE } from '../../shared/constants';
 import { MAP, isInside, type Rect } from '../../shared/map';
 import type { Dir, Plot, PlotState, PlayerPublic, Snapshot } from '../../shared/types';
 import { latestSnapshot, myId, onSnapshot, socket } from '../net';
@@ -12,11 +12,14 @@ import { initLobby } from '../ui/lobby';
 import { initChat } from '../ui/chat';
 import { initHud, setPrompt, toast } from '../ui/hud';
 import { initRanking } from '../ui/ranking';
+import { cleanOpen, initClean } from '../ui/clean';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
   | { kind: 'plot'; id: number; state: PlotState }
   | { kind: 'meeting' }
+  | { kind: 'block'; id: number }
+  | { kind: 'station' }
   | { kind: 'board' }
   | { kind: 'sign' }
   | null;
@@ -37,7 +40,8 @@ export class WorldScene extends Phaser.Scene {
   me?: Phaser.Physics.Arcade.Image;
   meLabel?: Phaser.GameObjects.Text;
   avatars = new Map<string, Avatar>();
-  plotSprites: { base: Phaser.GameObjects.Image; thirsty: Phaser.GameObjects.Image }[] = [];
+  plotSprites: { base: Phaser.GameObjects.Image; thirsty: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image }[] = [];
+  blockSprites: Phaser.GameObjects.Image[] = [];
   keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
   snap: Snapshot | null = null;
   private walls!: Phaser.Physics.Arcade.StaticGroup;
@@ -68,7 +72,9 @@ export class WorldScene extends Phaser.Scene {
     this.plotSprites = MAP.plots.map((p) => ({
       base: this.add.image(p.x, p.y, 'plot-empty').setDepth(p.y - 16),
       thirsty: this.add.image(p.x + 10, p.y - 16, 'icon-thirsty').setDepth(5000).setVisible(false),
+      glow: this.add.image(p.x, p.y, 'glow-clean').setDepth(p.y - 15).setVisible(false),
     }));
+    this.blockSprites = MAP.mineBlocks.map((b) => this.add.image(b.x, b.y, 'mine-block').setDepth(b.y - 16));
 
     const kb = this.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
@@ -98,6 +104,7 @@ export class WorldScene extends Phaser.Scene {
     this.arrow = this.add.graphics().setDepth(7500);
     initHud();
     initRanking();
+    initClean();
     initBoard();
     initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));
     initLobby();
@@ -140,6 +147,16 @@ export class WorldScene extends Phaser.Scene {
       }).setOrigin(0.5).setDepth(-6).setAlpha(0.9);
       if (zone.sign) this.add.image(zone.sign.x, zone.sign.y, 'sign-obras').setDepth(zone.sign.y);
     }
+    const mina = MAP.zones.find((z) => z.id === 'mina')!;
+    this.tiles(mina.rect, 'mine-floor', -7);
+    this.tiles({ x: 13 * TILE, y: 6 * TILE, w: TILE, h: TILE }, 'mine-floor', -7);
+    this.add.text(mina.rect.x + mina.rect.w / 2 - 40, mina.rect.y + 12, '⛏️ Mina de Dados', {
+      fontFamily: 'monospace', fontSize: '10px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(-4);
+    this.add.image(MAP.station.x, MAP.station.y - 4, 'station').setDepth(MAP.station.y);
+    this.add.text(MAP.station.x, MAP.station.y - 28, 'Estação de Limpeza', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
     for (const w of MAP.walls) this.tiles(w, 'tile-wall', -5);
     const dash = MAP.zones.find((z) => z.id === 'dashboards')!;
     this.add.text(dash.rect.x + dash.rect.w / 2, dash.rect.y + 40, '🌱 Plantação de Dashboards', {
@@ -209,6 +226,7 @@ export class WorldScene extends Phaser.Scene {
       if (!seen.has(pid)) { a.container.destroy(); this.avatars.delete(pid); }
     }
     s.plots.forEach((pl, i) => this.renderPlot(pl, i));
+    s.blocks.forEach((b, i) => this.blockSprites[i]?.setTexture(b.ready ? 'mine-block' : 'mine-block-broken'));
     const lecture = s.summon?.phase === 'lecture' ? s.summon : null;
     this.speaker.setVisible(!!lecture);
     this.speakerText.setVisible(!!lecture);
@@ -222,6 +240,8 @@ export class WorldScene extends Phaser.Scene {
     if (pl.state === 'growing') key = `plot-growing-${Math.min(2, Math.floor((pl.growthMs / GROW_MS) * 3))}`;
     sp.base.setTexture(key);
     sp.thirsty.setVisible(pl.state === 'growing' && pl.wetMs <= 0);
+    sp.glow.setVisible(!!pl.boost && (pl.state === 'growing' || pl.state === 'ready'));
+    if (pl.boost) sp.glow.setTexture(pl.boost === 'clean' ? 'glow-clean' : 'glow-dubious');
   }
 
   myPublic(): PlayerPublic | undefined {
@@ -231,7 +251,7 @@ export class WorldScene extends Phaser.Scene {
   canMove(): boolean {
     const p = this.myPublic();
     const phase = this.snap?.phase;
-    return !!p && !p.frozen && !p.locked && phase !== 'daily' && phase !== 'ceremony' && !this.snap?.paused && !inputBlocked();
+    return !!p && !p.frozen && !p.locked && this.snap?.station.busyBy !== p.id && phase !== 'daily' && phase !== 'ceremony' && !this.snap?.paused && !inputBlocked();
   }
 
   showBubble(playerId: string, text: string, ms: number, big = false) {
@@ -271,6 +291,13 @@ export class WorldScene extends Phaser.Scene {
       if (d <= bestD) { bestD = d; best = { kind: 'plot', id: pl.id, state: pl.state }; }
     });
     if (best) return best;
+    bestD = INTERACT_RADIUS;
+    s.blocks.forEach((b) => {
+      const d = Phaser.Math.Distance.Between(me.x, me.y, b.x, b.y);
+      if (b.ready && d <= bestD) { bestD = d; best = { kind: 'block', id: b.id }; }
+    });
+    if (best) return best;
+    if (Phaser.Math.Distance.Between(me.x, me.y, MAP.station.x, MAP.station.y) <= INTERACT_RADIUS) return { kind: 'station' };
     if (Phaser.Math.Distance.Between(me.x, me.y, MAP.board.x, MAP.board.y + 12) <= INTERACT_RADIUS) return { kind: 'board' };
     for (const z of MAP.zones) {
       if (z.sign && Phaser.Math.Distance.Between(me.x, me.y, z.sign.x, z.sign.y) <= INTERACT_RADIUS) return { kind: 'sign' };
@@ -292,6 +319,8 @@ export class WorldScene extends Phaser.Scene {
     const eJust = this.ePressed;
     this.ePressed = false;
 
+    if (cleanOpen()) { setPrompt(null); return; }
+
     // Quadro aberto: E fecha.
     if (boardOpen()) {
       if (eJust) closeBoard();
@@ -309,7 +338,20 @@ export class WorldScene extends Phaser.Scene {
         : 'Nenhuma reunião marcada agora. Aproveite o silêncio.');
       if (meeting.heldMs > 0) this.drawBar(this.me!.x, this.me!.y - 44, meeting.heldMs / MEETING_HOLD_MS, 0x9b59b6);
     } else if (target?.kind === 'plot') {
-      setPrompt(`E: ${PLOT_VERB[target.state]}`);
+      const bag = this.myPublic()?.bag ?? [];
+      const plot = this.snap?.plots[target.id];
+      const data = bag.find((f) => f.kind === 'clean') ?? bag.find((f) => f.kind === 'dubious');
+      setPrompt(target.state === 'growing' && plot && !plot.boost && data
+        ? `Segure E: Regar com dados ${data.kind === 'clean' ? 'limpos 💎' : 'duvidosos ⚠️'}`
+        : `Segure E: ${PLOT_VERB[target.state]}`);
+    } else if (target?.kind === 'block') {
+      const full = (this.myPublic()?.bag.length ?? 0) >= BAG_DATA_MAX;
+      setPrompt(full ? '🎒 Mochila cheia: limpe ou use seus dados' : 'Segure E: Minerar');
+    } else if (target?.kind === 'station') {
+      const bag = this.myPublic()?.bag ?? [];
+      const f = bag.find((x) => x.kind === 'raw') ?? bag.find((x) => x.kind === 'dubious');
+      const busy = this.snap?.station.busyBy;
+      setPrompt(busy && busy !== myId() ? '🧹 Estação ocupada' : f ? `E: Limpar ${f.name}` : 'Nada para limpar: minere dados primeiro');
     } else if (target?.kind === 'board') {
       setPrompt('E: Ver missões');
     } else if (target?.kind === 'sign') {
@@ -319,15 +361,15 @@ export class WorldScene extends Phaser.Scene {
     }
 
     // Canteiro: segurar E enche a barra; ao completar, envia a intenção.
-    const key = target?.kind === 'plot' ? `${target.id}:${target.state}` : null;
+    const key = target?.kind === 'plot' ? `${target.id}:${target.state}` : target?.kind === 'block' ? `b${target.id}` : null;
     if (key && eDown) {
       if (this.holdTarget !== key) { this.holdTarget = key; this.holdStart = time; }
       const frac = (time - this.holdStart) / HOLD_ACTION_MS;
-      const pl = MAP.plots[(target as { id: number }).id];
-      this.drawBar(pl.x, pl.y - 22, frac, 0x2bb673);
+      const pos = target!.kind === 'plot' ? MAP.plots[target!.id] : MAP.mineBlocks[(target as { id: number }).id];
+      this.drawBar(pos.x, pos.y - 22, frac, target!.kind === 'plot' ? 0x2bb673 : 0x9aa0a6);
       if (frac >= 1) {
-        const t = target as { id: number; state: PlotState };
-        socket.emit('interact', { kind: 'plot', id: t.id, expect: t.state });
+        if (target!.kind === 'plot') socket.emit('interact', { kind: 'plot', id: target!.id, expect: target!.state });
+        else socket.emit('interact', { kind: 'block', id: (target as { id: number }).id });
         this.holdTarget = `${key}:sent`;
       }
     } else if (!eDown) {
@@ -335,6 +377,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     if (eJust && target?.kind === 'board') openBoard();
+    if (eJust && target?.kind === 'station') socket.emit('interact', { kind: 'station' });
     if (eJust && target?.kind === 'sign') toast('🚧 Zona em construção. Previsão de entrega: próxima sprint™');
   }
 

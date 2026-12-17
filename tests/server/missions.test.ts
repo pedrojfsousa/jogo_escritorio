@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createInitialState, type ServerPlayer, type ServerState } from '../../server/state';
 import { joinPlayer, disconnectPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
-import { addMoral, dealMissions, meetingStatus, onHarvest, setMeetingHold, tickMissions } from '../../server/missions';
+import { addMoral, dealMissions, meetingStatus, onClean, onCleanHarvest, onHarvest, setMeetingHold, tickMissions } from '../../server/missions';
 import type { MissionTemplate } from '../../server/content';
 import { DAY_REAL_MS, MEETING_HOLD_MS } from '../../shared/constants';
 import { MAP } from '../../shared/map';
@@ -13,6 +13,8 @@ const templates: MissionTemplate[] = [
   { id: 'h2', type: 'harvest', title: 'H2', description: '', perPlayer: 1, deadlineMin: 900, mudancinhaText: 'm' },
   { id: 'h3', type: 'harvest', title: 'H3', description: '', perPlayer: 3, deadlineMin: 1080, mudancinhaText: 'm', fromDay: 3 },
   { id: 'm1', type: 'meeting', title: 'M1', description: '', deadlineMin: 900, mudancinhaText: 'm' },
+  { id: 'c1', type: 'clean', title: 'C1', description: '', perPlayer: 1, deadlineMin: 1080, mudancinhaText: 'm' },
+  { id: 'ch1', type: 'clean-harvest', title: 'CH1', description: '', perPlayer: 1, deadlineMin: 1080, mudancinhaText: 'm', fromDay: 2 },
 ];
 const NO = () => 0.99; // nunca mudancinha
 const YES = () => 0.1; // sempre mudancinha
@@ -36,10 +38,11 @@ const toMeeting = (p: ServerPlayer) => {
 beforeEach(() => { s = createInitialState(); startSession(s); emitted = []; });
 
 describe('dealMissions', () => {
-  it('dia 1 com 4 conectados → 1 harvest (target = perPlayer*4) + 1 meeting', () => {
+  it('dia 1 com 4 conectados → 1 harvest (target = perPlayer*4) + 1 meeting + 1 clean', () => {
     players(4);
     dealMissions(s, templates, () => 0);
-    expect(s.missions.map((m) => m.type).sort()).toEqual(['harvest', 'meeting']);
+    expect(s.missions.map((m) => m.type).sort()).toEqual(['clean', 'harvest', 'meeting']);
+    expect(s.missions.find((m) => m.type === 'clean')!.target).toBe(4);
     expect(s.missions.find((m) => m.type === 'harvest')!.target).toBe(8);
   });
   it('alvo mínimo de harvest é 2', () => {
@@ -47,13 +50,46 @@ describe('dealMissions', () => {
     dealMissions(s, [templates[1], templates[3]], () => 0);
     expect(s.missions[0].target).toBe(2);
   });
-  it('dia 3 tem 3 missões com dois harvest diferentes', () => {
+  it('do dia 2 em diante a terceira é clean ou clean-harvest', () => {
+    players(2);
+    s.day = 2;
+    const kinds = new Set<string>();
+    for (const r of [0, 0.3, 0.6, 0.99]) {
+      dealMissions(s, templates, () => r);
+      expect(s.missions).toHaveLength(3);
+      kinds.add(s.missions.find((x) => x.type === 'clean' || x.type === 'clean-harvest')!.type);
+    }
+    expect([...kinds].sort()).toEqual(['clean', 'clean-harvest']);
+  });
+  it('dia 3 não tem mais a segunda colheita', () => {
     players(2);
     s.day = 3;
     dealMissions(s, templates, () => 0.5);
-    const h = s.missions.filter((m) => m.type === 'harvest');
     expect(s.missions).toHaveLength(3);
-    expect(new Set(h.map((m) => m.templateId)).size).toBe(2);
+    expect(s.missions.filter((x) => x.type === 'harvest')).toHaveLength(1);
+  });
+  it('onClean e onCleanHarvest avançam só o próprio tipo', () => {
+    players(1);
+    s.day = 2;
+    dealMissions(s, templates, () => 0);
+    const c = s.missions.find((x) => x.type === 'clean' || x.type === 'clean-harvest')!;
+    const h = s.missions.find((x) => x.type === 'harvest')!;
+    onClean(s);
+    expect(c.progress).toBe(c.type === 'clean' ? 1 : 0);
+    onCleanHarvest(s);
+    expect(c.progress).toBe(1);
+    expect(h.progress).toBe(0);
+  });
+  it('mudancinha em clean sobe o alvo e mantém o progresso', () => {
+    players(1);
+    dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+    const c = s.missions.find((x) => x.type === 'clean')!;
+    onClean(s); onClean(s);
+    const target = c.target;
+    tickMissions(s, 10, YES, emit);
+    expect(c.mudancinha).toBe(true);
+    expect(c.target).toBe(target + 2);
+    expect(c.progress).toBe(2);
   });
 });
 

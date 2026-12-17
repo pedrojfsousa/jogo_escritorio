@@ -19,6 +19,13 @@ Para testar mais rápido, acelere o tempo do jogo (60 = a sessão inteira em ~1 
 DEBUG_SPEED=60 npm run dev
 ```
 
+## Mina de Dados
+
+- ⛏️ **Minerar**: segure E num bloco da Mina (5 tokens, +1 ⭐) para ganhar um arquivo bruto 📄. A mochila leva até 3 arquivos.
+- 🧹 **Limpar**: na Estação de Limpeza, aperte E e descubra o defeito em 5 s (teclas 1–3). Acertou: 💎 dados limpos e +5 ⭐. Errou: ⚠️ dados duvidosos (dá para tentar de novo).
+- 💧 **Regar com dados**: regar um canteiro com dados limpos faz o dashboard crescer 2× e dá +5 ⭐ na colheita. Com dados duvidosos: +5 ⭐ na hora, mas sai um "Dashboard com número errado" e a Moral cai 3.
+- 📋 O quadro tem 3 missões por dia: colheita, reunião e uma da Mina.
+
 ## Pontos e Tokens
 
 - ⭐ **Pontos individuais**: colher dá 10 (+ até 10 de bônus se for rápido), regar o canteiro de outra pessoa dá 3, limpar dá 2, concluir a reunião do quadro dá 5 para cada presente.
@@ -36,6 +43,8 @@ Todos os textos ficam em `content/`:
 |---|---|
 | `missions.json` | missões do quadro (colheita e reunião) e o texto da "mudancinha" |
 | `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |
+| `defects.json` | defeitos de dados sujos do minijogo (nome da opção + tabelinha de exemplo) |
+| `files.json` | nomes dos arquivos que saem da Mina |
 | `headlines.json` | manchetes da daily |
 | `dashboards.json` | nomes dos dashboards colhidos |
 | `awards.json` | prêmios da cerimônia (cada um ligado a uma estatística) e prêmios de consolação |

@@ -1,18 +1,25 @@
 export type Phase = 'lobby' | 'day' | 'daily' | 'ceremony';
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export interface Item { kind: 'dashboard'; name: string }
+export type DataKind = 'raw' | 'clean' | 'dubious';
+export interface DataFile { kind: DataKind; name: string }
+export interface MineBlock { id: number; x: number; y: number; ready: boolean }
+export interface CleanCase { file: string; header: string[]; rows: string[][]; options: string[]; timeMs: number }
+/** correct: label do defeito (vazio quando cancelled). */
+export interface CleanResult { ok: boolean; correct: string; cancelled?: boolean }
 export interface PlayerPublic {
   id: string; name: string; avatar: number; x: number; y: number; dir: Dir; moving: boolean;
   connected: boolean; isHost: boolean; frozen: boolean; inventory: Item[];
-  points: number; tokens: number; tokensMax: number; locked: boolean;
+  points: number; tokens: number; tokensMax: number; locked: boolean; bag: DataFile[];
 }
 export type PlotState = 'empty' | 'growing' | 'ready' | 'withered';
 export interface Plot {
   id: number; x: number; y: number; state: PlotState; growthMs: number; wetMs: number; dryMs: number;
-  plantedBy: string | null; name: string | null; plantedAtMs: number;
+  plantedBy: string | null; name: string | null; plantedAtMs: number; boost: 'clean' | 'dubious' | null;
 }
+export type MissionType = 'harvest' | 'meeting' | 'clean' | 'clean-harvest';
 export interface Mission {
-  id: string; templateId: string; type: 'harvest' | 'meeting'; title: string; description: string;
+  id: string; templateId: string; type: MissionType; title: string; description: string;
   target: number; progress: number; deadlineMin: number; status: 'active' | 'done' | 'failed'; mudancinha: boolean;
 }
 export interface DailySummary { day: number; done: number; failed: number; harvests: number; headline: string; remainingMs: number }
@@ -26,6 +33,7 @@ export interface SummonPublic {
 export interface Snapshot {
   phase: Phase; paused: boolean; day: number; minuteOfDay: number; players: PlayerPublic[]; plots: Plot[];
   missions: Mission[]; entregas: number; moral: number; summon: SummonPublic | null;
+  blocks: MineBlock[]; station: { busyBy: string | null };
   meeting: { present: number; required: number; heldMs: number };
   daily: DailySummary | null; ceremony: CeremonyResult | null;
 }

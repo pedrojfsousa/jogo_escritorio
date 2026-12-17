@@ -47,3 +47,15 @@ export const SUMMON_CALL_MS = 15_000;
 export const LECTURE_MS = 20_000, LECTURE_MIN_MS = 5_000;
 export const LECTURE_TAPS_PER_CUT = 30, LECTURE_CUT_MS = 2_000;
 export const LECTURE_MAX_TAPS_PER_S = 12;
+
+// Mina de Dados
+export const MINE_BLOCKS = 12;
+export const BLOCK_RESPAWN_MS = 60_000;
+export const BAG_DATA_MAX = 3;
+export const CLEAN_TIME_MS = 5_000;
+export const CLEAN_RESULT_MS = 1_500; // só cliente
+export const CLEAN_OPTIONS = 3;
+export const PTS_MINE = 1, PTS_CLEAN_OK = 5, PTS_BOOST_HARVEST = 5, PTS_DUBIOUS_WATER = 5;
+export const BOOST_GROWTH_MULT = 2;
+export const MORAL_DUBIOUS_HARVEST = -3;
+export const DUBIOUS_DASHBOARD_NAME = '📉 Dashboard com número errado';

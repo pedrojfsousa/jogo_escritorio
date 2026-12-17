@@ -1,15 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DAY_END_MIN, DAY_START_MIN, DAYS } from '../shared/constants';
+import { CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, DAYS } from '../shared/constants';
+import type { MissionType } from '../shared/types';
 import { emptyStats, type Stats } from './state';
 
 export interface MissionTemplate {
-  id: string; type: 'harvest' | 'meeting'; title: string; description: string;
+  id: string; type: MissionType; title: string; description: string;
   perPlayer?: number; deadlineMin: number; mudancinhaText: string; fromDay?: number;
 }
 export interface EventTemplate { kind: 'email-meeting'; title: string; callTexts: string[]; texts: string[] }
 export interface AwardTemplate { id: string; title: string; description: string; stat: keyof Stats }
 export interface FallbackAward { title: string; description: string }
+export interface DefectTemplate { id: string; label: string; header: string[]; rows: string[][] }
 
 export interface Content {
   missions: MissionTemplate[];
@@ -18,6 +20,8 @@ export interface Content {
   dashboards: string[];
   awards: AwardTemplate[];
   fallbackAwards: FallbackAward[];
+  defects: DefectTemplate[];
+  files: string[];
 }
 
 function read(dir: string, file: string): unknown {
@@ -53,13 +57,14 @@ function texts(data: unknown, file: string): string[] {
 }
 
 const STATS = Object.keys(emptyStats());
+const MISSION_TYPES: MissionType[] = ['harvest', 'meeting', 'clean', 'clean-harvest'];
 
 function missions(data: unknown): MissionTemplate[] {
   const F = 'missions.json';
   const out = list(data, F).map((v, i): MissionTemplate => {
     const o = obj(v, F, i);
     const type = o.type;
-    if (type !== 'harvest' && type !== 'meeting') fail(F, i, 'campo "type" precisa ser "harvest" ou "meeting"');
+    if (!MISSION_TYPES.includes(type as MissionType)) fail(F, i, `campo "type" precisa ser um destes: ${MISSION_TYPES.join(', ')}`);
     const d = o.deadlineMin;
     if (typeof d !== 'number' || !Number.isInteger(d) || d < DAY_START_MIN || d > DAY_END_MIN) {
       fail(F, i, `campo "deadlineMin" precisa ser um número entre ${DAY_START_MIN} (9h) e ${DAY_END_MIN} (18h)`);
@@ -74,7 +79,7 @@ function missions(data: unknown): MissionTemplate[] {
       deadlineMin: d as number, perPlayer: o.perPlayer as number | undefined, fromDay: o.fromDay as number | undefined,
     };
   });
-  for (const kind of ['harvest', 'meeting'] as const) {
+  for (const kind of ['harvest', 'meeting', 'clean'] as const) {
     if (!out.some((m) => m.type === kind && (m.fromDay ?? 1) === 1)) fail(F, null, `precisa de pelo menos uma missão do tipo "${kind}" disponível no dia 1`);
   }
   return out;
@@ -107,6 +112,27 @@ function awardsFile(data: unknown): { awards: AwardTemplate[]; fallback: Fallbac
   return { awards, fallback };
 }
 
+function defects(data: unknown): DefectTemplate[] {
+  const F = 'defects.json';
+  const isText = (v: unknown) => typeof v === 'string';
+  const out = list(data, F).map((v, i): DefectTemplate => {
+    const o = obj(v, F, i);
+    const header = o.header;
+    if (!Array.isArray(header) || header.length === 0 || !header.every(isText)) fail(F, i, 'campo "header" precisa ser uma lista de nomes de coluna');
+    const rows = o.rows;
+    if (!Array.isArray(rows) || rows.length === 0) fail(F, i, 'campo "rows" precisa ser uma lista de linhas');
+    (rows as unknown[]).forEach((r) => {
+      if (!Array.isArray(r) || r.length !== (header as string[]).length || !r.every(isText)) {
+        fail(F, i, `campo "rows": cada linha precisa ter ${(header as string[]).length} textos, um por coluna`);
+      }
+    });
+    return { id: text(o, 'id', F, i), label: text(o, 'label', F, i), header: header as string[], rows: rows as string[][] };
+  });
+  if (out.length < CLEAN_OPTIONS) fail(F, null, `precisa de pelo menos ${CLEAN_OPTIONS} defeitos`);
+  if (new Set(out.map((d) => d.id)).size !== out.length) fail(F, null, 'os "id" dos defeitos precisam ser diferentes');
+  return out;
+}
+
 export function loadContent(dir = 'content'): Content {
   const aw = awardsFile(read(dir, 'awards.json'));
   return {
@@ -116,5 +142,7 @@ export function loadContent(dir = 'content'): Content {
     dashboards: texts(read(dir, 'dashboards.json'), 'dashboards.json'),
     awards: aw.awards,
     fallbackAwards: aw.fallback,
+    defects: defects(read(dir, 'defects.json')),
+    files: texts(read(dir, 'files.json'), 'files.json'),
   };
 }
