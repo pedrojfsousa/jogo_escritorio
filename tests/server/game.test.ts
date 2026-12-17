@@ -130,3 +130,81 @@ describe('Game', () => {
     expect(() => { g.move('x', { x: 1, y: 1, dir: 'up', moving: false }); g.interact('x', { kind: 'plot', id: 0 }); g.chat('x', 'oi'); g.host('x', 'pause'); g.meetingHold('x', true); }).not.toThrow();
   });
 });
+
+describe('pontos e tokens nas ações', () => {
+  const plot0 = () => g.snapshot().plots[0];
+  const nearPlot = (name: string) => g.move(name, { x: plot0().x, y: plot0().y + 20, dir: 'up', moving: false });
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  // Teleporta sem cobrar (salto > TELEPORT_PX) para perto do canteiro 0.
+  beforeEach(() => { join('A'); join('B'); g.start('A'); nearPlot('A'); nearPlot('B'); });
+
+  it('colher rápido dá 20 ⭐ (10 + bônus cheio)', () => {
+    g.interact('A', { kind: 'plot', id: 0 });
+    for (let i = 0; i < 3; i++) { g.tick(30_000); if (plot0().state === 'growing') g.interact('A', { kind: 'plot', id: 0 }); }
+    expect(plot0().state).toBe('ready');
+    g.interact('A', { kind: 'plot', id: 0 });
+    expect(me('A').points).toBe(20);
+  });
+  it('ação gasta 5 tokens', () => {
+    g.interact('A', { kind: 'plot', id: 0 });
+    expect(me('A').tokens).toBe(95);
+  });
+  it('regar o canteiro de outro dá 3 ⭐', () => {
+    g.interact('A', { kind: 'plot', id: 0 });
+    g.interact('B', { kind: 'plot', id: 0 });
+    expect(me('B').points).toBe(3);
+  });
+  it('travado não interage e recebe toast de limite', () => {
+    Object.assign(me('A'), { tokens: 0, locked: true });
+    g.interact('A', { kind: 'plot', id: 0 });
+    expect(plot0().state).toBe('empty');
+    expect(emit.toast).toHaveBeenLastCalledWith(me('A').id, expect.stringContaining('Limite de uso'));
+  });
+  it('andar 400 px em passos de 40 gasta 10 tokens', () => {
+    const a = me('A');
+    const x0 = a.x, y0 = a.y;
+    for (let i = 1; i <= 10; i++) g.move('A', { x: x0 + 40 * i, y: y0, dir: 'right', moving: true });
+    expect(a.tokens).toBeCloseTo(90);
+  });
+  it('salto de 500 px não gasta (teleporte)', () => {
+    const a = me('A');
+    g.move('A', { x: a.x + 500, y: a.y, dir: 'right', moving: true });
+    expect(a.tokens).toBe(100);
+  });
+  it('move travado é ignorado', () => {
+    const a = me('A');
+    Object.assign(a, { tokens: 0, locked: true });
+    const x0 = a.x;
+    g.move('A', { x: x0 + 30, y: a.y, dir: 'right', moving: true });
+    expect(a.x).toBe(x0);
+  });
+  it('andar até zerar trava no meio do caminho', () => {
+    const a = me('A');
+    a.tokens = 1;
+    const x0 = a.x;
+    g.move('A', { x: x0 + 40, y: a.y, dir: 'right', moving: true });
+    expect(a.locked).toBe(true);
+    g.move('A', { x: x0 + 80, y: a.y, dir: 'right', moving: true });
+    expect(a.x).toBe(x0 + 40);
+  });
+  it('novo dia reabastece tokens', () => {
+    Object.assign(me('A'), { tokens: 0, locked: true });
+    g.host('A', 'skip-day'); g.host('A', 'skip-day');
+    expect(me('A')).toMatchObject({ tokens: 100, locked: false });
+  });
+  it('upgrade manda toast para o jogador', () => {
+    me('A').points = 45;
+    g.state.plots[0].state = 'ready';
+    g.interact('A', { kind: 'plot', id: 0 });
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('Upgrade'));
+  });
+  it('activeMs avança só no dia e despausado', () => {
+    g.tick(1000);
+    expect(g.state.activeMs).toBe(1000);
+    g.host('A', 'pause'); g.tick(1000);
+    expect(g.state.activeMs).toBe(1000);
+  });
+  it('snapshot expõe points/tokens/tokensMax/locked', () => {
+    expect(g.snapshot().players[0]).toMatchObject({ points: 0, tokens: 100, tokensMax: 100, locked: false });
+  });
+});

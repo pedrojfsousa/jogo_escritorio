@@ -60,7 +60,10 @@ export function meetingStatus(s: ServerState): { present: number; required: numb
   return { present: presentIds(s).length, required: Math.min(3, connectedCount(s)), heldMs: s.meetingHeldMs };
 }
 
-export function tickMissions(s: ServerState, dtMs: number, rng: () => number, emit: MissionEmit): void {
+export function tickMissions(
+  s: ServerState, dtMs: number, rng: () => number, emit: MissionEmit, onMeetingDone?: (presentIds: string[]) => void,
+): void {
+  let present: string[] = [];
   const meeting = s.missions.find((m) => m.type === 'meeting' && m.status === 'active');
   if (meeting) {
     const ids = presentIds(s);
@@ -70,6 +73,7 @@ export function tickMissions(s: ServerState, dtMs: number, rng: () => number, em
       meeting.progress = 1;
       s.meetingHeldMs = 0;
       ids.forEach((id) => s.players.get(id)!.stats.meetings++);
+      present = ids;
     }
   } else {
     s.meetingHeldMs = 0;
@@ -85,6 +89,7 @@ export function tickMissions(s: ServerState, dtMs: number, rng: () => number, em
       continue;
     }
     m.status = 'done';
+    if (m.type === 'meeting' && present.length) onMeetingDone?.(present);
     s.entregas++;
     addMoral(s, MORAL_MISSION_DONE);
     emit({ kind: 'done', mission: m });

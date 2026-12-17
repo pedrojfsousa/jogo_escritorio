@@ -1,5 +1,5 @@
 import {
-  EMOTE_MORAL_CAP_PER_DAY, EMOTES, EVENT_FREEZE_MS, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
+  EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_MEETING, PTS_WATER_OTHER, TOKEN_ACTION_COST, EVENT_FREEZE_MS, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
 import type { HostAction, Snapshot } from '../shared/types';
@@ -10,7 +10,11 @@ import { planDayEvent, tickEvents } from './events';
 import { interactPlot, tickFarm } from './farm';
 import { addMoral, dealMissions, meetingStatus, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
+import { addPoints, speedBonus } from './scoring';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
+import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
+
+export const LIMIT_TOAST = '⛔ Limite de uso atingido. Aguarde a renovação do plano…';
 
 export interface Emitter {
   toast(playerId: string | null, text: string): void;
@@ -72,6 +76,7 @@ export class Game {
     s.harvestsToday = 0;
     s.daily = null;
     for (const p of s.players.values()) p.emotesToday = 0;
+    refillAll(s);
     dealMissions(s, this.content.missions, this.rng);
     planDayEvent(s, this.rng);
   }
@@ -84,6 +89,10 @@ export class Game {
       this.emit.banner('🔁 Só uma mudancinha…', t?.mudancinhaText ?? 'O diretor pediu só uma mudancinha.');
     }
   };
+
+  private award(playerId: string, delta: number): void {
+    addPoints(this.state, playerId, delta, (p, max) => this.emit.toast(p.id, `🚀 Upgrade de plano! Agora você tem ${max} tokens`));
+  }
 
   join(socketId: string, p: JoinPayload): JoinOutcome {
     if (!isObj(p)) return { ok: false, error: 'codigo' };
@@ -99,10 +108,13 @@ export class Game {
 
   move(socketId: string, m: MovePayload): void {
     const p = this.bySocket(socketId);
-    if (!p || !isObj(m) || p.frozen || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
+    if (!p || !isObj(m) || p.frozen || p.locked || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
     if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
-    p.x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
-    p.y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
+    const x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
+    const y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
+    if (this.state.phase === 'day' && !walkCost(p, p.x, p.y, x, y)) return;
+    p.x = x;
+    p.y = y;
     if (DIRS.has(m.dir)) p.dir = m.dir;
     p.moving = !!m.moving;
   }
@@ -119,10 +131,16 @@ export class Game {
     const p = this.bySocket(socketId);
     const s = this.state;
     if (!p || !isObj(i) || s.phase !== 'day' || s.paused || i.kind !== 'plot' || !Number.isInteger(i.id)) return;
+    if (!canAct(p)) { this.emit.toast(p.id, LIMIT_TOAST); return; }
     const expect = typeof i.expect === 'string' ? i.expect : undefined;
     const r = interactPlot(s, p.id, i.id, this.rng, this.content.dashboards, expect);
     if (r.harvested) onHarvest(s);
     this.emit.toast(p.id, r.message);
+    if (!r.ok) return;
+    spendTokens(p, TOKEN_ACTION_COST);
+    if (r.action === 'harvest') this.award(p.id, PTS_HARVEST + speedBonus(r.growMs ?? Infinity));
+    else if (r.action === 'water' && r.waterOther) this.award(p.id, PTS_WATER_OTHER);
+    else if (r.action === 'clear') this.award(p.id, PTS_CLEAR);
   }
 
   meetingHold(socketId: string, holding: boolean): void {
@@ -164,11 +182,13 @@ export class Game {
     const s = this.state;
     if (s.paused || s.autoPaused) return;
     if (s.phase === 'day') {
+      s.activeMs += dtMs;
+      tickTokens(s, dtMs);
       tickFarm(s, dtMs, () => {
         addMoral(s, MORAL_WITHERED);
         this.emit.toast(null, '🥀 Um dashboard murchou e virou "Dashboard que ninguém abre"');
       });
-      tickMissions(s, dtMs, this.rng, this.missionEmit);
+      tickMissions(s, dtMs, this.rng, this.missionEmit, (ids) => ids.forEach((id) => this.award(id, PTS_MEETING)));
       tickEvents(s, dtMs, this.content.events, this.rng, (t, x) => this.emit.banner(t, x));
     }
     advanceClock(s, dtMs, this.hooks);
