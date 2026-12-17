@@ -80,6 +80,17 @@ describe('dealMissions', () => {
     expect(c.progress).toBe(1);
     expect(h.progress).toBe(0);
   });
+  it('com processo mapeado a mudancinha usa 10%', () => {
+    players(1);
+    for (const [r, expected] of [[0.15, false], [0.05, true]] as const) {
+      dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+      s.process = { templateId: 'p', name: 'p', postits: [], mapped: true, cooldownMs: 0 };
+      const c = s.missions.find((x) => x.type === 'clean')!;
+      c.progress = c.target;
+      tickMissions(s, 10, () => r, emit);
+      expect(c.mudancinha).toBe(expected);
+    }
+  });
   it('mudancinha em clean sobe o alvo e mantém o progresso', () => {
     players(1);
     dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);

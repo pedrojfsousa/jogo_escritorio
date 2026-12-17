@@ -56,6 +56,8 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('emote', guard('emote', (i) => { const m = game.emote(socket.id, i); if (m) io.emit('emote', m); }));
     socket.on('host', guard('host', (a) => game.host(socket.id, a)));
     socket.on('cleanAnswer', guard('cleanAnswer', (c) => game.cleanAnswer(socket.id, c)));
+    socket.on('passPostits', guard('passPostits', () => game.passPostits(socket.id)));
+    socket.on('boardAction', guard('boardAction', (a) => game.boardAction(socket.id, a)));
     socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));
     socket.on('disconnect', guard('disconnect', () => game.disconnect(socket.id)));
   });

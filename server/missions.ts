@@ -1,5 +1,5 @@
 import {
-  MEETING_HOLD_MS, MORAL_MAX, MORAL_MIN, MORAL_MISSION_DONE, MORAL_MISSION_FAILED, MUDANCINHA_CHANCE, MUDANCINHA_EXTRA,
+  MEETING_HOLD_MS, MORAL_MAX, MORAL_MIN, MORAL_MISSION_DONE, MORAL_MISSION_FAILED, MUDANCINHA_CHANCE, MUDANCINHA_CHANCE_MAPPED, MUDANCINHA_EXTRA,
 } from '../shared/constants';
 import { MAP, isInside } from '../shared/map';
 import type { Mission } from '../shared/types';
@@ -88,7 +88,7 @@ export function tickMissions(
 
   for (const m of s.missions) {
     if (m.status !== 'active' || m.progress < m.target) continue;
-    if (!m.mudancinha && rng() < MUDANCINHA_CHANCE) {
+    if (!m.mudancinha && rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
       m.mudancinha = true;
       if (m.type !== 'meeting') m.target += MUDANCINHA_EXTRA;
       else m.progress = 0;

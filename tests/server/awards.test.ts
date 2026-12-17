@@ -53,3 +53,10 @@ describe('prêmios da mina', () => {
     expect(aw.find((a) => a.title === 'Faxineiro(a) de Dados')!.playerName).toBe('B');
   });
 });
+
+describe('prêmios do pântano', () => {
+  it('quem descarta mais falsos leva "Caçador(a) de Etapa Fantasma"', () => {
+    const aw = computeAwards([mk('A', { fakesDiscarded: 2 }), mk('B', { fakesDiscarded: 1 })], content.awards, content.fallbackAwards);
+    expect(aw.find((a) => a.title === 'Caçador(a) de Etapa Fantasma')!.playerName).toBe('A');
+  });
+});
