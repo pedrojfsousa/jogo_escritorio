@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AVATAR_COUNT, MAX_PLAYERS, NAME_MAX } from '../shared/constants';
 import { MAP } from '../shared/map';
 import type { JoinResult } from '../shared/protocol';
+import { placeInMeeting } from './events';
 import { emptyStats, type ServerState } from './state';
 
 export interface JoinInput { code: string; name: string; avatar: number; socketId: string }
@@ -25,6 +26,8 @@ export function joinPlayer(s: ServerState, input: JoinInput, roomCode: string): 
   if (same) {
     same.connected = true;
     same.socketId = input.socketId;
+    if (s.event) placeInMeeting(s, same);
+    else same.frozen = false;
     ensureHost(s);
     return { ok: true, playerId: same.id };
   }
@@ -37,6 +40,7 @@ export function joinPlayer(s: ServerState, input: JoinInput, roomCode: string): 
     isHost: false, frozen: false, inventory: [], socketId: input.socketId, stats: emptyStats(),
     emotesToday: 0, holdingMeeting: false,
   });
+  if (s.event) placeInMeeting(s, s.players.get(id)!);
   ensureHost(s);
   return { ok: true, playerId: id };
 }

@@ -1,1 +1,12 @@
-[{"kind":"email-meeting","title":"tmp","texts":["tmp"]}]
+[
+  {
+    "kind": "email-meeting",
+    "title": "📅 Reunião que podia ser um e-mail",
+    "texts": [
+      "Só pra contextualizar, vou compartilhar a tela… vocês estão vendo minha tela?",
+      "Pessoal, o objetivo dessa reunião é alinhar quando vamos fazer a reunião de alinhamento.",
+      "Vou ler o e-mail que mandei ontem, pra garantir que todo mundo leu.",
+      "Alguém pode fazer a ata? Não? Ok, depois eu mando um resumo… por e-mail."
+    ]
+  }
+]
