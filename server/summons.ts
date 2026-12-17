@@ -78,7 +78,10 @@ export function tickSummons(
   const called = sm.calledIds.map((id) => s.players.get(id)).filter((p): p is ServerPlayer => !!p);
   if (sm.phase === 'calling') {
     for (const p of called) {
-      if (!p.connected || sm.arrivedIds.includes(p.id) || !isInside(MAP.meetingRoom, p.x, p.y)) continue;
+      if (!p.connected || sm.arrivedIds.includes(p.id)) continue;
+      // "O Diretor não quer saber se seu plano acabou": quem zerou no caminho continua andando de graça.
+      Object.assign(p, { locked: false, freeWalk: true });
+      if (!isInside(MAP.meetingRoom, p.x, p.y)) continue;
       const first = sm.arrivedIds.length === 0;
       sm.arrivedIds.push(p.id);
       sit(s, p);

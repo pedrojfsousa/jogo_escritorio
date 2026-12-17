@@ -123,6 +123,14 @@ describe('chamado', () => {
     expect(b.stats.summonsFirst).toBe(0);
     expect(s.summon!.phase).toBe('calling');
   });
+  it('convocado que zera tokens durante o chamado volta a andar no próximo tick', () => {
+    const [a] = players(2);
+    fire();
+    Object.assign(a, { tokens: 0, locked: true }); // zerou numa colheita
+    tick(100);
+    expect(a.locked).toBe(false);
+    expect(walkCost(a, 0, 0, 100, 0)).toBe(true);
+  });
   it('todos chegaram encerra o chamado antes do tempo', () => {
     const ps = players(2);
     fire();
