@@ -16,6 +16,7 @@ import { cleanOpen, initClean } from '../ui/clean';
 import { closeProcess, initProcess, openProcess, processOpen } from '../ui/process';
 import { checkTutorials, initTutorials } from '../ui/tutorial';
 import { initTutorialArt } from '../ui/tutorialScenes';
+import { initHelp } from '../ui/help';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
@@ -125,6 +126,7 @@ export class WorldScene extends Phaser.Scene {
     initProcess();
     initTutorialArt((k) => this.textures.getBase64(k));
     initTutorials();
+    initHelp();
     initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));
     initLobby();
     initDaily();

@@ -12,7 +12,7 @@ export function initChat(showBubble: Bubble): void {
   input.maxLength = 140;
   input.placeholder = 'Mensagem para o time… (Enter envia, Esc cancela)';
   input.hidden = true;
-  const help = el('div', 'chat-help', `Enter: chat · 1-5: ${EMOTES.join(' ')}`);
+  const help = el('div', 'chat-help', `Enter: chat · 1-5: ${EMOTES.join(' ')} · H: ajuda`);
   box.append(log, input, help);
   uiRoot().appendChild(box);
 

@@ -230,3 +230,17 @@ input.field {
 @keyframes step { 0%, 12% { background: rgba(253,246,227,.85); transform: scale(1.18); } 20%, 100% { background: transparent; transform: none; } }
 .tarrow { color: #fff; font-weight: 800; text-shadow: 0 1px 0 var(--ink); }
 .temoji { font-size: 22px; }
+
+/* Ajuda */
+.help { width: min(720px, 96vw); max-height: 92vh; overflow: auto; }
+.help h2 { margin: 0 0 4px; }
+.hcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; margin: 8px 0 12px; }
+.hcards .btn { text-align: left; font-size: 14px; padding: 6px 10px; }
+.hlegend { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-bottom: 8px; }
+.hlegend td { padding: 3px 6px; border-bottom: 1px solid #e3d5b4; vertical-align: top; }
+.hicon { font-size: 18px; text-align: center; width: 32px; }
+.m-how { font-size: 13px; margin: 2px 0 4px; color: var(--wood-dark); font-weight: 700; }
+.hud-row[title] { cursor: help; }
+.tseq { gap: 1px; transform: scale(.88); }
+.tarrow { font-size: 12px; }
+.lobby [data-a="help"] { margin: 6px 0 10px; }
