@@ -110,7 +110,7 @@ Dentro da escolhida, o usuário decidiu: **em grupo, com a opção de passar o p
 
 ## 7. Decisões técnicas (escolhas do assistente)
 - Estado do processo em um módulo puro novo `server/process.ts`, no padrão de `mine.ts`, chamado por `Game`.
-- O snapshot leva o quadro público (textos, quem colocou, estado, cooldown) e, por jogador, só a contagem de post-its; a mão com textos vai em evento só para o dono.
+- O snapshot leva o quadro público (textos, quem colocou, estado, espera) e a mão de cada jogador (id e texto). O texto de um post-it não é segredo; segredo é só se ele é verdadeiro e em que posição entra, e isso nunca sai do servidor (ids sorteados a cada dia, sem relação com a ordem).
 - Etapas identificadas no servidor por id; o cliente só recebe id e texto.
 - Ordem certa: espaço *i* contém a etapa verdadeira *i*. Etapa falsa no quadro conta como errada.
 
