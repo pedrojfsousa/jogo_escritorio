@@ -1,0 +1,103 @@
+import type { TutorialId } from '../tutorial/logic';
+
+const KEYS = [
+  'avatar-0-right', 'avatar-1-down', 'avatar-2-down', 'avatar-3-down', 'plot-empty', 'plot-growing-1', 'plot-ready',
+  'mine-block', 'station', 'npc-0', 'process-board', 'table', 'board', 'glow-clean',
+] as const;
+type ArtKey = (typeof KEYS)[number];
+const art = new Map<ArtKey, string>();
+
+/** Guarda as texturas do jogo em base64 para usar nas cenas em HTML. */
+export function initTutorialArt(src: (key: string) => string): void {
+  for (const k of KEYS) if (!art.has(k)) art.set(k, src(k));
+}
+
+const img = (k: ArtKey, cls = '', style = '') => `<img class="tpx ${cls}" style="${style}" src="${art.get(k) ?? ''}" alt="">`;
+const key = (k: string, cls = '', style = '') => `<span class="tkey ${cls}" style="${style}">${k}</span>`;
+const bar = (cls: string, style = '') => `<span class="tbar ${cls}" style="${style}"><span></span></span>`;
+/** Passos em sequência: cada um acende na sua vez (--i). */
+const seq = (items: string[]) =>
+  `<div class="tseq" style="--n:${items.length}">${items.map((h, i) => `<span class="tstep" style="--i:${i}">${h}</span>`).join('<span class="tarrow">→</span>')}</div>`;
+
+export interface TutorialCard { title: string; html: string; lines: string[] }
+
+export function renderTutorial(id: TutorialId): TutorialCard {
+  switch (id) {
+    case 'inicio':
+      return {
+        title: '👋 Bem-vindo ao expediente',
+        html: `<div class="tstage">
+          <div class="twasd">${key('W', 'k-w')}<br>${key('A', 'k-a')}${key('S', 'k-s')}${key('D', 'k-d')}</div>
+          ${img('avatar-0-right', 'walk', 'left:110px;top:34px')}
+          ${img('board', '', 'left:210px;top:30px')}
+          ${key('E', 'press', 'left:178px;top:70px')}
+        </div>`,
+        lines: ['<b>WASD</b> ou setas para andar. <b>E</b> para interagir com o que estiver perto.',
+          'Comece pelo <b>📌 Quadro de Missões</b>, no meio do escritório.',
+          'Perdido? Aperte <b>H</b> a qualquer hora para ver a ajuda.'],
+      };
+    case 'plantacao':
+      return {
+        title: '🌱 Plantação de Dashboards',
+        html: `<div class="tstage">
+          ${img('avatar-0-right', '', 'left:70px;top:34px')}
+          <span class="tgrow" style="left:120px;top:34px">${img('plot-empty', 'g0')}${img('plot-growing-1', 'g1')}${img('plot-ready', 'g2')}</span>
+          ${key('E', 'hold', 'left:170px;top:30px')}
+          ${bar('fill', 'left:110px;top:78px')}
+        </div>`,
+        lines: ['<b>Segure E</b> no canteiro: planta, rega e, quando estiver pronto, colhe.',
+          'Sem água ele murcha 🥀. Regar o canteiro dos colegas dá ⭐.'],
+      };
+    case 'tokens':
+      return {
+        title: '🪙 Tokens e ⭐ pontos',
+        html: `<div class="tstage">
+          ${img('avatar-0-right', 'walk', 'left:40px;top:30px')}
+          <span class="tlabel" style="left:40px;top:80px">🪙</span>${bar('drain', 'left:62px;top:84px')}
+          <span class="tstar" style="left:200px;top:40px">⭐ +10</span>
+        </div>`,
+        lines: ['Andar e agir gastam <b>tokens</b>. Parado, eles recarregam (mais rápido com a Moral alta).',
+          'Zerou? <b>⛔ Limite de uso atingido</b>: espere o plano encher.',
+          'A cada 50 ⭐ seu plano cresce. 🚀'],
+      };
+    case 'reuniao':
+      return {
+        title: '🤝 Reunião de Alinhamento',
+        html: `<div class="tstage">
+          ${img('table', '', 'left:80px;top:40px')}
+          ${img('avatar-1-down', '', 'left:84px;top:12px')}${img('avatar-2-down', '', 'left:118px;top:12px')}${img('avatar-3-down', '', 'left:152px;top:12px')}
+          ${key('E', 'hold', 'left:210px;top:30px')}
+          ${bar('fill purple', 'left:96px;top:86px')}
+        </div>`,
+        lines: ['Quando o quadro marcar reunião, <b>todo mundo</b> vai para a Sala de Reunião.',
+          'Dentro da sala, <b>segurem E</b> juntos até a barra encher.'],
+      };
+    case 'convocacao':
+      return {
+        title: '📣 O Diretor te chamou!',
+        html: `<div class="tstage">
+          ${img('avatar-0-right', 'run', 'left:20px;top:34px')}
+          <span class="tpoint" style="left:150px;top:40px">➜</span>
+          ${img('table', '', 'left:180px;top:40px')}
+          ${key('E', 'mash', 'left:200px;top:4px')}
+        </div>`,
+        lines: ['Corra até a <b>Sala de Reunião</b> (siga a seta): chegar a tempo dá ⭐, atrasar tira.',
+          'Na palestra, <b>aperte E</b> várias vezes: dá ⭐ e encurta a palestra. Andar até lá é de graça.'],
+      };
+    case 'mina':
+      return {
+        title: '⛏️ Mina de Dados',
+        html: `<div class="tstage">${seq([img('mine-block'), '<span class="temoji">📄</span>', img('station'), '<span class="temoji">💎</span>', `<span class="tglow">${img('plot-growing-1')}${img('glow-clean', 'over')}</span>`])}</div>`,
+        lines: ['<b>Segure E</b> num bloco para minerar um arquivo 📄. Leve à <b>Estação de Limpeza</b> e aperte E.',
+          'Acerte o defeito (teclas 1–3) e ganhe 💎 dados limpos.',
+          'Regar com 💎 faz o dashboard crescer 2× mais rápido.'],
+      };
+    case 'pantano':
+      return {
+        title: '🗂️ Pântano dos Processos',
+        html: `<div class="tstage">${seq([img('npc-0'), '<span class="temoji">📝</span>', key('T'), img('avatar-1-down'), img('process-board'), '<span class="temoji">✅</span>'])}</div>`,
+        lines: ['<b>E</b> nos personagens: cada um conta uma etapa (📝 post-it). Algumas são falsas! 👻',
+          '<b>T</b> passa seus post-its para um colega perto. No <b>Quadro</b>, coloquem na ordem e validem.'],
+      };
+  }
+}

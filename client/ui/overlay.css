@@ -173,3 +173,60 @@ input.field {
 .pactions { display: flex; gap: 8px; justify-content: center; margin-bottom: 6px; }
 .pactions .btn:disabled { opacity: .5; cursor: default; }
 .pdone { font-weight: 700; color: var(--good); }
+
+/* Tutoriais */
+.tcard { position: absolute; right: 16px; bottom: 16px; width: 340px; padding: 12px 14px; z-index: 30; animation: tin .35s ease-out; }
+.tcard.in-help { z-index: 60; }
+@keyframes tin { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ttitle { font-weight: 800; font-size: 17px; margin-bottom: 6px; }
+.tlines { margin: 8px 0 10px; padding-left: 18px; font-size: 13.5px; line-height: 1.35; }
+.tlines li { margin-bottom: 3px; }
+.tcard .btn { width: 100%; padding: 6px; }
+.tstage { position: relative; height: 104px; border-radius: 6px; overflow: hidden;
+  background: repeating-linear-gradient(45deg, #5d9b4f 0 8px, #64a355 8px 16px); border: 2px solid var(--wood-dark); }
+.tpx { position: absolute; image-rendering: pixelated; }
+.tkey { position: absolute; display: inline-block; min-width: 24px; height: 24px; line-height: 20px; text-align: center;
+  font: 800 13px monospace; background: #fdf6e3; color: var(--ink); border: 2px solid var(--ink); border-radius: 5px;
+  box-shadow: 0 3px 0 var(--ink); }
+.twasd { position: absolute; left: 10px; top: 18px; line-height: 30px; }
+.twasd .tkey { position: relative; margin: 0 1px; }
+.twasd .k-d { animation: keyflash 2.4s infinite; }
+.twasd .k-w { animation: keyflash 2.4s infinite .6s; }
+.twasd .k-a { animation: keyflash 2.4s infinite 1.2s; }
+.twasd .k-s { animation: keyflash 2.4s infinite 1.8s; }
+@keyframes keyflash { 0%, 20% { background: var(--accent); transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); } 30%, 100% { background: #fdf6e3; } }
+.tkey.press { animation: press 1.2s infinite; }
+@keyframes press { 0%, 60%, 100% { transform: none; box-shadow: 0 3px 0 var(--ink); } 70%, 90% { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); background: var(--accent); } }
+.tkey.hold { animation: hold 3s infinite; }
+@keyframes hold { 0%, 8% { transform: none; background: #fdf6e3; } 12%, 85% { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); background: var(--accent); } 90%, 100% { transform: none; background: #fdf6e3; } }
+.tkey.mash { animation: press .35s infinite; animation-delay: 1.4s; }
+.tpx.walk { animation: walk 2.4s infinite linear; }
+@keyframes walk { 0% { transform: translateX(-30px); } 50% { transform: translateX(40px); } 100% { transform: translateX(-30px); } }
+.tpx.run { animation: run 2.8s infinite ease-in; }
+@keyframes run { 0% { transform: translateX(0); } 45%, 100% { transform: translateX(140px); } }
+.tgrow { position: absolute; width: 32px; height: 32px; }
+.tgrow .tpx { left: 0; top: 0; opacity: 0; }
+.tgrow .g0 { animation: g0 3s infinite; } .tgrow .g1 { animation: g1 3s infinite; } .tgrow .g2 { animation: g2 3s infinite; }
+@keyframes g0 { 0%, 30% { opacity: 1; } 33%, 100% { opacity: 0; } }
+@keyframes g1 { 0%, 30% { opacity: 0; } 33%, 60% { opacity: 1; } 63%, 100% { opacity: 0; } }
+@keyframes g2 { 0%, 60% { opacity: 0; } 63%, 100% { opacity: 1; } }
+.tbar { position: absolute; width: 90px; height: 8px; background: var(--ink); border-radius: 3px; padding: 1px; }
+.tbar > span { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--good); }
+.tbar.fill > span { animation: fill 3s infinite; }
+.tbar.purple > span { background: #9b59b6; }
+@keyframes fill { 0%, 10% { width: 0; } 85%, 100% { width: 100%; } }
+.tbar.drain > span { background: var(--sky); animation: drain 2.4s infinite; }
+@keyframes drain { 0% { width: 100%; } 50% { width: 25%; } 100% { width: 100%; } }
+.tlabel { position: absolute; font-size: 14px; }
+.tstar { position: absolute; font-weight: 800; font-size: 18px; color: #fff; text-shadow: 0 2px 0 var(--ink); animation: rise 2.4s infinite; }
+@keyframes rise { 0% { transform: translateY(20px); opacity: 0; } 30%, 70% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+.tpoint { position: absolute; font-size: 26px; color: var(--bad); text-shadow: 0 2px 0 var(--ink); animation: point .6s infinite alternate; }
+@keyframes point { to { transform: translateX(8px); } }
+.tseq { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.tstep { position: relative; display: inline-flex; min-width: 34px; height: 44px; padding: 0 2px; align-items: center; justify-content: center;
+  border-radius: 6px; animation: step calc(var(--n) * .6s) infinite; animation-delay: calc(var(--i) * .6s); }
+.tstep .tpx, .tstep .tkey { position: static; }
+.tstep .tglow { position: relative; width: 32px; height: 32px; } .tstep .tglow .tpx { position: absolute; left: 0; top: 0; }
+@keyframes step { 0%, 12% { background: rgba(253,246,227,.85); transform: scale(1.18); } 20%, 100% { background: transparent; transform: none; } }
+.tarrow { color: #fff; font-weight: 800; text-shadow: 0 1px 0 var(--ink); }
+.temoji { font-size: 22px; }
