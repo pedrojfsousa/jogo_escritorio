@@ -1,16 +1,20 @@
 import {
-  EMOTE_MORAL_CAP_PER_DAY, EMOTES, EVENT_FREEZE_MS, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
+  EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_MEETING, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
 import type { HostAction, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
 import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import type { Content } from './content';
-import { planDayEvent, tickEvents } from './events';
 import { interactPlot, tickFarm } from './farm';
 import { addMoral, dealMissions, meetingStatus, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
+import { addPoints, ranking, speedBonus } from './scoring';
+import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
+import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
+
+export const LIMIT_TOAST = '⛔ Limite de uso atingido. Aguarde a renovação do plano…';
 
 export interface Emitter {
   toast(playerId: string | null, text: string): void;
@@ -46,8 +50,8 @@ export class Game {
       for (const m of s.missions) {
         if (m.status === 'active') { m.status = 'failed'; addMoral(s, MORAL_MISSION_FAILED); }
       }
-      s.event = null;
-      s.eventPlan = null;
+      cancelSummon(s);
+      s.summonPlan = [];
       for (const p of s.players.values()) { p.frozen = false; p.holdingMeeting = false; }
       const headlines = this.content.headlines;
       s.daily = {
@@ -63,6 +67,8 @@ export class Game {
       s.ceremony = {
         entregas: s.entregas, moral: s.moral,
         awards: computeAwards([...s.players.values()], this.content.awards, this.content.fallbackAwards),
+        podium: ranking([...s.players.values()]).slice(0, 3)
+          .map((p) => ({ playerId: p.id, playerName: p.name, avatar: p.avatar, points: p.points })),
       };
     },
   };
@@ -71,8 +77,9 @@ export class Game {
     s.harvestsToday = 0;
     s.daily = null;
     for (const p of s.players.values()) p.emotesToday = 0;
+    refillAll(s);
     dealMissions(s, this.content.missions, this.rng);
-    planDayEvent(s, this.rng);
+    planSummons(s, this.rng);
   }
 
   private readonly missionEmit: MissionEmit = ({ kind, mission }) => {
@@ -83,6 +90,21 @@ export class Game {
       this.emit.banner('🔁 Só uma mudancinha…', t?.mudancinhaText ?? 'O diretor pediu só uma mudancinha.');
     }
   };
+
+  private award(playerId: string, delta: number): void {
+    addPoints(this.state, playerId, delta, (p, max) => this.emit.toast(p.id, `🚀 Upgrade de plano! Agora você tem ${max} tokens`));
+  }
+
+  private readonly summonEmit: SummonEmit = {
+    banner: (t, x) => this.emit.banner(t, x),
+    toast: (id, x) => this.emit.toast(id, x),
+    points: (id, d) => this.award(id, d),
+  };
+
+  lectureTap(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p && this.state.phase === 'day' && !this.state.paused) lectureTap(this.state, p.id, this.summonEmit);
+  }
 
   join(socketId: string, p: JoinPayload): JoinOutcome {
     if (!isObj(p)) return { ok: false, error: 'codigo' };
@@ -98,10 +120,13 @@ export class Game {
 
   move(socketId: string, m: MovePayload): void {
     const p = this.bySocket(socketId);
-    if (!p || !isObj(m) || p.frozen || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
+    if (!p || !isObj(m) || p.frozen || p.locked || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
     if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
-    p.x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
-    p.y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
+    const x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
+    const y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
+    if (this.state.phase === 'day' && !walkCost(p, p.x, p.y, x, y)) return;
+    p.x = x;
+    p.y = y;
     if (DIRS.has(m.dir)) p.dir = m.dir;
     p.moving = !!m.moving;
   }
@@ -118,10 +143,16 @@ export class Game {
     const p = this.bySocket(socketId);
     const s = this.state;
     if (!p || !isObj(i) || s.phase !== 'day' || s.paused || i.kind !== 'plot' || !Number.isInteger(i.id)) return;
+    if (!canAct(p)) { this.emit.toast(p.id, LIMIT_TOAST); return; }
     const expect = typeof i.expect === 'string' ? i.expect : undefined;
     const r = interactPlot(s, p.id, i.id, this.rng, this.content.dashboards, expect);
     if (r.harvested) onHarvest(s);
     this.emit.toast(p.id, r.message);
+    if (!r.ok) return;
+    spendTokens(p, TOKEN_ACTION_COST);
+    if (r.action === 'harvest') this.award(p.id, PTS_HARVEST + speedBonus(r.growMs ?? Infinity));
+    else if (r.action === 'water' && r.waterOther) this.award(p.id, PTS_WATER_OTHER);
+    else if (r.action === 'clear') this.award(p.id, PTS_CLEAR);
   }
 
   meetingHold(socketId: string, holding: boolean): void {
@@ -163,19 +194,21 @@ export class Game {
     const s = this.state;
     if (s.paused || s.autoPaused) return;
     if (s.phase === 'day') {
+      s.activeMs += dtMs;
+      tickTokens(s, dtMs);
       tickFarm(s, dtMs, () => {
         addMoral(s, MORAL_WITHERED);
         this.emit.toast(null, '🥀 Um dashboard murchou e virou "Dashboard que ninguém abre"');
       });
-      tickMissions(s, dtMs, this.rng, this.missionEmit);
-      tickEvents(s, dtMs, this.content.events, this.rng, (t, x) => this.emit.banner(t, x));
+      tickMissions(s, dtMs, this.rng, this.missionEmit, (ids) => ids.forEach((id) => this.award(id, PTS_MEETING)));
+      tickSummons(s, dtMs, this.content.events, this.rng, this.summonEmit);
     }
     advanceClock(s, dtMs, this.hooks);
   }
 
   snapshot(): Snapshot {
     const s = this.state;
-    const ev = s.event;
+    const sm = s.summon;
     return {
       phase: s.phase,
       paused: s.paused,
@@ -184,15 +217,20 @@ export class Game {
       players: [...s.players.values()].map((p) => ({
         id: p.id, name: p.name, avatar: p.avatar, x: p.x, y: p.y, dir: p.dir, moving: p.moving,
         connected: p.connected, isHost: p.isHost, frozen: p.frozen, inventory: [...p.inventory],
+        points: p.points, tokens: Math.floor(p.tokens), tokensMax: p.tokensMax, locked: p.locked,
       })),
       plots: s.plots.map((pl) => ({ ...pl })),
       missions: s.missions.map((m) => ({ ...m })),
       entregas: s.entregas,
       moral: s.moral,
-      event: ev
+      summon: sm
         ? {
-            kind: ev.kind, title: ev.title, remainingMs: Math.max(0, ev.remainingMs),
-            text: ev.texts[Math.floor((EVENT_FREEZE_MS - ev.remainingMs) / 5000) % ev.texts.length] ?? '',
+            phase: sm.phase, calledIds: [...sm.calledIds], arrivedIds: [...sm.arrivedIds],
+            remainingMs: Math.max(0, sm.remainingMs), title: sm.title, teamTaps: sm.teamTaps,
+            tapsPerCut: sm.tapsPerCut, taps: { ...sm.taps },
+            text: sm.phase === 'calling'
+              ? sm.callText
+              : sm.texts[Math.floor(sm.lectureElapsedMs / 5000) % sm.texts.length] ?? '',
           }
         : null,
       meeting: meetingStatus(s),

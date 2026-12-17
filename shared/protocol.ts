@@ -15,6 +15,7 @@ export interface ClientToServer {
   chat(text: string): void;
   emote(i: number): void;
   host(a: HostAction): void;
+  lectureTap(): void;
 }
 
 export interface ServerToClient {

@@ -105,10 +105,32 @@ input.field {
 .banner { position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%); text-align: center;
   width: min(560px, 92vw); background: #fff3c4; }
 .banner-title { font-weight: 700; font-size: 20px; }
-.event-box { position: absolute; top: 12px; right: 12px; background: var(--bad); color: #fff; font-weight: 700;
-  padding: 8px 14px; border-radius: 8px; }
 
 /* Menu do host */
 .host-menu { width: min(420px, 92vw); text-align: center; }
 .host-menu h2 { margin: 0 0 10px; color: var(--wood-dark); }
 .host-actions { display: flex; flex-direction: column; gap: 8px; }
+
+/* Pontos, tokens, ranking e convocação */
+.right-col { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px;
+  align-items: flex-end; pointer-events: none; }
+.right-col > * { pointer-events: auto; }
+.ranking { padding: 8px 12px; min-width: 190px; font-size: 14px; }
+.ranking-title { font-weight: 700; margin-bottom: 4px; }
+.ranking ol { list-style: none; margin: 0; padding: 0; }
+.ranking li { display: flex; justify-content: space-between; gap: 12px; }
+.ranking li.me { font-weight: 700; }
+.summon-box { padding: 8px 12px; width: 260px; font-size: 14px; background: #ffe3e3; }
+.summon-title { font-weight: 700; margin-bottom: 4px; }
+.summon-list { list-style: none; margin: 0; padding: 0; }
+.lock-box { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); pointer-events: none;
+  background: rgba(224, 86, 107, .85); color: #fff; font-weight: 700; font-size: 18px; padding: 12px 20px;
+  border-radius: 10px; }
+.podium { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 14px 0 6px; }
+.podium-step { width: 130px; display: flex; flex-direction: column; align-items: center; }
+.podium-step img { width: 56px; image-rendering: pixelated; }
+.podium-block { width: 100%; background: var(--accent); border: 3px solid var(--wood-dark); border-radius: 8px 8px 0 0;
+  font-weight: 700; display: flex; align-items: flex-start; justify-content: center; padding-top: 6px; }
+.podium-step.p1 .podium-block { height: 90px; }
+.podium-step.p2 .podium-block { height: 64px; background: #e3e3e3; }
+.podium-step.p3 .podium-block { height: 44px; background: #e0a96d; }

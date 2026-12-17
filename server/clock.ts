@@ -1,6 +1,6 @@
 import { DAILY_MS, DAY_END_MIN, DAY_REAL_MS, DAY_START_MIN, DAYS, MORAL_START } from '../shared/constants';
 import { MAP } from '../shared/map';
-import { emptyStats, initialPlots, type ServerState } from './state';
+import { emptyStats, freshPlayerScore, initialPlots, type ServerState } from './state';
 
 export interface ClockHooks {
   onDayEnd(s: ServerState): void;
@@ -60,12 +60,12 @@ export function resetToLobby(s: ServerState): void {
     if (!p.connected) { s.players.delete(id); continue; }
     Object.assign(p, {
       x: MAP.spawn.x, y: MAP.spawn.y, dir: 'down', moving: false, isHost: false, frozen: false,
-      inventory: [], stats: emptyStats(), emotesToday: 0, holdingMeeting: false,
+      inventory: [], stats: emptyStats(), emotesToday: 0, holdingMeeting: false, ...freshPlayerScore(),
     });
   }
   Object.assign(s, {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
-    plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, event: null, meetingHeldMs: 0,
-    eventPlan: null, daily: null, ceremony: null, harvestsToday: 0,
+    plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, summon: null, meetingHeldMs: 0,
+    summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
   });
 }

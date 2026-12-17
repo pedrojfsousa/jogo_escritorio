@@ -19,6 +19,15 @@ Para testar mais rápido, acelere o tempo do jogo (60 = a sessão inteira em ~1 
 DEBUG_SPEED=60 npm run dev
 ```
 
+## Pontos e Tokens
+
+- ⭐ **Pontos individuais**: colher dá 10 (+ até 10 de bônus se for rápido), regar o canteiro de outra pessoa dá 3, limpar dá 2, concluir a reunião do quadro dá 5 para cada presente.
+- 🪙 **Tokens do Claude**: andar e agir gastam tokens; parado por 1 s, eles recarregam (mais rápido com a Moral do time alta). Zerou? Fica travado até encher de novo.
+- 🚀 **Upgrade de plano**: a cada 50 ⭐ a barra máxima cresce 20 tokens (de 100 até 200). Os tokens renovam toda manhã.
+- 📣 **Convocação surpresa**: 1 ou 2 vezes por dia o Diretor chama todos ou 2 a 3 sorteados. 15 s para chegar à sala: +10, o primeiro ganha +5, quem atrasa perde 5. Convocado anda de graça até chegar.
+- 🎤 **Palestra**: apertar E (1 token cada) dá 1 ⭐ a cada 5 apertos, e a cada 30 apertos do time a palestra encurta 2 s.
+- 🏆 **Cerimônia**: pódio com o top 3 em ⭐, mais os prêmios satíricos.
+
 ## Editar as piadas
 
 Todos os textos ficam em `content/`:
@@ -26,7 +35,7 @@ Todos os textos ficam em `content/`:
 | Arquivo | O que tem |
 |---|---|
 | `missions.json` | missões do quadro (colheita e reunião) e o texto da "mudancinha" |
-| `events.json` | falas do palestrante da "Reunião que podia ser um e-mail" |
+| `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |
 | `headlines.json` | manchetes da daily |
 | `dashboards.json` | nomes dos dashboards colhidos |
 | `awards.json` | prêmios da cerimônia (cada um ligado a uma estatística) e prêmios de consolação |

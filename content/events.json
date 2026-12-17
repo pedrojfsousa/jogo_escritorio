@@ -2,6 +2,13 @@
   {
     "kind": "email-meeting",
     "title": "📅 Reunião que podia ser um e-mail",
+    "callTexts": [
+      "O Diretor quer 'cinco minutinhos' com vocês.",
+      "Reunião rápida, juro. Só um alinhamento.",
+      "Tem 5 minutinhos?",
+      "Pode entrar num meet rapidão?",
+      "Entra nesse link!"
+    ],
     "texts": [
       "Só pra contextualizar, vou compartilhar a tela… vocês estão vendo minha tela?",
       "…e é por isso que esse dashboard é estratégico. Gente? Oi? Desculpa, estava falando no microfone mutado?",

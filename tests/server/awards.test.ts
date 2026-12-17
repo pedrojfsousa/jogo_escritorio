@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { computeAwards } from '../../server/awards';
 import { loadContent } from '../../server/content';
-import { emptyStats, type ServerPlayer, type Stats } from '../../server/state';
+import { emptyStats, freshPlayerScore, type ServerPlayer, type Stats } from '../../server/state';
 
 const content = loadContent();
 const mk = (name: string, stats: Partial<Stats> = {}): ServerPlayer => ({
   id: name, name, avatar: 0, x: 0, y: 0, dir: 'down', moving: false, connected: true, isHost: false, frozen: false,
-  inventory: [], socketId: null, token: null, stats: { ...emptyStats(), ...stats }, emotesToday: 0, holdingMeeting: false,
+  inventory: [], socketId: null, token: null, stats: { ...emptyStats(), ...stats }, emotesToday: 0, holdingMeeting: false, ...freshPlayerScore(),
 });
 
 describe('computeAwards', () => {
@@ -37,5 +37,12 @@ describe('computeAwards', () => {
     const aw = computeAwards(ps, content.awards, [{ title: 'Só um', description: '' }]);
     expect(aw).toHaveLength(3);
     expect(new Set(aw.map((a) => a.title)).size).toBe(3);
+  });
+});
+
+describe('prêmios novos', () => {
+  it('quem tem mais lectureTaps leva "Apertador(a) Compulsivo(a) de E"', () => {
+    const aw = computeAwards([mk('A', { lectureTaps: 3, harvests: 9 }), mk('B', { lectureTaps: 40 })], content.awards, content.fallbackAwards);
+    expect(aw.find((a) => a.title === 'Apertador(a) Compulsivo(a) de E')!.playerName).toBe('B');
   });
 });

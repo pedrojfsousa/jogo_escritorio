@@ -21,7 +21,29 @@ export const MUDANCINHA_EXTRA = 2;
 export const MORAL_START = 50, MORAL_MIN = 0, MORAL_MAX = 100;
 export const MORAL_MISSION_DONE = 10, MORAL_MISSION_FAILED = -10, MORAL_WITHERED = -5;
 export const MORAL_EMOTE = 1, EMOTE_MORAL_CAP_PER_DAY = 5;
-export const EVENT_FREEZE_MS = 20_000;
-export const EVENT_WINDOW_MIN: [number, number] = [10 * 60, 16 * 60];
 export const EMOTES = ['👍', '😂', '🔥', '☕', '🙃'] as const;
 export const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'] as const;
+
+// Tokens do Claude
+export const TOKENS_BASE = 100, TOKENS_CAP = 200;
+export const TOKENS_UPGRADE_EVERY = 50, TOKENS_UPGRADE_STEP = 20;
+export const TOKEN_PX_PER_TOKEN = 40;
+export const TOKEN_ACTION_COST = 5;
+export const TOKEN_TAP_COST = 1;
+export const TOKEN_RECHARGE_PER_S = 6;
+export const TOKEN_IDLE_MS = 1_000;
+export const TELEPORT_PX = 160;
+// Pontos
+export const PTS_HARVEST = 10, PTS_SPEED_BONUS_MAX = 10;
+export const SPEED_BONUS_FULL_FACTOR = 1.2, SPEED_BONUS_ZERO_FACTOR = 3;
+export const PTS_WATER_OTHER = 3, PTS_CLEAR = 2, PTS_MEETING = 5;
+export const PTS_SUMMON_ARRIVE = 10, PTS_SUMMON_FIRST = 5, PTS_SUMMON_LATE = -5;
+export const LECTURE_TAPS_PER_POINT = 5;
+// Convocação
+export const SUMMON_WINDOW_MIN: [number, number] = [9 * 60 + 30, 17 * 60];
+export const SUMMON_MIN_GAP_MIN = 120;
+export const SUMMON_ALL_CHANCE = 0.5;
+export const SUMMON_CALL_MS = 15_000;
+export const LECTURE_MS = 20_000, LECTURE_MIN_MS = 5_000;
+export const LECTURE_TAPS_PER_CUT = 30, LECTURE_CUT_MS = 2_000;
+export const LECTURE_MAX_TAPS_PER_S = 12;

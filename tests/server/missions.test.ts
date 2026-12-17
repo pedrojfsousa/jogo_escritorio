@@ -140,3 +140,17 @@ describe('prazo e moral', () => {
     expect(s.moral).toBe(0);
   });
 });
+
+describe('onMeetingDone', () => {
+  it('chama com os presentes ao concluir; não chama na mudancinha', () => {
+    const [a, b] = players(2);
+    dealMissions(s, [templates[0], templates[3]], () => 0);
+    toMeeting(a); toMeeting(b);
+    const done: string[][] = [];
+    tickMissions(s, MEETING_HOLD_MS, YES, emit, (ids) => done.push(ids));
+    expect(done).toEqual([]);
+    toMeeting(a); toMeeting(b);
+    tickMissions(s, MEETING_HOLD_MS, YES, emit, (ids) => done.push(ids));
+    expect(done).toEqual([[a.id, b.id]]);
+  });
+});

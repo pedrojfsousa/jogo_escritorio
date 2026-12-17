@@ -1,4 +1,4 @@
-import { WEEKDAYS } from '../../shared/constants';
+import { TOKEN_RECHARGE_PER_S, WEEKDAYS } from '../../shared/constants';
 import type { Snapshot } from '../../shared/types';
 import { myId, onSnapshot, socket } from '../net';
 import { el, esc, hhmm, uiRoot } from './dom';
@@ -6,6 +6,7 @@ import { el, esc, hhmm, uiRoot } from './dom';
 let hud: HTMLDivElement;
 let toasts: HTMLDivElement;
 let prompt: HTMLDivElement;
+let lockBox: HTMLDivElement;
 
 export function initHud(): void {
   if (hud) return;
@@ -13,8 +14,11 @@ export function initHud(): void {
   toasts = el('div', 'toasts');
   prompt = el('div', 'prompt');
   prompt.hidden = true;
-  uiRoot().append(hud, toasts, prompt);
+  lockBox = el('div', 'lock-box');
+  lockBox.hidden = true;
+  uiRoot().append(hud, toasts, prompt, lockBox);
   onSnapshot(render);
+  onSnapshot(renderLock);
   socket.on('toast', (m) => toast(m.text));
 }
 
@@ -33,7 +37,25 @@ function render(s: Snapshot): void {
     <div class="hud-row">💪 Moral
       <span class="bar"><span style="width:${s.moral}%;background:${moralColor}"></span></span> ${s.moral}</div>
     <div class="hud-row" title="${esc(inv.map((i) => i.name).join('\n'))}">🎒 ${inv.length} dashboard${inv.length === 1 ? '' : 's'}</div>
+    ${me && s.phase !== 'lobby' ? tokenRows(me.points, me.tokens, me.tokensMax, me.locked) : ''}
     ${s.paused ? '<div class="paused">⏸ Pausado pelo host</div>' : ''}`;
+}
+
+function tokenRows(points: number, tokens: number, max: number, locked: boolean): string {
+  const frac = max > 0 ? tokens / max : 0;
+  const color = locked || frac < 0.2 ? 'var(--bad)' : 'var(--sky)';
+  return `<div class="hud-row">⭐ <b>${points}</b> pontos</div>
+    <div class="hud-row">🪙 Tokens <span class="bar"><span style="width:${Math.round(frac * 100)}%;background:${color}"></span></span> ${tokens}/${max}</div>`;
+}
+
+function renderLock(s: Snapshot): void {
+  const me = s.players.find((p) => p.id === myId());
+  const locked = !!me?.locked && s.phase === 'day';
+  lockBox.hidden = !locked;
+  if (!locked || !me) return;
+  const perS = TOKEN_RECHARGE_PER_S * (0.5 + s.moral / 100);
+  const secs = Math.max(1, Math.ceil((me.tokensMax - me.tokens) / perS));
+  lockBox.textContent = `⛔ Limite de uso atingido. Seu plano renova em ${secs}s…`;
 }
 
 export function toast(text: string): void {

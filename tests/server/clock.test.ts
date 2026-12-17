@@ -136,6 +136,9 @@ describe('validação do conteúdo', () => {
     const m = missions(); m[0].type = 'colher';
     expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*#1.*type/);
   });
+  it('events.json sem callTexts falha apontando o item', () => {
+    expect(() => loadContent(withBroken('events.json', [{ kind: 'email-meeting', title: 'x', texts: ['a'] }]))).toThrow(/events\.json.*#1.*callTexts/);
+  });
   it('evento sem falas', () => {
     expect(() => loadContent(withBroken('events.json', [{ kind: 'email-meeting', title: 'x', texts: [] }]))).toThrow(/events\.json.*#1.*texts/);
   });

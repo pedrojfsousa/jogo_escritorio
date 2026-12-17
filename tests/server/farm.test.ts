@@ -116,3 +116,26 @@ describe('ids inválidos', () => {
     }
   });
 });
+
+describe('dados para pontuação', () => {
+  it('plantar grava plantedAtMs; colher devolve action e growMs', () => {
+    const a = player('A');
+    s.activeMs = 1000;
+    expect(interactPlot(s, a.id, 0, rng, names)).toMatchObject({ action: 'plant' });
+    expect(s.plots[0].plantedAtMs).toBe(1000);
+    s.plots[0].state = 'ready';
+    s.activeMs = 95_000;
+    expect(interactPlot(s, a.id, 0, rng, names)).toMatchObject({ action: 'harvest', growMs: 94_000 });
+  });
+  it('regar de outro devolve waterOther true; o próprio, false', () => {
+    const a = player('A'), b = player('B');
+    interactPlot(s, a.id, 0, rng, names);
+    expect(interactPlot(s, b.id, 0, rng, names)).toMatchObject({ action: 'water', waterOther: true });
+    expect(interactPlot(s, a.id, 0, rng, names)).toMatchObject({ action: 'water', waterOther: false });
+  });
+  it('limpar devolve action clear', () => {
+    const a = player('A');
+    s.plots[0].state = 'withered';
+    expect(interactPlot(s, a.id, 0, rng, names)).toMatchObject({ action: 'clear' });
+  });
+});

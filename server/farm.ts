@@ -2,7 +2,11 @@ import { GROW_MS, INTERACT_RADIUS, WATER_DURATION_MS, WITHER_DRY_MS } from '../s
 import type { Item, Plot, PlotState } from '../shared/types';
 import type { ServerState } from './state';
 
-export interface InteractResult { ok: boolean; message: string; harvested?: Item }
+export type PlotAction = 'plant' | 'water' | 'harvest' | 'clear';
+export interface InteractResult {
+  ok: boolean; message: string; harvested?: Item;
+  action?: PlotAction; waterOther?: boolean; growMs?: number;
+}
 
 export function interactPlot(
   s: ServerState, playerId: string, plotId: number, rng: () => number, names: string[], expect?: PlotState,
@@ -18,34 +22,37 @@ export function interactPlot(
 
   switch (plot.state) {
     case 'empty':
-      Object.assign(plot, { state: 'growing', plantedBy: p.id, growthMs: 0, wetMs: WATER_DURATION_MS, dryMs: 0 });
+      Object.assign(plot, { state: 'growing', plantedBy: p.id, growthMs: 0, wetMs: WATER_DURATION_MS, dryMs: 0, plantedAtMs: s.activeMs });
       p.stats.plants++;
-      return { ok: true, message: 'Semente de dashboard plantada 🌱' };
-    case 'growing':
+      return { ok: true, message: 'Semente de dashboard plantada 🌱', action: 'plant' };
+    case 'growing': {
       plot.wetMs = WATER_DURATION_MS;
       plot.dryMs = 0;
       p.stats.waterings++;
-      if (plot.plantedBy && plot.plantedBy !== p.id) p.stats.wateredOthers++;
-      return { ok: true, message: 'Regado com dados frescos 💧' };
+      const waterOther = !!plot.plantedBy && plot.plantedBy !== p.id;
+      if (waterOther) p.stats.wateredOthers++;
+      return { ok: true, message: 'Regado com dados frescos 💧', action: 'water', waterOther };
+    }
     case 'ready': {
       const item: Item = { kind: 'dashboard', name: names[Math.floor(rng() * names.length)] ?? 'Dashboard' };
       p.inventory.push(item);
       p.stats.harvests++;
       s.harvestsToday++;
+      const growMs = s.activeMs - plot.plantedAtMs;
       resetPlot(plot);
-      return { ok: true, message: `Colheu: ${item.name}`, harvested: item };
+      return { ok: true, message: `Colheu: ${item.name}`, harvested: item, action: 'harvest', growMs };
     }
     case 'withered':
       resetPlot(plot);
       p.stats.cleared++;
-      return { ok: true, message: 'Dashboard que ninguém abre removido 🧹' };
+      return { ok: true, message: 'Dashboard que ninguém abre removido 🧹', action: 'clear' };
     default:
       return { ok: false, message: 'Canteiro não encontrado' };
   }
 }
 
 function resetPlot(plot: Plot): void {
-  Object.assign(plot, { state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null });
+  Object.assign(plot, { state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0 });
 }
 
 export function tickFarm(s: ServerState, dtMs: number, onWithered: (plot: Plot) => void): void {
