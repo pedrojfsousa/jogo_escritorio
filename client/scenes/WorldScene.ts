@@ -3,7 +3,12 @@ import { GROW_MS, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS
 import { MAP, isInside, type Rect } from '../../shared/map';
 import type { Dir, Plot, PlotState, PlayerPublic, Snapshot } from '../../shared/types';
 import { latestSnapshot, myId, onSnapshot, socket } from '../net';
+import { initBanner } from '../ui/banner';
 import { boardOpen, closeBoard, initBoard, openBoard } from '../ui/board';
+import { initCeremony } from '../ui/ceremony';
+import { initDaily } from '../ui/daily';
+import { initHostMenu } from '../ui/hostMenu';
+import { initLobby } from '../ui/lobby';
 import { initChat } from '../ui/chat';
 import { initHud, setPrompt, toast } from '../ui/hud';
 import { inputBlocked, uiState } from '../ui/state';
@@ -46,6 +51,8 @@ export class WorldScene extends Phaser.Scene {
   private holdingMeeting = false;
   private holdBar!: Phaser.GameObjects.Graphics;
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>();
+  private speaker!: Phaser.GameObjects.Image;
+  private speakerText!: Phaser.GameObjects.Text;
 
   constructor() { super('World'); }
 
@@ -83,6 +90,18 @@ export class WorldScene extends Phaser.Scene {
     initHud();
     initBoard();
     initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));
+    initLobby();
+    initDaily();
+    initBanner();
+    initHostMenu();
+    initCeremony((i) => this.textures.getBase64(`avatar-${i}-down`));
+
+    const room = MAP.meetingRoom;
+    this.speaker = this.add.image(room.x + room.w / 2, room.y + TILE * 0.2, 'npc-speaker').setVisible(false).setDepth(room.y + 1);
+    this.speakerText = this.add.text(room.x + room.w / 2, room.y - 4, '', {
+      fontFamily: 'monospace', fontSize: '9px', color: '#2b2118', backgroundColor: '#fdf6e3', padding: { x: 4, y: 2 },
+      wordWrap: { width: 200 }, align: 'center', resolution: 4,
+    }).setOrigin(0.5, 1).setDepth(8500).setVisible(false);
 
     this.unsub = onSnapshot((s) => this.applySnapshot(s));
     const s = latestSnapshot();
@@ -180,6 +199,9 @@ export class WorldScene extends Phaser.Scene {
       if (!seen.has(pid)) { a.container.destroy(); this.avatars.delete(pid); }
     }
     s.plots.forEach((pl, i) => this.renderPlot(pl, i));
+    this.speaker.setVisible(!!s.event);
+    this.speakerText.setVisible(!!s.event);
+    if (s.event && this.speakerText.text !== `Palestrante: ${s.event.text}`) this.speakerText.setText(`Palestrante: ${s.event.text}`);
   }
 
   private renderPlot(pl: Plot, i: number) {

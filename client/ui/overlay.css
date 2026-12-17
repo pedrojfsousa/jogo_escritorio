@@ -72,3 +72,43 @@ input.field {
 .chat-line { background: rgba(43,33,24,.7); color: #fff; padding: 3px 8px; border-radius: 6px; width: fit-content;
   max-width: 100%; word-break: break-word; font-size: 14px; }
 .chat-help { color: #fff; font-size: 12px; opacity: .8; margin-top: 4px; text-shadow: 0 1px 2px #000; }
+
+/* Lobby */
+.lobby { position: absolute; right: 12px; top: 12px; width: min(380px, 40vw); }
+.lobby h2, .lobby h3 { margin: 0 0 6px; color: var(--wood-dark); }
+.lobby .howto { padding-left: 18px; margin: 0 0 10px; font-size: 14px; }
+.lobby .online { padding-left: 18px; margin: 0 0 12px; }
+
+/* Daily e cerimônia */
+.fullscreen { position: absolute; inset: 0; background: rgba(20, 30, 20, .75); }
+.daily-card { width: min(560px, 92vw); text-align: center; }
+.daily-card h2 { margin: 0 0 12px; color: var(--wood-dark); }
+.daily-stats { display: flex; justify-content: space-around; gap: 8px; }
+.daily-stats div { display: flex; flex-direction: column; }
+.daily-stats b { font-size: 34px; }
+.daily-stats span { font-size: 13px; }
+.headline { font-size: 18px; font-style: italic; margin: 18px 0 6px; }
+.countdown { opacity: .7; }
+.ceremony-card { width: min(900px, 95vw); text-align: center; max-height: 92vh; overflow: auto; }
+.ceremony-card h1 { margin: 0; color: var(--wood-dark); }
+.score { font-size: 18px; }
+.awards { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 12px 0; }
+.award { width: 160px; background: #fff; border: 3px solid var(--wood); border-radius: 10px; padding: 10px;
+  transition: opacity .6s, transform .6s; }
+.award.hidden { opacity: 0; transform: translateY(16px) scale(.9); }
+.award img { width: 64px; image-rendering: pixelated; }
+.award-name { font-weight: 700; }
+.award-title { color: var(--wood-dark); font-weight: 700; margin: 4px 0; }
+.award-desc { font-size: 13px; }
+
+/* Banner e evento */
+.banner { position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%); text-align: center;
+  width: min(560px, 92vw); background: #fff3c4; }
+.banner-title { font-weight: 700; font-size: 20px; }
+.event-box { position: absolute; top: 12px; right: 12px; background: var(--bad); color: #fff; font-weight: 700;
+  padding: 8px 14px; border-radius: 8px; }
+
+/* Menu do host */
+.host-menu { width: min(420px, 92vw); text-align: center; }
+.host-menu h2 { margin: 0 0 10px; color: var(--wood-dark); }
+.host-actions { display: flex; flex-direction: column; gap: 8px; }
