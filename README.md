@@ -26,6 +26,14 @@ DEBUG_SPEED=60 npm run dev
 - 💧 **Regar com dados**: regar um canteiro com dados limpos faz o dashboard crescer 2× e dá +5 ⭐ na colheita. Com dados duvidosos: +5 ⭐ na hora, mas sai um "Dashboard com número errado" e a Moral cai 3.
 - 📋 O quadro tem 3 missões por dia: colheita, reunião e uma da Mina.
 
+## Pântano dos Processos
+
+- 🗣️ **Entrevistar**: aperte E num dos 4 personagens (5 tokens, +1 ⭐) para ganhar um post-it com uma etapa do processo do dia. Cada dia tem 5 etapas verdadeiras e 2 falsas.
+- 📝 **Passar**: perto de um colega, aperte T para passar todos os seus post-its para ele.
+- 🗂️ **Montar**: no Quadro do Processo, cada um coloca os próprios post-its na ordem; qualquer um troca ou devolve. A lixeira dá +2 ⭐ por etapa falsa (uma verdadeira volta para um personagem).
+- ✅ **Validar**: com os 5 espaços cheios, o quadro diz quantas estão certas (espera de 5 s entre tentativas). Acertou tudo: +5 ⭐ por post-it colocado, +10 de Moral, "só uma mudancinha" cai para 10% no resto do dia e a daily ganha a manchete do processo.
+- Quem cai tem 30 s para voltar com a mão cheia; depois os post-its voltam para os personagens.
+
 ## Pontos e Tokens
 
 - ⭐ **Pontos individuais**: colher dá 10 (+ até 10 de bônus se for rápido), regar o canteiro de outra pessoa dá 3, limpar dá 2, concluir a reunião do quadro dá 5 para cada presente.
@@ -45,6 +53,8 @@ Todos os textos ficam em `content/`:
 | `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |
 | `defects.json` | defeitos de dados sujos do minijogo (nome da opção + tabelinha de exemplo) |
 | `files.json` | nomes dos arquivos que saem da Mina |
+| `processes.json` | processos do Pântano: nome, 5 etapas na ordem certa e 2 etapas falsas |
+| `npcs.json` | os 4 personagens do Pântano: cargo, falas e falas de brinde |
 | `headlines.json` | manchetes da daily |
 | `dashboards.json` | nomes dos dashboards colhidos |
 | `awards.json` | prêmios da cerimônia (cada um ligado a uma estatística) e prêmios de consolação |
