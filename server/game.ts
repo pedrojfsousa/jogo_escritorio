@@ -63,6 +63,7 @@ export class Game {
       s.ceremony = {
         entregas: s.entregas, moral: s.moral,
         awards: computeAwards([...s.players.values()], this.content.awards, this.content.fallbackAwards),
+        podium: [],
       };
     },
   };
@@ -184,6 +185,7 @@ export class Game {
       players: [...s.players.values()].map((p) => ({
         id: p.id, name: p.name, avatar: p.avatar, x: p.x, y: p.y, dir: p.dir, moving: p.moving,
         connected: p.connected, isHost: p.isHost, frozen: p.frozen, inventory: [...p.inventory],
+        points: p.points, tokens: Math.floor(p.tokens), tokensMax: p.tokensMax, locked: p.locked,
       })),
       plots: s.plots.map((pl) => ({ ...pl })),
       missions: s.missions.map((m) => ({ ...m })),

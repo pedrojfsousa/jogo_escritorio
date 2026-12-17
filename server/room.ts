@@ -3,7 +3,7 @@ import { AVATAR_COUNT, MAX_PLAYERS, NAME_MAX } from '../shared/constants';
 import { MAP } from '../shared/map';
 import type { JoinResult } from '../shared/protocol';
 import { placeInMeeting } from './events';
-import { emptyStats, type ServerState } from './state';
+import { emptyStats, freshPlayerScore, type ServerState } from './state';
 
 export interface JoinInput { code: string; name: string; avatar: number; socketId: string; token?: string }
 /** replaced: socket antigo que este join assumiu (o servidor deve derrubá-lo). */
@@ -54,7 +54,7 @@ export function joinPlayer(s: ServerState, input: JoinInput, roomCode: string): 
   s.players.set(id, {
     id, name, avatar, x: MAP.spawn.x, y: MAP.spawn.y, dir: 'down', moving: false, connected: true,
     isHost: false, frozen: false, inventory: [], socketId: input.socketId, token, stats: emptyStats(),
-    emotesToday: 0, holdingMeeting: false,
+    emotesToday: 0, holdingMeeting: false, ...freshPlayerScore(),
   });
   if (s.event) placeInMeeting(s, s.players.get(id)!);
   ensureHost(s);

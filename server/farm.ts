@@ -45,7 +45,7 @@ export function interactPlot(
 }
 
 function resetPlot(plot: Plot): void {
-  Object.assign(plot, { state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null });
+  Object.assign(plot, { state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0 });
 }
 
 export function tickFarm(s: ServerState, dtMs: number, onWithered: (plot: Plot) => void): void {
