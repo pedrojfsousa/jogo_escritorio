@@ -38,13 +38,13 @@ O objetivo é dar papéis diferentes ao time durante a sessão de descompressão
 
 ### 4.1 Mapa
 - A zona `mina` (tiles 1–12 × 1–6) passa a `open: true`. A placa "Em obras" e o texto somem.
-- A entrada é pela passagem que já existe entre a Mina e a Plantação (coluna 13, linha 7). *(Escolha do assistente: a parede da linha 7 continua, e a passagem existente vira a "boca da mina".)*
+- **Uma entrada só, a "boca da mina"**: hoje a coluna 13 (linhas 1 a 6) não tem parede, e dá para entrar pela lateral inteira vindo do Escritório Central. Entra uma parede na coluna 13, linhas 1 a 5, deixando aberta só a linha 6. A boca fica na coluna 13, linha 6, ligando a Mina ao corredor entre o Escritório e a Plantação. *(Escolha do assistente: assim a Estação fica num lugar óbvio, logo depois da boca.)*
 - **12 blocos de dados brutos** em posições fixas dentro da zona, definidos em `shared/map.ts`, como os canteiros.
 - **Estação de Limpeza**: uma mesa com computador perto da entrada, dentro da zona, com o texto "Estação de Limpeza" em cima.
 - Arte gerada por código, no mesmo estilo do resto (rocha escura com "planilhas" incrustadas).
 
 ### 4.2 Minerar
-- Perto de um bloco, **segurar E por 1,5 s** (o mesmo tempo do canteiro) quebra o bloco. Custa **5 tokens**, como qualquer ação.
+- Perto de um bloco, **segurar E por 1 s** (o mesmo `HOLD_ACTION_MS` do canteiro) quebra o bloco. Custa **5 tokens**, como qualquer ação.
 - O bloco solta **1 arquivo bruto** 📄, com nome sorteado de `content/files.json` (ex.: `vendas_2023_FINAL_v3.csv`, `relatorio_escaneado.pdf`) e um **defeito escondido** sorteado de `content/defects.json`.
 - Minerar dá **+1 ⭐**.
 - O bloco quebrado reaparece depois de **60 s de tempo ativo**.
@@ -74,7 +74,9 @@ Cada defeito tem `id`, `label` (o texto da opção) e um `sample` (cabeçalho e 
 8. Cabeçalho na linha 7 (6 linhas de "logo da empresa" antes da tabela)
 
 ### 4.5 Usar na Plantação
-- Com dados limpos ou duvidosos na mochila, a ação de **regar** um canteiro `growing` passa a ser **"Regar com dados limpos"** (ou "com dados duvidosos"). Consome 1 arquivo (limpos têm prioridade) e marca o canteiro (`boost: 'clean' | 'dubious'`).
+- Com dados limpos ou duvidosos na mochila, regar um canteiro `growing` **sem marca** passa a ser **"Regar com dados limpos"** (ou "com dados duvidosos"). Consome 1 arquivo (limpos têm prioridade) e marca o canteiro (`boost: 'clean' | 'dubious'`).
+- **Canteiro já marcado não é remarcado**: regar de novo é rega comum e não gasta arquivo. Assim, dados duvidosos nunca estragam um canteiro limpo, e o +5 ⭐ dos duvidosos sai uma vez só por canteiro. *(Escolha do assistente.)*
+- O uso é automático: quem tem dados na mochila e rega um canteiro sem marca usa os dados. Regar o canteiro de um colega com dados duvidosos "estraga" o dashboard dele, e isso faz parte da piada. *(Escolha do assistente: um botão para escolher deixaria a ação mais lenta.)*
 - Um canteiro marcado cresce **2× mais rápido** enquanto molhado, até a colheita.
 - **Colheita de canteiro com dados limpos**: **+5 ⭐** extra e conta para a missão "Dashboard da Diretoria".
 - **Dados duvidosos**: quem rega com eles ganha **+5 ⭐ na hora** (a tentação). Na colheita, o dashboard recebe o nome "📉 Dashboard com número errado", não dá o bônus de dados limpos e a **Moral do time cai 3**.
@@ -84,7 +86,8 @@ Cada defeito tem `id`, `label` (o texto da opção) e um `sample` (cabeçalho e 
 ### 4.6 Missões novas (`content/missions.json`)
 - `type: 'clean'`: "Entregar N dados limpos" (cada limpeza certa soma 1). Ex.: "Base pra ontem".
 - `type: 'clean-harvest'`: "Dashboard da Diretoria" (colher N dashboards feitos com dados limpos). Aparece a partir do dia 2.
-- Ambas seguem as regras atuais de prazo, "mudancinha" e alvo por número de jogadores (`perPlayer`).
+- Ambas seguem as regras atuais de prazo e alvo por número de jogadores (`perPlayer`). Na **"mudancinha"**, as duas se comportam como a colheita: o alvo sobe 2 e o progresso não zera.
+- **Distribuição no quadro** *(escolha do assistente)*: o quadro passa a ter **3 missões por dia**: 1 de colheita, 1 de reunião e 1 da Mina. A da Mina é `clean` no dia 1 e, a partir do dia 2, sorteada entre `clean` e `clean-harvest`. A segunda missão de colheita que hoje entra a partir do dia 3 sai, para o quadro não passar de 3. A validação do conteúdo passa a exigir pelo menos uma missão `clean` disponível no dia 1.
 
 ### 4.7 Prêmios novos (`content/awards.json`)
 - "Minerador(a) de CSV" (`blocksMined`)
@@ -92,8 +95,8 @@ Cada defeito tem `id`, `label` (o texto da opção) e um `sample` (cabeçalho e 
 - "Confiou nos Dados Duvidosos" (`dubiousUsed`)
 
 ### 4.8 Interação com o que já existe
-- **Convocação surpresa**: se a pessoa está no minijogo quando é convocada, o minijogo fecha e o arquivo **continua bruto** (sem custo extra). A estação fica livre.
-- **Desconectar**: a mochila fica guardada; o minijogo aberto é cancelado como acima.
+- **Minijogo cancelado** (convocação, desconexão, fim do dia, reset): o arquivo volta ao estado de antes (bruto continua bruto, duvidoso continua duvidoso), os **5 tokens são devolvidos** e a estação fica livre. *(Escolha do assistente: a convocação é de propósito e frequente, então não pode punir quem estava limpando.)*
+- **Desconectar**: a mochila fica guardada.
 - **Fim do dia**: mochila e blocos continuam; minijogo aberto é cancelado.
 - **Reset para o lobby**: blocos voltam ao estado inicial e as mochilas esvaziam.
 - **Pausa**: o relógio do minijogo e o renascimento dos blocos param.
@@ -130,6 +133,8 @@ Cada defeito tem `id`, `label` (o texto da opção) e um `sample` (cabeçalho e 
 - O cliente desenha a Mina e a Estação em `WorldScene`; o minijogo é DOM em `client/ui/clean.ts`.
 
 ## 8. O que fica para quem constrói
+- Desligar os emojis das teclas 1 a 5 (hoje em `client/ui/chat.ts`) enquanto o minijogo está aberto.
+- Como o estado dos blocos e da estação entra no snapshot, e o formato do `cleanCase`.
 - Posições exatas dos 12 blocos e da Estação dentro da zona, desde que alcançáveis e sem bloquear a passagem.
 - Visual dos blocos, da estação e do brilho dos canteiros.
 - Textos provisórios de defeitos, nomes de arquivo, missões e prêmios (reescritos com o usuário no fim).
