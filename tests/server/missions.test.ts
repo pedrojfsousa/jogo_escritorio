@@ -1,0 +1,142 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createInitialState, type ServerPlayer, type ServerState } from '../../server/state';
+import { joinPlayer, disconnectPlayer } from '../../server/room';
+import { startSession } from '../../server/clock';
+import { addMoral, dealMissions, meetingStatus, onHarvest, setMeetingHold, tickMissions } from '../../server/missions';
+import type { MissionTemplate } from '../../server/content';
+import { DAY_REAL_MS, MEETING_HOLD_MS } from '../../shared/constants';
+import { MAP } from '../../shared/map';
+import type { Mission } from '../../shared/types';
+
+const templates: MissionTemplate[] = [
+  { id: 'h1', type: 'harvest', title: 'H1', description: '', perPlayer: 2, deadlineMin: 1080, mudancinhaText: 'm' },
+  { id: 'h2', type: 'harvest', title: 'H2', description: '', perPlayer: 1, deadlineMin: 900, mudancinhaText: 'm' },
+  { id: 'h3', type: 'harvest', title: 'H3', description: '', perPlayer: 3, deadlineMin: 1080, mudancinhaText: 'm', fromDay: 3 },
+  { id: 'm1', type: 'meeting', title: 'M1', description: '', deadlineMin: 900, mudancinhaText: 'm' },
+];
+const NO = () => 0.99; // nunca mudancinha
+const YES = () => 0.1; // sempre mudancinha
+
+let s: ServerState;
+let emitted: { kind: string; mission: Mission }[];
+const emit = (e: { kind: 'done' | 'failed' | 'mudancinha'; mission: Mission }) => emitted.push(e);
+
+function players(n: number): ServerPlayer[] {
+  return Array.from({ length: n }, (_, i) => {
+    const r = joinPlayer(s, { code: 'v', name: `P${i}`, avatar: 0, socketId: `P${i}` }, 'v');
+    if (!r.ok) throw new Error();
+    return s.players.get(r.playerId)!;
+  });
+}
+const toMeeting = (p: ServerPlayer) => {
+  p.x = MAP.meetingRoom.x + 40; p.y = MAP.meetingRoom.y + 40;
+  setMeetingHold(s, p.id, true);
+};
+
+beforeEach(() => { s = createInitialState(); startSession(s); emitted = []; });
+
+describe('dealMissions', () => {
+  it('dia 1 com 4 conectados → 1 harvest (target = perPlayer*4) + 1 meeting', () => {
+    players(4);
+    dealMissions(s, templates, () => 0);
+    expect(s.missions.map((m) => m.type).sort()).toEqual(['harvest', 'meeting']);
+    expect(s.missions.find((m) => m.type === 'harvest')!.target).toBe(8);
+  });
+  it('alvo mínimo de harvest é 2', () => {
+    players(1);
+    dealMissions(s, [templates[1], templates[3]], () => 0);
+    expect(s.missions[0].target).toBe(2);
+  });
+  it('dia 3 tem 3 missões com dois harvest diferentes', () => {
+    players(2);
+    s.day = 3;
+    dealMissions(s, templates, () => 0.5);
+    const h = s.missions.filter((m) => m.type === 'harvest');
+    expect(s.missions).toHaveLength(3);
+    expect(new Set(h.map((m) => m.templateId)).size).toBe(2);
+  });
+});
+
+describe('harvest', () => {
+  it('conclui ao atingir o alvo: entregas 1, moral 60', () => {
+    players(1);
+    dealMissions(s, [templates[1], templates[3]], () => 0);
+    onHarvest(s); onHarvest(s);
+    tickMissions(s, 100, NO, emit);
+    expect(s.missions[0].status).toBe('done');
+    expect(s.entregas).toBe(1);
+    expect(s.moral).toBe(60);
+    expect(emitted.map((e) => e.kind)).toEqual(['done']);
+  });
+  it('mudancinha aumenta o alvo em 2 uma única vez', () => {
+    players(1);
+    dealMissions(s, [templates[1], templates[3]], () => 0);
+    onHarvest(s); onHarvest(s);
+    tickMissions(s, 100, YES, emit);
+    expect(s.missions[0]).toMatchObject({ status: 'active', target: 4, mudancinha: true });
+    onHarvest(s); onHarvest(s);
+    tickMissions(s, 100, YES, emit);
+    expect(s.missions[0].status).toBe('done');
+    expect(emitted.map((e) => e.kind)).toEqual(['mudancinha', 'done']);
+  });
+});
+
+describe('reunião', () => {
+  it('com 2 conectados exige 2 e conclui após 5 s', () => {
+    const [a, b] = players(2);
+    dealMissions(s, [templates[0], templates[3]], () => 0);
+    toMeeting(a); toMeeting(b);
+    expect(meetingStatus(s)).toEqual({ present: 2, required: 2, heldMs: 0 });
+    tickMissions(s, MEETING_HOLD_MS, NO, emit);
+    expect(s.missions.find((m) => m.type === 'meeting')!.status).toBe('done');
+    expect(a.stats.meetings).toBe(1);
+    expect(b.stats.meetings).toBe(1);
+  });
+  it('se um solta aos 3 s, a contagem zera', () => {
+    const [a, b] = players(2);
+    dealMissions(s, [templates[0], templates[3]], () => 0);
+    toMeeting(a); toMeeting(b);
+    tickMissions(s, 3000, NO, emit);
+    setMeetingHold(s, b.id, false);
+    tickMissions(s, 100, NO, emit);
+    expect(s.meetingHeldMs).toBe(0);
+  });
+  it('com 5 conectados exige 3', () => {
+    const ps = players(5);
+    dealMissions(s, [templates[0], templates[3]], () => 0);
+    ps.slice(0, 3).forEach(toMeeting);
+    expect(meetingStatus(s).required).toBe(3);
+    tickMissions(s, MEETING_HOLD_MS, NO, emit);
+    expect(s.missions.find((m) => m.type === 'meeting')!.status).toBe('done');
+  });
+  it('jogador desconectado não conta', () => {
+    const [a, b, c] = players(3);
+    dealMissions(s, [templates[0], templates[3]], () => 0);
+    toMeeting(a); toMeeting(b); toMeeting(c);
+    disconnectPlayer(s, c.socketId!);
+    expect(meetingStatus(s).present).toBe(2);
+  });
+  it('segurar E fora da sala não conta', () => {
+    const [a] = players(1);
+    dealMissions(s, [templates[0], templates[3]], () => 0);
+    setMeetingHold(s, a.id, true);
+    expect(meetingStatus(s).present).toBe(0);
+  });
+});
+
+describe('prazo e moral', () => {
+  it('prazo vencido marca failed e tira 10 de moral', () => {
+    players(1);
+    dealMissions(s, [templates[1], templates[3]], () => 0);
+    s.dayElapsedMs = DAY_REAL_MS; // 18h
+    tickMissions(s, 100, NO, emit);
+    expect(s.missions.every((m) => m.status === 'failed')).toBe(true);
+    expect(s.moral).toBe(30);
+  });
+  it('moral fica entre 0 e 100', () => {
+    addMoral(s, 1000);
+    expect(s.moral).toBe(100);
+    addMoral(s, -1000);
+    expect(s.moral).toBe(0);
+  });
+});

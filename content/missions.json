@@ -1,1 +1,46 @@
-[{"id":"tmp","type":"harvest","title":"tmp","description":"tmp","perPlayer":2,"deadlineMin":1080,"mudancinhaText":"tmp"}]
+[
+  {
+    "id": "dash-pra-ontem",
+    "type": "harvest",
+    "title": "Dashboard pra ontem",
+    "description": "A diretoria precisa de dashboards. Quais? Todos. Pra quando? Ontem.",
+    "perPlayer": 2,
+    "deadlineMin": 1080,
+    "mudancinhaText": "O diretor viu e pediu 'só mais uns dois, com outra cor'."
+  },
+  {
+    "id": "reporte-matinal",
+    "type": "harvest",
+    "title": "Reporte antes do almoço",
+    "description": "Colham dashboards antes do meio-dia, porque depois do almoço ninguém lê mais nada.",
+    "perPlayer": 1,
+    "deadlineMin": 720,
+    "mudancinhaText": "Pediram pra incluir 'só mais uma visão' antes do almoço."
+  },
+  {
+    "id": "board-trimestral",
+    "type": "harvest",
+    "title": "Board trimestral",
+    "description": "Apresentação para o board. Precisa ter muito gráfico pra parecer que tem muito resultado.",
+    "perPlayer": 3,
+    "deadlineMin": 1080,
+    "mudancinhaText": "O board quer ver 'a mesma coisa, mas em pizza'.",
+    "fromDay": 3
+  },
+  {
+    "id": "alinhamento",
+    "type": "meeting",
+    "title": "Reunião de Alinhamento",
+    "description": "Juntem o time na Sala de Reunião e segurem E até todo mundo estar alinhado.",
+    "deadlineMin": 900,
+    "mudancinhaText": "Ficou alinhado que vamos marcar outra reunião."
+  },
+  {
+    "id": "kickoff",
+    "type": "meeting",
+    "title": "Kickoff do projeto que já começou",
+    "description": "O projeto começou semana passada, mas o kickoff é hoje. Todo mundo na Sala de Reunião.",
+    "deadlineMin": 840,
+    "mudancinhaText": "Faltou alguém importante. Vamos repetir o kickoff."
+  }
+]
