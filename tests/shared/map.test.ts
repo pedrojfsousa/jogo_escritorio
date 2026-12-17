@@ -8,8 +8,30 @@ it('mapa tem 10 canteiros dentro da zona dashboards', () => {
   MAP.plots.forEach((p) => expect(isInside(z.rect, p.x, p.y)).toBe(true));
 });
 
-it('só dashboards e central estão abertas', () => {
-  expect(MAP.zones.filter((z) => z.open).map((z) => z.id).sort()).toEqual(['central', 'dashboards']);
+it('dashboards, central e mina estão abertas', () => {
+  expect(MAP.zones.filter((z) => z.open).map((z) => z.id).sort()).toEqual(['central', 'dashboards', 'mina']);
+  expect(MAP.zones.find((z) => z.id === 'mina')!.sign).toBeUndefined();
+});
+
+it('12 blocos dentro da zona mina, sem colidir com parede', () => {
+  const z = MAP.zones.find((z) => z.id === 'mina')!;
+  expect(MAP.mineBlocks).toHaveLength(12);
+  expect(new Set(MAP.mineBlocks.map((b) => b.id)).size).toBe(12);
+  MAP.mineBlocks.forEach((b) => {
+    expect(isInside(z.rect, b.x, b.y)).toBe(true);
+    expect(collides(b.x, b.y, 4)).toBe(false);
+  });
+});
+
+it('estação dentro da zona mina e a menos de 2 tiles da boca (13,6)', () => {
+  const z = MAP.zones.find((z) => z.id === 'mina')!;
+  expect(isInside(z.rect, MAP.station.x, MAP.station.y)).toBe(true);
+  expect(Math.hypot(MAP.station.x - 13.5 * TILE, MAP.station.y - 6.5 * TILE)).toBeLessThan(2 * TILE);
+});
+
+it('boca da mina (13,6) não colide; (13,3) colide', () => {
+  expect(collides(13.5 * TILE, 6.5 * TILE, 8)).toBe(false);
+  expect(collides(13.5 * TILE, 3.5 * TILE, 8)).toBe(true);
 });
 
 it('spawn, quadro e sala de reunião não colidem com paredes', () => {

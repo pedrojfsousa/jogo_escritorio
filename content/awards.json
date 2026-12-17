@@ -1,5 +1,8 @@
 {
   "awards": [
+    { "id": "minerador", "title": "Minerador(a) de CSV", "description": "Extraiu mais arquivos do que o time conseguiu abrir.", "stat": "blocksMined" },
+    { "id": "faxineiro", "title": "Faxineiro(a) de Dados", "description": "Achou encoding quebrado onde ninguém mais olhava.", "stat": "cleansOk" },
+    { "id": "duvidoso", "title": "Confiou nos Dados Duvidosos", "description": "Se o número parece certo, é porque está certo. Né?", "stat": "dubiousUsed" },
     { "id": "apertador", "title": "Apertador(a) Compulsivo(a) de E", "description": "Apertou E na palestra como quem dá refresh no dashboard esperando o número mudar.", "stat": "lectureTaps" },
     { "id": "limite", "title": "Estourou o Limite de Uso", "description": "Zerou os tokens mais vezes do que leu a mensagem de 'aguarde a renovação do plano'.", "stat": "lockouts" },
     { "id": "pontual", "title": "Primeiro(a) a Chegar na Reunião", "description": "Chegou antes do Diretor. Ficou 10 minutos sozinho(a) na sala.", "stat": "summonsFirst" },

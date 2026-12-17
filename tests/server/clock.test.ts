@@ -111,7 +111,7 @@ describe('loadContent', () => {
 describe('validação do conteúdo', () => {
   function withBroken(file: string, data: unknown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
-    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json']) {
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json']) {
       fs.copyFileSync(path.join('content', f), path.join(dir, f));
     }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
@@ -138,6 +138,28 @@ describe('validação do conteúdo', () => {
   });
   it('events.json sem callTexts falha apontando o item', () => {
     expect(() => loadContent(withBroken('events.json', [{ kind: 'email-meeting', title: 'x', texts: ['a'] }]))).toThrow(/events\.json.*#1.*callTexts/);
+  });
+  it('defects.json com linha de tamanho errado falha apontando o item', () => {
+    const d = JSON.parse(fs.readFileSync('content/defects.json', 'utf8'));
+    d[1].rows[0] = ['só uma'];
+    expect(() => loadContent(withBroken('defects.json', d))).toThrow(/defects\.json.*#2.*rows/);
+  });
+  it('defects.json com só 2 defeitos falha', () => {
+    const d = JSON.parse(fs.readFileSync('content/defects.json', 'utf8')).slice(0, 2);
+    expect(() => loadContent(withBroken('defects.json', d))).toThrow(/defects\.json/);
+  });
+  it('files.json vazio falha', () => {
+    expect(() => loadContent(withBroken('files.json', []))).toThrow(/files\.json/);
+  });
+  it('missions.json sem clean no dia 1 falha', () => {
+    const m = missions().filter((x: { type: string }) => x.type !== 'clean');
+    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*clean/);
+  });
+  it('conteúdo real carrega com defects e files', () => {
+    const c = loadContent();
+    expect(c.defects.length).toBeGreaterThanOrEqual(3);
+    expect(c.files.length).toBeGreaterThan(0);
+    expect(c.missions.some((m) => m.type === 'clean-harvest')).toBe(true);
   });
   it('evento sem falas', () => {
     expect(() => loadContent(withBroken('events.json', [{ kind: 'email-meeting', title: 'x', texts: [] }]))).toThrow(/events\.json.*#1.*texts/);

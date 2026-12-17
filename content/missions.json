@@ -42,5 +42,34 @@
     "description": "O projeto começou semana passada, mas o kickoff é hoje. Todo mundo na Sala de Reunião.",
     "deadlineMin": 840,
     "mudancinhaText": "Faltou alguém importante. Vamos repetir o kickoff."
+  },
+  {
+    "id": "base-pra-ontem",
+    "type": "clean",
+    "title": "Base pra ontem",
+    "description": "A área precisa de uma base limpa. Ninguém sabe de onde vêm os dados, mas precisam estar limpos.",
+    "perPlayer": 1,
+    "deadlineMin": 1080,
+    "mudancinhaText": "Pediram pra incluir \"só mais uma fonte\" que vem em PDF."
+  },
+  {
+    "id": "saneamento",
+    "type": "clean",
+    "title": "Projeto de saneamento de dados",
+    "description": "Limpem dados até o fim do dia. O projeto tem nome bonito, então precisa ter entrega.",
+    "perPlayer": 2,
+    "deadlineMin": 1080,
+    "mudancinhaText": "A governança pediu um dicionário de dados. Pra ontem.",
+    "fromDay": 2
+  },
+  {
+    "id": "diretoria",
+    "type": "clean-harvest",
+    "title": "Dashboard da Diretoria",
+    "description": "Colham dashboards feitos com dados limpos. A diretoria vai conferir os números (mentira, não vai).",
+    "perPlayer": 1,
+    "deadlineMin": 1080,
+    "mudancinhaText": "A diretoria quer o mesmo número, mas \"por região\".",
+    "fromDay": 2
   }
 ]
