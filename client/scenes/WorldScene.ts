@@ -11,6 +11,7 @@ import { initHostMenu } from '../ui/hostMenu';
 import { initLobby } from '../ui/lobby';
 import { initChat } from '../ui/chat';
 import { initHud, setPrompt, toast } from '../ui/hud';
+import { initRanking } from '../ui/ranking';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
@@ -53,6 +54,7 @@ export class WorldScene extends Phaser.Scene {
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>();
   private speaker!: Phaser.GameObjects.Image;
   private speakerText!: Phaser.GameObjects.Text;
+  private arrow!: Phaser.GameObjects.Graphics;
 
   constructor() { super('World'); }
 
@@ -71,7 +73,13 @@ export class WorldScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keyE = kb.addKey(K.E, false);
-    const onKey = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'e' && !e.repeat && !uiState.typing) this.ePressed = true; };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'e' || e.repeat || uiState.typing) return;
+      this.ePressed = true;
+      const sm = this.snap?.summon;
+      const id = myId();
+      if (sm?.phase === 'lecture' && id && sm.arrivedIds.includes(id) && !this.snap?.paused) socket.emit('lectureTap');
+    };
     const onBlur = () => { kb.resetKeys(); this.holdTarget = null; this.setMeetingHold(false); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('blur', onBlur);
@@ -87,7 +95,9 @@ export class WorldScene extends Phaser.Scene {
     cam.setRoundPixels(true);
 
     this.holdBar = this.add.graphics().setDepth(7000);
+    this.arrow = this.add.graphics().setDepth(7500);
     initHud();
+    initRanking();
     initBoard();
     initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));
     initLobby();
@@ -221,7 +231,7 @@ export class WorldScene extends Phaser.Scene {
   canMove(): boolean {
     const p = this.myPublic();
     const phase = this.snap?.phase;
-    return !!p && !p.frozen && phase !== 'daily' && phase !== 'ceremony' && !this.snap?.paused && !inputBlocked();
+    return !!p && !p.frozen && !p.locked && phase !== 'daily' && phase !== 'ceremony' && !this.snap?.paused && !inputBlocked();
   }
 
   showBubble(playerId: string, text: string, ms: number, big = false) {
@@ -339,9 +349,27 @@ export class WorldScene extends Phaser.Scene {
     return !!p && !p.frozen && this.snap?.phase === 'day' && !this.snap?.paused;
   }
 
+  /** Seta pulsante para a sala, só para quem foi convocado e ainda não chegou. */
+  private updateArrow(time: number) {
+    this.arrow.clear();
+    const sm = this.snap?.summon;
+    const id = myId();
+    const me = this.me;
+    if (!me || !id || this.snap?.phase !== 'day' || sm?.phase !== 'calling' || !sm.calledIds.includes(id) || sm.arrivedIds.includes(id)) return;
+    const r = MAP.meetingRoom;
+    const ang = Phaser.Math.Angle.Between(me.x, me.y, r.x + r.w / 2, r.y + r.h / 2);
+    const dist = 28 + Math.sin(time / 120) * 4;
+    const cx = me.x + Math.cos(ang) * dist, cy = me.y - 8 + Math.sin(ang) * dist;
+    const pt = (a: number, d: number) => ({ x: cx + Math.cos(ang + a) * d, y: cy + Math.sin(ang + a) * d });
+    const tip = pt(0, 9), l = pt(2.5, 8), rr = pt(-2.5, 8);
+    this.arrow.fillStyle(0xe0566b, 1).lineStyle(2, 0x2b2118, 1);
+    this.arrow.fillTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y).strokeTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y);
+  }
+
   update(time: number) {
     this.updateInteraction(time);
     this.updateBubbles(time);
+    this.updateArrow(time);
     const me = this.me;
     if (me) {
       const body = me.body as Phaser.Physics.Arcade.Body;

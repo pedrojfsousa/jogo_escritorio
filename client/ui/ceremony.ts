@@ -19,7 +19,7 @@ function render(s: Snapshot, avatarSrc: (i: number) => string): void {
   panel.hidden = !show;
   if (!show || !c) { shownKey = ''; clearInterval(revealTimer); return; }
   const me = s.players.find((p) => p.id === myId());
-  const key = c.awards.map((a) => a.playerId + a.title).join('|');
+  const key = c.awards.map((a) => a.playerId + a.title).join('|') + c.podium.map((e) => e.playerId + e.points).join('|');
   if (shownKey !== key) {
     shownKey = key;
     const cards = c.awards.map((a) => {
@@ -30,9 +30,19 @@ function render(s: Snapshot, avatarSrc: (i: number) => string): void {
         <div class="award-title">🏆 ${esc(a.title)}</div>
         <div class="award-desc">${esc(a.description)}</div></div>`;
     }).join('');
+    const medals = ['🥇', '🥈', '🥉'];
+    const order = [1, 0, 2].filter((i) => c.podium[i]); // 2º, 1º, 3º
+    const podium = order.map((i) => {
+      const e = c.podium[i];
+      return `<div class="podium-step p${i + 1}">
+        <img src="${avatarSrc(e.avatar)}" alt="">
+        <div class="award-name">${medals[i]} ${esc(e.playerName)}</div>
+        <div class="podium-block">⭐ ${e.points}</div></div>`;
+    }).join('');
     panel.innerHTML = `<div class="panel center ceremony-card">
       <h1>🎉 Fim da sprint!</h1>
       <p class="score">📦 Entregas: <b>${c.entregas}</b> · 💪 Moral final: <b>${c.moral}</b></p>
+      <div class="podium">${podium}</div>
       <div class="awards">${cards}</div>
       <div class="host-slot"></div></div>`;
     const hidden = [...panel.querySelectorAll('.award.hidden')];

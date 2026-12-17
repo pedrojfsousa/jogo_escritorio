@@ -1,19 +1,20 @@
 import type { Snapshot } from '../../shared/types';
-import { onSnapshot, socket } from '../net';
-import { el, uiRoot } from './dom';
+import { myId, onSnapshot, socket } from '../net';
+import { el, esc, rightCol, uiRoot } from './dom';
 
 let banner: HTMLDivElement;
-let eventBox: HTMLDivElement;
+let summonBox: HTMLDivElement;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function initBanner(): void {
   banner = el('div', 'panel banner');
   banner.hidden = true;
-  eventBox = el('div', 'event-box');
-  eventBox.hidden = true;
-  uiRoot().append(banner, eventBox);
+  summonBox = el('div', 'panel summon-box');
+  summonBox.hidden = true;
+  uiRoot().append(banner);
+  rightCol().append(summonBox);
   socket.on('banner', (m) => show(m.title, m.text));
-  onSnapshot(renderEvent);
+  onSnapshot(renderSummon);
 }
 
 export function show(title: string, text: string): void {
@@ -28,11 +29,30 @@ export function show(title: string, text: string): void {
   hideTimer = setTimeout(() => { banner.hidden = true; }, 5000);
 }
 
-function renderEvent(s: Snapshot): void {
+function renderSummon(s: Snapshot): void {
   if (s.phase !== 'day') banner.hidden = true;
-  eventBox.hidden = !s.summon;
-  if (s.summon) {
-    const secs = Math.ceil(s.summon.remainingMs / 1000);
-    eventBox.textContent = s.summon.phase === 'calling' ? `📣 Convocação: ${secs}s para chegar à sala` : `🔒 Palestra termina em ${secs}s`;
+  const sm = s.phase === 'day' ? s.summon : null;
+  summonBox.hidden = !sm;
+  if (!sm) return;
+  const secs = Math.ceil(sm.remainingMs / 1000);
+  let html: string;
+  if (sm.phase === 'calling') {
+    const list = sm.calledIds.map((id) => {
+      const p = s.players.find((pl) => pl.id === id);
+      return `<li>${sm.arrivedIds.includes(id) ? '✅' : '🏃'} ${esc(p?.name ?? '?')}</li>`;
+    }).join('');
+    html = `<div class="summon-title">📣 Convocação: ${secs}s para chegar à sala</div><ul class="summon-list">${list}</ul>`;
+  } else {
+    const me = myId();
+    const patience = (sm.teamTaps % sm.tapsPerCut) / sm.tapsPerCut;
+    const mine = me && sm.arrivedIds.includes(me);
+    html = `<div class="summon-title">🎤 Palestra termina em ${secs}s</div>
+      <div class="hud-row">Paciência do palestrante
+        <span class="bar"><span style="width:${Math.round(patience * 100)}%;background:var(--sky)"></span></span></div>
+      ${mine
+        ? `<div class="hud-row">Seus apertos: <b>${sm.taps[me] ?? 0}</b></div>
+           <div class="hint">Aperte E (cada aperto gasta 1 token)</div>`
+        : '<div class="hint">Você não foi convocado(a). Aproveite para colher!</div>'}`;
   }
+  if (summonBox.innerHTML !== html) summonBox.innerHTML = html;
 }

@@ -25,6 +25,9 @@ function render(s: Snapshot): void {
       <li><b>WASD / setas</b>: andar · <b>E</b>: interagir (segure nos canteiros)</li>
       <li>🌱 Plante, regue e colha dashboards na Plantação. Ajude a regar o dos outros!</li>
       <li>📌 Veja as missões no Quadro. Reunião: todo mundo na sala segurando <b>E</b>.</li>
+      <li>⭐ Colher, regar o dos outros e ir às reuniões dá pontos. Colher rápido dá bônus!</li>
+      <li>🪙 Andar e agir gastam <b>Tokens</b>. Parado, eles recarregam. Zerou? Espere o plano renovar.</li>
+      <li>📣 O Diretor pode convocar a qualquer hora: corra para a sala e aperte <b>E</b> na palestra.</li>
       <li><b>Enter</b>: chat · <b>1-5</b>: emojis · o host usa <b>P</b> para pausar.</li>
     </ul>
     <h3>No escritório (${online.length}/5)</h3>
