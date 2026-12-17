@@ -294,6 +294,17 @@ describe('o que sai do servidor', () => {
     expect(pub.slots[0]).toEqual({ postit: { id: real(0).id, text: real(0).text }, placedBy: a.id });
     expect(pub.npcs.map((n) => n.name)).toEqual(['NPC0', 'NPC1', 'NPC2', 'NPC3']);
   });
+  it('ordem da mão não revela a ordem das etapas (segue o id sorteado)', () => {
+    const a = atBoard(join('A'));
+    for (const seed of [1, 2, 3, 4, 5]) {
+      dealProcess(s, P, seeded(seed));
+      giveAll(a);
+      const hand = handOf(s, a.id);
+      expect(hand.map((h) => h.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      const ordered = [...postits()].sort((x, y) => (x.order === -1 ? 9 : x.order) - (y.order === -1 ? 9 : y.order)).map((p) => p.text);
+      expect(hand.map((h) => h.text)).not.toEqual(ordered);
+    }
+  });
   it('sem processo, processPublic é null', () => {
     s.process = null;
     expect(processPublic(s, N)).toBeNull();

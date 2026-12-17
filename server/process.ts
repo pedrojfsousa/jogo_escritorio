@@ -39,7 +39,9 @@ export function dealProcess(s: ServerState, templates: ProcessTemplate[], rng: (
   const npcs = shuffle(NPC_SHARE.flatMap((n, npc) => Array(n).fill(npc) as number[]), rng);
   s.process = {
     templateId: t.id, name: t.name, mapped: false, cooldownMs: 0,
-    postits: texts.map((x, i) => ({ id: ids[i], text: x.text, order: x.order, at: { kind: 'npc', npc: npcs[i] } })),
+    // Guardados por id (sorteado), nunca na ordem do modelo: a ordem de qualquer lista não pode revelar a resposta.
+    postits: texts.map((x, i): ServerPostit => ({ id: ids[i], text: x.text, order: x.order, at: { kind: 'npc', npc: npcs[i] } }))
+      .sort((a, b) => a.id - b.id),
   };
 }
 
@@ -162,7 +164,7 @@ export function tickProcess(s: ServerState, dtMs: number, rng: () => number): vo
 const pub = (pt: ServerPostit): Postit => ({ id: pt.id, text: pt.text });
 
 export function handOf(s: ServerState, playerId: string): Postit[] {
-  return s.process?.postits.filter((pt) => inHand(pt, playerId)).map(pub) ?? [];
+  return s.process?.postits.filter((pt) => inHand(pt, playerId)).sort((a, b) => a.id - b.id).map(pub) ?? [];
 }
 
 export function processPublic(s: ServerState, npcs: NpcTemplate[]): ProcessPublic | null {
