@@ -51,7 +51,7 @@ Dentro da escolhida, o usuário decidiu: **em grupo, com a opção de passar o p
 ### 4.3 Entrevistar
 - Tocar E perto de um personagem (raio de interação normal) que ainda tem post-its: custa **5 tokens**, dá **+1 ⭐** e entrega **1 post-it** dele para a mão da pessoa. Aparece um balão com a fala do personagem e, às vezes, uma fala de brinde ("Na verdade a gente pula essa etapa").
 - Personagem sem post-its: só a fala, sem custo e sem ponto.
-- O post-it mostra apenas o texto. O jogo nunca envia ao cliente se ele é falso.
+- O post-it mostra apenas o texto. O jogo não envia ao cliente se ele é falso enquanto ele está na mão ou no quadro; isso só aparece ao descartar ou validar.
 - A mão de post-its não tem limite e é separada da mochila de dados.
 
 ### 4.4 Passar post-its
@@ -61,8 +61,8 @@ Dentro da escolhida, o usuário decidiu: **em grupo, com a opção de passar o p
 ### 4.5 O Quadro
 - Tocar E perto do quadro abre o painel (sem custo de token). Mostra o nome do processo, 5 espaços, a mão da pessoa, a Lixeira e o botão Validar.
 - **Colocar:** a pessoa só coloca post-its da **própria mão**, num espaço vazio. Cada espaço guarda quem colocou.
-- **Reorganizar:** qualquer pessoa no quadro pode trocar dois espaços de lugar ou devolver um post-it do quadro para a mão de quem o colocou.
-- **Lixeira:** a pessoa joga um post-it da própria mão. Etapa falsa: **+2 ⭐**. Etapa verdadeira: volta para um personagem aleatório (alguém precisa entrevistar de novo).
+- **Reorganizar:** qualquer pessoa no quadro pode trocar dois espaços de lugar ou devolver um post-it do quadro para a mão de quem o colocou. Se quem colocou está desconectado, o post-it vai para a mão de quem clicou (que passa a ser o dono).
+- **Lixeira:** a pessoa joga um post-it da própria mão. Etapa falsa: **+2 ⭐** e toast "👻 Etapa fantasma descartada!". Etapa verdadeira: volta para um personagem aleatório (alguém precisa entrevistar de novo) e toast "😬 Essa era de verdade, voltou para alguém". (*escolha do assistente: o resultado é revelado na hora, porque os pontos já o revelariam.*)
 - **Validar:** só com os 5 espaços cheios. Resultado para todos: "N de 5 certas". Errar não pune; há espera de **5 s** entre validações (do time).
 - O painel atualiza ao vivo para todos que estão com ele aberto. Ações no quadro exigem estar perto dele (checado no servidor).
 
@@ -83,7 +83,8 @@ Dentro da escolhida, o usuário decidiu: **em grupo, com a opção de passar o p
 ### 4.9 Interação com o que já existe
 - Convocação, fim do dia e reset do host fecham o painel; os post-its ficam onde estavam (no reset, tudo some).
 - Pausa bloqueia entrevistar, passar e mexer no quadro.
-- Quem cai continua dono dos post-its na mão e no quadro; ao reconectar no mesmo boneco, recupera a mão. Os pontos de um processo mapeado vão para quem colocou, mesmo desconectado.
+- Quem cai continua dono dos post-its no quadro, e os pontos de um processo mapeado vão para quem colocou, mesmo desconectado.
+- A mão de quem cai é guardada por **30 s** (`POSTIT_HOLD_OFFLINE_MS`): reconectando nesse prazo, recupera tudo. Depois disso, os post-its da mão voltam para personagens aleatórios, para o processo não depender de quem saiu. (*escolha do assistente, pela anti-meta "não depender de uma pessoa".*) O prazo só corre com o jogo em andamento (não corre em pausa).
 - Durante a limpeza da Mina, a pessoa não entrevista nem mexe no quadro.
 
 ## 5. Interface
@@ -104,6 +105,7 @@ Dentro da escolhida, o usuário decidiu: **em grupo, com a opção de passar o p
 | `MORAL_PROCESS_DONE` | 10 |
 | `MUDANCINHA_CHANCE_MAPPED` | 0.10 |
 | `VALIDATE_COOLDOWN_MS` | 5000 |
+| `POSTIT_HOLD_OFFLINE_MS` | 30000 |
 | `PROCESS_HEADLINE` | "Processo mapeado com sucesso: ninguém o segue" |
 
 ## 7. Decisões técnicas (escolhas do assistente)
