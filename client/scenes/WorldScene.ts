@@ -1,9 +1,21 @@
 import Phaser from 'phaser';
-import { GROW_MS, MAP_H, MAP_W, MOVE_SEND_HZ, TILE } from '../../shared/constants';
+import { GROW_MS, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS, MOVE_SEND_HZ, TILE } from '../../shared/constants';
 import { MAP, isInside, type Rect } from '../../shared/map';
-import type { Dir, Plot, PlayerPublic, Snapshot } from '../../shared/types';
+import type { Dir, Plot, PlotState, PlayerPublic, Snapshot } from '../../shared/types';
 import { latestSnapshot, myId, onSnapshot, socket } from '../net';
-import { inputBlocked } from '../ui/state';
+import { boardOpen, closeBoard, initBoard, openBoard } from '../ui/board';
+import { initChat } from '../ui/chat';
+import { initHud, setPrompt, toast } from '../ui/hud';
+import { inputBlocked, uiState } from '../ui/state';
+
+type Target =
+  | { kind: 'plot'; id: number; state: PlotState }
+  | { kind: 'meeting' }
+  | { kind: 'board' }
+  | { kind: 'sign' }
+  | null;
+
+const PLOT_VERB: Record<PlotState, string> = { empty: 'Plantar', growing: 'Regar', ready: 'Colher', withered: 'Limpar' };
 
 const SPEED = 160;
 
@@ -27,6 +39,13 @@ export class WorldScene extends Phaser.Scene {
   private lastSent = 0;
   private lastSentKey = '';
   private unsub?: () => void;
+  private keyE!: Phaser.Input.Keyboard.Key;
+  private ePressed = false; // toque no E (evento DOM, à prova de tecla "presa")
+  private holdStart = 0;
+  private holdTarget: string | null = null;
+  private holdingMeeting = false;
+  private holdBar!: Phaser.GameObjects.Graphics;
+  private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>();
 
   constructor() { super('World'); }
 
@@ -44,12 +63,26 @@ export class WorldScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
+    this.keyE = kb.addKey(K.E, false);
+    const onKey = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'e' && !e.repeat && !uiState.typing) this.ePressed = true; };
+    const onBlur = () => { kb.resetKeys(); this.holdTarget = null; this.setMeetingHold(false); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('blur', onBlur);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', onBlur);
+    });
     this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D }, false) as WorldScene['keys'];
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, MAP_W * TILE, MAP_H * TILE);
     cam.setZoom(2);
     cam.setRoundPixels(true);
+
+    this.holdBar = this.add.graphics().setDepth(7000);
+    initHud();
+    initBoard();
+    initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));
 
     this.unsub = onSnapshot((s) => this.applySnapshot(s));
     const s = latestSnapshot();
@@ -168,7 +201,124 @@ export class WorldScene extends Phaser.Scene {
     return !!p && !p.frozen && phase !== 'daily' && phase !== 'ceremony' && !this.snap?.paused && !inputBlocked();
   }
 
+  showBubble(playerId: string, text: string, ms: number, big = false) {
+    this.bubbles.get(playerId)?.text.destroy();
+    const t = this.add.text(0, 0, text, {
+      fontFamily: big ? 'sans-serif' : 'monospace', fontSize: big ? '18px' : '9px', color: '#2b2118',
+      backgroundColor: big ? undefined : '#fdf6e3', padding: big ? undefined : { x: 4, y: 2 },
+      wordWrap: { width: 140 }, align: 'center', resolution: 4,
+    }).setOrigin(0.5, 1).setDepth(8000);
+    this.bubbles.set(playerId, { text: t, until: this.time.now + ms });
+  }
+
+  private positionOf(id: string): { x: number; y: number } | null {
+    if (id === myId() && this.me) return { x: this.me.x, y: this.me.y };
+    const a = this.avatars.get(id);
+    return a ? { x: a.container.x, y: a.container.y } : null;
+  }
+
+  private updateBubbles(time: number) {
+    for (const [id, b] of this.bubbles) {
+      const pos = this.positionOf(id);
+      if (!pos || time > b.until) { b.text.destroy(); this.bubbles.delete(id); continue; }
+      b.text.setPosition(pos.x, pos.y - 34);
+    }
+  }
+
+  /** O que está ao alcance do jogador agora. */
+  private findTarget(): Target {
+    const me = this.me;
+    const s = this.snap;
+    if (!me || !s || s.phase !== 'day') return null;
+    if (this.inMeetingRoom()) return { kind: 'meeting' };
+    let best: Target = null;
+    let bestD = INTERACT_RADIUS;
+    s.plots.forEach((pl) => {
+      const d = Phaser.Math.Distance.Between(me.x, me.y, pl.x, pl.y);
+      if (d <= bestD) { bestD = d; best = { kind: 'plot', id: pl.id, state: pl.state }; }
+    });
+    if (best) return best;
+    if (Phaser.Math.Distance.Between(me.x, me.y, MAP.board.x, MAP.board.y + 12) <= INTERACT_RADIUS) return { kind: 'board' };
+    for (const z of MAP.zones) {
+      if (z.sign && Phaser.Math.Distance.Between(me.x, me.y, z.sign.x, z.sign.y) <= INTERACT_RADIUS) return { kind: 'sign' };
+    }
+    return null;
+  }
+
+  private setMeetingHold(on: boolean) {
+    if (on === this.holdingMeeting) return;
+    this.holdingMeeting = on;
+    socket.emit('meetingHold', on);
+  }
+
+  private updateInteraction(time: number) {
+    this.holdBar.clear();
+    const blocked = uiState.typing || !this.canInteract();
+    const target = blocked ? null : this.findTarget();
+    const eDown = this.keyE.isDown && !uiState.typing;
+    const eJust = this.ePressed;
+    this.ePressed = false;
+
+    // Quadro aberto: E fecha.
+    if (boardOpen()) {
+      if (eJust) closeBoard();
+      setPrompt(null);
+      return;
+    }
+
+    // Reunião: segurar E dentro da sala.
+    const meeting = this.snap?.meeting;
+    const meetingActive = this.snap?.missions.some((m) => m.type === 'meeting' && m.status === 'active');
+    this.setMeetingHold(target?.kind === 'meeting' && eDown && !!meetingActive);
+    if (target?.kind === 'meeting' && meeting) {
+      setPrompt(meetingActive
+        ? `Segure E: Reunião (${meeting.present}/${meeting.required} presentes)`
+        : 'Nenhuma reunião marcada agora. Aproveite o silêncio.');
+      if (meeting.heldMs > 0) this.drawBar(this.me!.x, this.me!.y - 44, meeting.heldMs / MEETING_HOLD_MS, 0x9b59b6);
+    } else if (target?.kind === 'plot') {
+      setPrompt(`E: ${PLOT_VERB[target.state]}`);
+    } else if (target?.kind === 'board') {
+      setPrompt('E: Ver missões');
+    } else if (target?.kind === 'sign') {
+      setPrompt('E: Ler placa');
+    } else {
+      setPrompt(null);
+    }
+
+    // Canteiro: segurar E enche a barra; ao completar, envia a intenção.
+    const key = target?.kind === 'plot' ? `${target.id}:${target.state}` : null;
+    if (key && eDown) {
+      if (this.holdTarget !== key) { this.holdTarget = key; this.holdStart = time; }
+      const frac = (time - this.holdStart) / HOLD_ACTION_MS;
+      const pl = MAP.plots[(target as { id: number }).id];
+      this.drawBar(pl.x, pl.y - 22, frac, 0x2bb673);
+      if (frac >= 1) {
+        const t = target as { id: number; state: PlotState };
+        socket.emit('interact', { kind: 'plot', id: t.id, expect: t.state });
+        this.holdTarget = `${key}:sent`;
+      }
+    } else if (!eDown) {
+      this.holdTarget = null;
+    }
+
+    if (eJust && target?.kind === 'board') openBoard();
+    if (eJust && target?.kind === 'sign') toast('🚧 Zona em construção. Previsão de entrega: próxima sprint™');
+  }
+
+  private drawBar(x: number, y: number, frac: number, color: number) {
+    const w = 28;
+    this.holdBar.fillStyle(0x2b2118, 1).fillRect(x - w / 2 - 1, y - 1, w + 2, 6);
+    this.holdBar.fillStyle(color, 1).fillRect(x - w / 2, y, w * Math.min(1, Math.max(0, frac)), 4);
+  }
+
+  canInteract(): boolean {
+    const p = this.myPublic();
+    return !!p && !p.frozen && this.snap?.phase === 'day' && !this.snap?.paused;
+  }
+
   update(time: number) {
+    this.updateInteraction(time);
+    this.updateBubbles(time);
     const me = this.me;
     if (me) {
       const body = me.body as Phaser.Physics.Arcade.Body;

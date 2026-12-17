@@ -45,3 +45,6 @@ socket.io.on('reconnect', () => {
   const p = savedJoin();
   if (me && p) void join(p, 5);
 });
+
+// Só em desenvolvimento: facilita testes pelo console do navegador.
+if (import.meta.env.DEV) (window as unknown as { __vale: unknown }).__vale = { socket };

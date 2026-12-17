@@ -3,7 +3,7 @@ import './ui/overlay.css';
 import { TitleScene } from './scenes/TitleScene';
 import { WorldScene } from './scenes/WorldScene';
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   backgroundColor: '#1f3320',
@@ -12,3 +12,5 @@ new Phaser.Game({
   physics: { default: 'arcade', arcade: { debug: false } },
   scene: [TitleScene, WorldScene],
 });
+
+if (import.meta.env.DEV) (window as unknown as { __game: unknown }).__game = game;
