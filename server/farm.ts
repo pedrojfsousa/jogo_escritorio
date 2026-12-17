@@ -1,4 +1,4 @@
-import { GROW_MS, INTERACT_RADIUS, WATER_DURATION_MS, WITHER_DRY_MS } from '../shared/constants';
+import { BOOST_GROWTH_MULT, DUBIOUS_DASHBOARD_NAME, GROW_MS, INTERACT_RADIUS, WATER_DURATION_MS, WITHER_DRY_MS } from '../shared/constants';
 import type { Item, Plot, PlotState } from '../shared/types';
 import type { ServerState } from './state';
 
@@ -6,6 +6,10 @@ export type PlotAction = 'plant' | 'water' | 'harvest' | 'clear';
 export interface InteractResult {
   ok: boolean; message: string; harvested?: Item;
   action?: PlotAction; waterOther?: boolean; growMs?: number;
+  /** Dados usados nesta rega (marcou o canteiro). */
+  applied?: 'clean' | 'dubious';
+  /** Marca do canteiro colhido. */
+  boost?: 'clean' | 'dubious' | null;
 }
 
 export function interactPlot(
@@ -31,16 +35,29 @@ export function interactPlot(
       p.stats.waterings++;
       const waterOther = !!plot.plantedBy && plot.plantedBy !== p.id;
       if (waterOther) p.stats.wateredOthers++;
+      if (plot.boost === null) {
+        let i = p.bag.findIndex((d) => d.kind === 'clean');
+        if (i < 0) i = p.bag.findIndex((d) => d.kind === 'dubious');
+        if (i >= 0) {
+          const applied = p.bag[i].kind as 'clean' | 'dubious';
+          p.bag.splice(i, 1);
+          plot.boost = applied;
+          const message = applied === 'clean' ? 'Regado com dados limpos 💎' : 'Regado com dados duvidosos ⚠️';
+          return { ok: true, message, action: 'water', waterOther, applied };
+        }
+      }
       return { ok: true, message: 'Regado com dados frescos 💧', action: 'water', waterOther };
     }
     case 'ready': {
-      const item: Item = { kind: 'dashboard', name: names[Math.floor(rng() * names.length)] ?? 'Dashboard' };
+      const boost = plot.boost;
+      const name = boost === 'dubious' ? DUBIOUS_DASHBOARD_NAME : names[Math.floor(rng() * names.length)] ?? 'Dashboard';
+      const item: Item = { kind: 'dashboard', name };
       p.inventory.push(item);
       p.stats.harvests++;
       s.harvestsToday++;
       const growMs = s.activeMs - plot.plantedAtMs;
       resetPlot(plot);
-      return { ok: true, message: `Colheu: ${item.name}`, harvested: item, action: 'harvest', growMs };
+      return { ok: true, message: `Colheu: ${item.name}`, harvested: item, action: 'harvest', growMs, boost };
     }
     case 'withered':
       resetPlot(plot);
@@ -52,7 +69,7 @@ export function interactPlot(
 }
 
 function resetPlot(plot: Plot): void {
-  Object.assign(plot, { state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0 });
+  Object.assign(plot, { state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0, boost: null });
 }
 
 export function tickFarm(s: ServerState, dtMs: number, onWithered: (plot: Plot) => void): void {
@@ -61,7 +78,7 @@ export function tickFarm(s: ServerState, dtMs: number, onWithered: (plot: Plot) 
     const wet = Math.min(dtMs, plot.wetMs);
     const dry = dtMs - wet;
     if (wet > 0) {
-      plot.growthMs = Math.min(GROW_MS, plot.growthMs + wet);
+      plot.growthMs = Math.min(GROW_MS, plot.growthMs + wet * (plot.boost ? BOOST_GROWTH_MULT : 1));
       plot.wetMs -= wet;
       plot.dryMs = 0;
     }

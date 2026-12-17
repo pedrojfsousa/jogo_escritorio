@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createInitialState, type ServerPlayer, type ServerState } from '../../server/state';
 import { joinPlayer } from '../../server/room';
 import { interactPlot, tickFarm } from '../../server/farm';
-import { GROW_MS, WATER_DURATION_MS, WITHER_DRY_MS } from '../../shared/constants';
+import { DUBIOUS_DASHBOARD_NAME, GROW_MS, WATER_DURATION_MS, WITHER_DRY_MS } from '../../shared/constants';
 
 let s: ServerState;
 const rng = () => 0;
@@ -137,5 +137,73 @@ describe('dados para pontuação', () => {
     const a = player('A');
     s.plots[0].state = 'withered';
     expect(interactPlot(s, a.id, 0, rng, names)).toMatchObject({ action: 'clear' });
+  });
+});
+
+describe('dados na plantação', () => {
+  const file = (kind: 'clean' | 'dubious' | 'raw') => ({ kind, name: kind, defectId: 'a' });
+  const grow = (p: ServerPlayer) => { interactPlot(s, p.id, 0, rng, names); return s.plots[0]; };
+  it('regar com dados limpos consome 1 arquivo e marca clean', () => {
+    const a = player('A');
+    grow(a);
+    a.bag = [file('clean'), file('raw')];
+    expect(interactPlot(s, a.id, 0, rng, names)).toMatchObject({ ok: true, applied: 'clean' });
+    expect(s.plots[0].boost).toBe('clean');
+    expect(a.bag.map((x) => x.kind)).toEqual(['raw']);
+  });
+  it('limpos têm prioridade sobre duvidosos', () => {
+    const a = player('A');
+    grow(a);
+    a.bag = [file('dubious'), file('clean')];
+    interactPlot(s, a.id, 0, rng, names);
+    expect(s.plots[0].boost).toBe('clean');
+    expect(a.bag.map((x) => x.kind)).toEqual(['dubious']);
+  });
+  it('canteiro já marcado não gasta arquivo nem troca a marca', () => {
+    const a = player('A');
+    grow(a);
+    a.bag = [file('dubious'), file('clean')];
+    interactPlot(s, a.id, 0, rng, names);
+    const r = interactPlot(s, a.id, 0, rng, names);
+    expect(r.applied).toBeUndefined();
+    expect(s.plots[0].boost).toBe('clean');
+    expect(a.bag).toHaveLength(1);
+  });
+  it('sem dados, regar é como antes', () => {
+    const a = player('A');
+    grow(a);
+    a.bag = [file('raw')];
+    const r = interactPlot(s, a.id, 0, rng, names);
+    expect(r).toMatchObject({ ok: true, action: 'water' });
+    expect(r.applied).toBeUndefined();
+    expect(s.plots[0].boost).toBeNull();
+  });
+  it('canteiro marcado cresce 2× mais rápido', () => {
+    const a = player('A');
+    grow(a);
+    a.bag = [file('clean')];
+    interactPlot(s, a.id, 0, rng, names);
+    tickFarm(s, 10_000, () => {});
+    expect(s.plots[0].growthMs).toBe(20_000);
+  });
+  it('colher canteiro duvidoso dá dashboard com número errado', () => {
+    const a = player('A');
+    grow(a);
+    a.bag = [file('dubious')];
+    interactPlot(s, a.id, 0, rng, names);
+    s.plots[0].state = 'ready';
+    const r = interactPlot(s, a.id, 0, rng, names);
+    expect(r).toMatchObject({ action: 'harvest', boost: 'dubious' });
+    expect(a.inventory.at(-1)!.name).toBe(DUBIOUS_DASHBOARD_NAME);
+  });
+  it('colheita devolve boost e zera a marca', () => {
+    const a = player('A');
+    grow(a);
+    a.bag = [file('clean')];
+    interactPlot(s, a.id, 0, rng, names);
+    s.plots[0].state = 'ready';
+    expect(interactPlot(s, a.id, 0, rng, names).boost).toBe('clean');
+    expect(s.plots[0].boost).toBeNull();
+    expect(GROW_MS).toBeGreaterThan(0);
   });
 });
