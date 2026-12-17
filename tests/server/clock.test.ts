@@ -1,0 +1,109 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createInitialState, type ServerState } from '../../server/state';
+import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession } from '../../server/clock';
+import { loadContent } from '../../server/content';
+import { joinPlayer, disconnectPlayer } from '../../server/room';
+import { DAILY_MS, DAY_REAL_MS, MORAL_START } from '../../shared/constants';
+import { MAP } from '../../shared/map';
+
+let s: ServerState;
+const hooks = () => ({ onDayEnd: vi.fn(), onDailyEnd: vi.fn(), onCeremony: vi.fn() });
+
+beforeEach(() => { s = createInitialState(); startSession(s); });
+
+describe('relógio', () => {
+  it('minuteOfDay é 540 no início, 810 na metade e 1080 no fim', () => {
+    expect(minuteOfDay(s)).toBe(540);
+    s.dayElapsedMs = DAY_REAL_MS / 2;
+    expect(minuteOfDay(s)).toBe(810);
+    s.dayElapsedMs = DAY_REAL_MS;
+    expect(minuteOfDay(s)).toBe(1080);
+  });
+  it('ao fim do dia chama onDayEnd e entra em daily', () => {
+    const h = hooks();
+    advanceClock(s, DAY_REAL_MS, h);
+    expect(h.onDayEnd).toHaveBeenCalledOnce();
+    expect(s.phase).toBe('daily');
+    expect(s.dailyRemainingMs).toBe(DAILY_MS);
+  });
+  it('fim do daily nos dias 1 a 4 chama onDailyEnd e avança o dia', () => {
+    const h = hooks();
+    advanceClock(s, DAY_REAL_MS, h);
+    advanceClock(s, DAILY_MS, h);
+    expect(h.onDailyEnd).toHaveBeenCalledOnce();
+    expect(s.phase).toBe('day');
+    expect(s.day).toBe(2);
+    expect(s.dayElapsedMs).toBe(0);
+  });
+  it('fim do daily do dia 5 vai para a cerimônia', () => {
+    const h = hooks();
+    s.day = 5;
+    advanceClock(s, DAY_REAL_MS, h);
+    advanceClock(s, DAILY_MS, h);
+    expect(s.phase).toBe('ceremony');
+    expect(h.onCeremony).toHaveBeenCalledOnce();
+    expect(h.onDailyEnd).not.toHaveBeenCalled();
+  });
+  it('paused não avança dia nem daily', () => {
+    const h = hooks();
+    s.paused = true;
+    advanceClock(s, 1_000_000, h);
+    expect(s.dayElapsedMs).toBe(0);
+    s.phase = 'daily'; s.dailyRemainingMs = DAILY_MS;
+    advanceClock(s, 1_000_000, h);
+    expect(s.dailyRemainingMs).toBe(DAILY_MS);
+  });
+  it('skipDay no meio do dia vai direto para o daily', () => {
+    const h = hooks();
+    s.dayElapsedMs = 1000;
+    skipDay(s, h);
+    expect(s.phase).toBe('daily');
+    expect(h.onDayEnd).toHaveBeenCalledOnce();
+  });
+  it('skipDay durante o daily pula para o próximo dia', () => {
+    const h = hooks();
+    advanceClock(s, DAY_REAL_MS, h);
+    skipDay(s, h);
+    expect(s.phase).toBe('day');
+    expect(s.day).toBe(2);
+  });
+});
+
+describe('resetToLobby', () => {
+  it('volta ao lobby zerando placar e mantendo só os conectados', () => {
+    const a = joinPlayer(s, { code: 'v', name: 'A', avatar: 0, socketId: 'a' }, 'v');
+    joinPlayer(s, { code: 'v', name: 'B', avatar: 0, socketId: 'b' }, 'v');
+    disconnectPlayer(s, 'b');
+    if (!a.ok) throw new Error();
+    const p = s.players.get(a.playerId)!;
+    p.x = 1; p.stats.harvests = 3; p.inventory.push({ kind: 'dashboard', name: 'x' }); p.isHost = true;
+    s.moral = 10; s.entregas = 4;
+    resetToLobby(s);
+    expect(s.phase).toBe('lobby');
+    expect(s.day).toBe(0);
+    expect(s.moral).toBe(MORAL_START);
+    expect(s.entregas).toBe(0);
+    expect(s.players.size).toBe(1);
+    expect(p.stats.harvests).toBe(0);
+    expect(p.inventory).toEqual([]);
+    expect(p.x).toBe(MAP.spawn.x);
+    expect(p.isHost).toBe(false);
+  });
+});
+
+describe('loadContent', () => {
+  it('lê content/ real sem erro', () => {
+    const c = loadContent();
+    expect(c.headlines.length).toBeGreaterThan(0);
+  });
+  it('lança erro com o nome do arquivo faltando', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json']) {
+      fs.copyFileSync(path.join('content', f), path.join(dir, f));
+    }
+    expect(() => loadContent(dir)).toThrow(/headlines\.json/);
+  });
+});
