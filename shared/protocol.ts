@@ -1,9 +1,9 @@
-import type { Dir, HostAction, JoinError, Snapshot } from './types';
+import type { Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
 
 export interface JoinPayload { code: string; name: string; avatar: number }
 export type JoinResult = { ok: true; playerId: string } | { ok: false; error: JoinError };
 export interface MovePayload { x: number; y: number; dir: Dir; moving: boolean }
-export interface InteractPayload { kind: 'plot'; id: number }
+export interface InteractPayload { kind: 'plot'; id: number; expect?: PlotState }
 
 export interface ClientToServer {
   join(p: JoinPayload, ack: (r: JoinResult) => void): void;
