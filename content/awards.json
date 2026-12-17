@@ -1,5 +1,9 @@
 {
   "awards": [
+    { "id": "apertador", "title": "Apertador(a) Compulsivo(a) de E", "description": "Apertou E na palestra como quem dá refresh no dashboard esperando o número mudar.", "stat": "lectureTaps" },
+    { "id": "limite", "title": "Estourou o Limite de Uso", "description": "Zerou os tokens mais vezes do que leu a mensagem de 'aguarde a renovação do plano'.", "stat": "lockouts" },
+    { "id": "pontual", "title": "Primeiro(a) a Chegar na Reunião", "description": "Chegou antes do Diretor. Ficou 10 minutos sozinho(a) na sala.", "stat": "summonsFirst" },
+    { "id": "atrasado", "title": "Atrasado(a) Profissional", "description": "'Desculpa, a reunião anterior atrasou.' Não tinha reunião anterior.", "stat": "summonsLate" },
     { "id": "jardineiro", "title": "Jardineiro(a) de KPI", "description": "Colheu mais dashboards do que a diretoria consegue ignorar.", "stat": "harvests" },
     { "id": "regador", "title": "Regador(a) de Dashboard Alheio", "description": "Cuidou do trabalho dos outros como se fosse seu. Ninguém agradeceu.", "stat": "wateredOthers" },
     { "id": "curador", "title": "Curador(a) de Dashboards que Ninguém Abre", "description": "Deixou mais dashboards murcharem. Pelo menos foi honesto(a).", "stat": "withered" },

@@ -9,7 +9,7 @@ import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
 import { addMoral, dealMissions, meetingStatus, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
-import { addPoints, speedBonus } from './scoring';
+import { addPoints, ranking, speedBonus } from './scoring';
 import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
@@ -67,7 +67,8 @@ export class Game {
       s.ceremony = {
         entregas: s.entregas, moral: s.moral,
         awards: computeAwards([...s.players.values()], this.content.awards, this.content.fallbackAwards),
-        podium: [],
+        podium: ranking([...s.players.values()]).slice(0, 3)
+          .map((p) => ({ playerId: p.id, playerName: p.name, avatar: p.avatar, points: p.points })),
       };
     },
   };

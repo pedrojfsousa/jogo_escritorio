@@ -238,3 +238,28 @@ describe('convocação no Game', () => {
     for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
   });
 });
+
+describe('pódio', () => {
+  const toCeremony = () => {
+    for (let i = 0; i < 30 && g.state.phase !== 'ceremony'; i++) g.host('A', 'skip-day');
+    if (g.state.phase !== 'ceremony') g.tick(DAILY_MS + 1);
+    expect(g.state.phase).toBe('ceremony');
+  };
+  const setPts = (pts: Record<string, number>) => {
+    for (const p of g.state.players.values()) if (p.name in pts) p.points = pts[p.name];
+  };
+  it('pódio tem top 3 ordenado por pontos', () => {
+    ['A', 'B', 'C', 'D'].forEach(join);
+    g.start('A');
+    setPts({ A: 10, B: 40, C: 25, D: 25 });
+    toCeremony();
+    expect(g.state.ceremony!.podium.map((e) => [e.playerName, e.points])).toEqual([['B', 40], ['C', 25], ['D', 25]]);
+    expect(g.state.ceremony!.podium[0]).toHaveProperty('avatar');
+  });
+  it('com 2 jogadores, o pódio tem 2', () => {
+    join('A'); join('B');
+    g.start('A');
+    toCeremony();
+    expect(g.state.ceremony!.podium).toHaveLength(2);
+  });
+});

@@ -39,3 +39,10 @@ describe('computeAwards', () => {
     expect(new Set(aw.map((a) => a.title)).size).toBe(3);
   });
 });
+
+describe('prêmios novos', () => {
+  it('quem tem mais lectureTaps leva "Apertador(a) Compulsivo(a) de E"', () => {
+    const aw = computeAwards([mk('A', { lectureTaps: 3, harvests: 9 }), mk('B', { lectureTaps: 40 })], content.awards, content.fallbackAwards);
+    expect(aw.find((a) => a.title === 'Apertador(a) Compulsivo(a) de E')!.playerName).toBe('B');
+  });
+});
