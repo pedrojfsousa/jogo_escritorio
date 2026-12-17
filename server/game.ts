@@ -132,7 +132,7 @@ export class Game {
   cleanAnswer(socketId: string, choice: number): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p || s.phase !== 'day' || s.paused) return;
+    if (!p || s.phase !== 'day') return;
     const r = answerClean(s, p.id, choice, this.content.defects);
     if (!r) return;
     this.emit.cleanResult(p.id, r);

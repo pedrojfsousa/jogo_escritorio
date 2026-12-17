@@ -137,6 +137,28 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 0xf1c27d, 10, 3, 12, 11); px(g, 0x7f8c8d, 9, 1, 14, 4);
     px(g, 0x1b1b1b, 13, 8, 2, 2); px(g, 0x1b1b1b, 17, 8, 2, 2);
   });
+  // Mina de Dados
+  make(scene, 'mine-floor', 32, 32, (g) => { px(g, 0x4a4038, 0, 0, 32, 32); specks(g, 0x3b322b, 5, 12); specks(g, 0x5c5047, 11, 8); });
+  make(scene, 'mine-block', 32, 32, (g) => {
+    px(g, 0x000000, 3, 27, 26, 4, 0.25);
+    px(g, 0x6d6a75, 2, 6, 28, 22); px(g, 0x85818f, 4, 4, 22, 6); px(g, 0x55525c, 2, 22, 28, 6);
+    // planilha incrustada
+    px(g, 0xeaf7ea, 9, 10, 14, 10); px(g, 0x2bb673, 9, 10, 14, 2);
+    for (let y = 14; y < 20; y += 3) px(g, 0x9fc9a5, 9, y, 14, 1);
+    px(g, 0x9fc9a5, 15, 12, 1, 8);
+  });
+  make(scene, 'mine-block-broken', 32, 32, (g) => {
+    px(g, 0x6d6a75, 4, 20, 8, 6); px(g, 0x6d6a75, 17, 22, 10, 5); px(g, 0x55525c, 12, 25, 6, 3);
+  });
+  make(scene, 'station', 48, 40, (g) => {
+    px(g, 0x000000, 2, 35, 44, 4, 0.2);
+    px(g, 0x7a4a24, 0, 20, 48, 14); px(g, 0x93602f, 0, 20, 48, 3);
+    px(g, 0x2f3542, 12, 2, 24, 16); px(g, 0x5ab3e8, 14, 4, 20, 12); px(g, 0xffffff, 16, 6, 10, 1); px(g, 0xffffff, 16, 9, 14, 1);
+    px(g, 0x2f3542, 22, 18, 4, 3);
+    px(g, 0xf2c94c, 36, 12, 6, 8); px(g, 0x8b5a2b, 38, 4, 2, 9); // vassoura
+  });
+  make(scene, 'glow-clean', 32, 32, (g) => { g.lineStyle(2, 0x5ab3e8, 0.9); g.strokeRoundedRect(1, 1, 30, 30, 6); px(g, 0x5ab3e8, 26, 2, 4, 4); });
+  make(scene, 'glow-dubious', 32, 32, (g) => { g.lineStyle(2, 0xf2c94c, 0.9); g.strokeRoundedRect(1, 1, 30, 30, 6); px(g, 0xf2c94c, 26, 2, 4, 4); });
   for (let i = 0; i < AVATAR_COUNT; i++) {
     for (const dir of ['down', 'up', 'left', 'right'] as const) {
       make(scene, `avatar-${i}-${dir}`, 32, 32, (g) => drawAvatar(g, i, dir));

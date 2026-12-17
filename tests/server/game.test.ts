@@ -375,6 +375,13 @@ describe('mina no Game', () => {
     expect(g.state.cleaning).toBeNull();
     expect(emit.cleanResult).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ ok: false }));
   });
+  it('resposta dada com o jogo pausado é aceita', () => {
+    openClean('A');
+    g.host('A', 'pause');
+    g.cleanAnswer('A', g.state.cleaning!.correct);
+    expect(g.state.cleaning).toBeNull();
+    expect(me('A').bag[0].kind).toBe('clean');
+  });
   it('snapshot não tem defectId em lugar nenhum', () => {
     openClean('A');
     me('B').bag = [file('clean')];
