@@ -1,11 +1,12 @@
 import { latestSnapshot, myId } from '../net';
 import { TUTORIAL_ORDER, dueTutorials, type TutorialId } from '../tutorial/logic';
+import { TutorialQueue } from '../tutorial/queue';
 import { el, uiRoot } from './dom';
 import { renderTutorial } from './tutorialScenes';
 
 const STORAGE = 'vale-tutorials-seen';
 let card: HTMLDivElement | null = null;
-const queue: TutorialId[] = [];
+let current: { id: TutorialId; inHelp: boolean } | null = null;
 
 function loadSeen(): Set<TutorialId> {
   try {
@@ -15,11 +16,9 @@ function loadSeen(): Set<TutorialId> {
     return new Set();
   }
 }
-const seen = loadSeen();
-function markSeen(id: TutorialId): void {
-  seen.add(id);
+const queue = new TutorialQueue(loadSeen(), (seen) => {
   try { localStorage.setItem(STORAGE, JSON.stringify([...seen])); } catch { /* navegador sem storage: só não lembra */ }
-}
+});
 
 export const tutorialCardOpen = () => card !== null;
 
@@ -29,31 +28,52 @@ export function initTutorials(): void {
   }, { capture: true });
 }
 
+const canShowNow = () => {
+  const s = latestSnapshot();
+  return !!s && s.phase === 'day' && !s.paused;
+};
+
+function showNext(): void {
+  if (card) return;
+  const id = queue.next(canShowNow());
+  if (id) render(id, false);
+}
+
 /** Põe na fila os cartões devidos agora e mostra o próximo. Não bloqueia o jogo. */
 export function checkTutorials(me: { x: number; y: number } | null): void {
   const s = latestSnapshot();
   if (!s) return;
-  for (const id of dueTutorials(s, me, myId(), seen)) {
-    markSeen(id);
-    queue.push(id);
-  }
-  if (!card && queue.length) showTutorial(queue.shift()!);
+  queue.offer(dueTutorials(s, me, myId(), queue.seenSet()));
+  showNext();
 }
 
-export function showTutorial(id: TutorialId, opts: { inHelp?: boolean } = {}): void {
+function render(id: TutorialId, inHelp: boolean): void {
   card?.remove();
   const t = renderTutorial(id);
-  card = el('div', `panel tcard${opts.inHelp ? ' in-help' : ''}`, `
+  card = el('div', 'panel tcard', `
     <div class="ttitle">${t.title}</div>
     ${t.html}
     <ul class="tlines">${t.lines.map((l) => `<li>${l}</li>`).join('')}</ul>
     <button class="btn">Entendi</button>`);
   card.querySelector('button')!.onclick = closeTutorialCard;
   uiRoot().appendChild(card);
+  current = { id, inHelp };
+}
+
+/** Mostra um cartão pela Ajuda. Um cartão automático aberto volta para a fila em vez de se perder. */
+export function showTutorial(id: TutorialId, opts: { inHelp?: boolean } = {}): void {
+  if (current && !current.inHelp) queue.requeueFront(current.id);
+  render(id, !!opts.inHelp);
 }
 
 export function closeTutorialCard(): void {
   card?.remove();
   card = null;
-  if (queue.length) showTutorial(queue.shift()!);
+  current = null;
+  showNext();
+}
+
+/** Fecha só o cartão aberto pela Ajuda (os automáticos continuam). */
+export function closeHelpCard(): void {
+  if (current?.inHelp) closeTutorialCard();
 }

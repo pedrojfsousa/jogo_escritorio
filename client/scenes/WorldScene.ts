@@ -16,7 +16,7 @@ import { cleanOpen, initClean } from '../ui/clean';
 import { closeProcess, initProcess, openProcess, processOpen } from '../ui/process';
 import { checkTutorials, initTutorials } from '../ui/tutorial';
 import { initTutorialArt } from '../ui/tutorialScenes';
-import { initHelp } from '../ui/help';
+import { helpOpen, initHelp } from '../ui/help';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
@@ -364,6 +364,9 @@ export class WorldScene extends Phaser.Scene {
     this.ePressed = false;
 
     if (cleanOpen()) { setPrompt(null); return; }
+
+    // Ajuda aberta: o mundo não reage ao E.
+    if (helpOpen()) { setPrompt(null); this.holdTarget = null; this.setMeetingHold(false); return; }
 
     // Quadro do Processo aberto: E fecha; sair de perto fecha.
     if (processOpen()) {

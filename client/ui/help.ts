@@ -1,7 +1,7 @@
 import { ICON_LEGEND, TUTORIAL_ORDER } from '../tutorial/logic';
 import { el, uiRoot } from './dom';
 import { uiState } from './state';
-import { closeTutorialCard, showTutorial, tutorialCardOpen } from './tutorial';
+import { closeHelpCard, showTutorial, tutorialCardOpen } from './tutorial';
 import { renderTutorial } from './tutorialScenes';
 
 let panel: HTMLDivElement | null = null;
@@ -40,7 +40,7 @@ export function openHelp(): void {
 
 export function closeHelp(): void {
   if (!panel) return;
-  if (tutorialCardOpen()) closeTutorialCard();
+  closeHelpCard();
   panel.remove();
   panel = null;
   uiState.modal = false;
