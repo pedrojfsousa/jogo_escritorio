@@ -32,6 +32,8 @@ export function createApp(opts: AppOptions = {}) {
         }
       },
       banner: (title, text) => io.emit('banner', { title, text }),
+      cleanCase: (playerId, c) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('cleanCase', c); },
+      cleanResult: (playerId, r) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('cleanResult', r); },
     },
   });
 
@@ -53,6 +55,7 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('chat', guard('chat', (t) => { const m = game.chat(socket.id, t); if (m) io.emit('chat', m); }));
     socket.on('emote', guard('emote', (i) => { const m = game.emote(socket.id, i); if (m) io.emit('emote', m); }));
     socket.on('host', guard('host', (a) => game.host(socket.id, a)));
+    socket.on('cleanAnswer', guard('cleanAnswer', (c) => game.cleanAnswer(socket.id, c)));
     socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));
     socket.on('disconnect', guard('disconnect', () => game.disconnect(socket.id)));
   });

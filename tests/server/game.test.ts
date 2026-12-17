@@ -3,10 +3,15 @@ import { Game } from '../../server/game';
 import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
 import { MAP } from '../../shared/map';
+import type { CleanCase, CleanResult } from '../../shared/types';
+import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
 let g: Game;
-let emit: { toast: ReturnType<typeof vi.fn<(id: string | null, t: string) => void>>; banner: ReturnType<typeof vi.fn<(a: string, b: string) => void>> };
+let emit: {
+  toast: ReturnType<typeof vi.fn<(id: string | null, t: string) => void>>; banner: ReturnType<typeof vi.fn<(a: string, b: string) => void>>;
+  cleanCase: ReturnType<typeof vi.fn<(id: string, c: CleanCase) => void>>; cleanResult: ReturnType<typeof vi.fn<(id: string, r: CleanResult) => void>>;
+};
 const join = (name: string) => g.join(name, { code: 'vale', name, avatar: 0 });
 
 function run(ms: number, step = 1000) {
@@ -14,7 +19,7 @@ function run(ms: number, step = 1000) {
 }
 
 beforeEach(() => {
-  emit = { toast: vi.fn(), banner: vi.fn() };
+  emit = { toast: vi.fn(), banner: vi.fn(), cleanCase: vi.fn(), cleanResult: vi.fn() };
   g = new Game({ content, roomCode: 'vale', rng: () => 0.99, emit });
 });
 
@@ -261,5 +266,120 @@ describe('pódio', () => {
     g.start('A');
     toCeremony();
     expect(g.state.ceremony!.podium).toHaveLength(2);
+  });
+});
+
+describe('mina no Game', () => {
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  const tp = (name: string, x: number, y: number) => g.move(name, { x, y, dir: 'up', moving: false });
+  const toBlock = (name: string, i = 0) => tp(name, MAP.mineBlocks[i].x, MAP.mineBlocks[i].y + 10);
+  const toStation = (name: string) => tp(name, MAP.station.x, MAP.station.y + 10);
+  const toPlot = (name: string) => tp(name, g.state.plots[0].x, g.state.plots[0].y + 20);
+  const file = (kind: 'raw' | 'clean' | 'dubious') => ({ kind, name: 'f.csv', defectId: content.defects[0].id });
+  const openClean = (name: string) => { me(name).bag = [file('raw')]; toStation(name); g.interact(name, { kind: 'station' }); };
+  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+
+  it('minerar gasta 5 tokens e dá 1 ⭐', () => {
+    toBlock('A');
+    const t0 = me('A').tokens;
+    g.interact('A', { kind: 'block', id: 0 });
+    expect(me('A').bag).toHaveLength(1);
+    expect(me('A').tokens).toBe(t0 - 5);
+    expect(me('A').points).toBe(1);
+  });
+  it('limpar envia cleanCase só para o jogador', () => {
+    openClean('A');
+    expect(emit.cleanCase).toHaveBeenCalledTimes(1);
+    expect(emit.cleanCase.mock.calls[0][0]).toBe(me('A').id);
+    expect(g.snapshot().station.busyBy).toBe(me('A').id);
+  });
+  it('limpar certo dá 5 ⭐ e avança a missão clean', () => {
+    openClean('A');
+    const c = g.state.missions.find((m) => m.type === 'clean')!;
+    g.cleanAnswer('A', g.state.cleaning!.correct);
+    expect(me('A').points).toBe(5);
+    expect(c.progress).toBe(1);
+    expect(emit.cleanResult).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ ok: true }));
+  });
+  it('regar com duvidosos dá 5 ⭐ uma vez por canteiro', () => {
+    toPlot('A');
+    g.interact('A', { kind: 'plot', id: 0 });
+    me('A').bag = [file('dubious'), file('dubious')];
+    g.interact('A', { kind: 'plot', id: 0 });
+    g.interact('A', { kind: 'plot', id: 0 });
+    expect(me('A').points).toBe(5);
+    expect(me('A').stats.dubiousUsed).toBe(1);
+    expect(me('A').bag).toHaveLength(1);
+  });
+  it('colher canteiro limpo dá +5 extra e avança clean-harvest', () => {
+    g.state.day = 2;
+    g.state.missions.push({ id: 'x', templateId: 'diretoria', type: 'clean-harvest', title: 'D', description: '', target: 2, progress: 0, deadlineMin: 1080, status: 'active', mudancinha: false });
+    toPlot('A');
+    g.interact('A', { kind: 'plot', id: 0 });
+    me('A').bag = [file('clean')];
+    g.interact('A', { kind: 'plot', id: 0 });
+    g.state.plots[0].state = 'ready';
+    const before = me('A').points;
+    g.interact('A', { kind: 'plot', id: 0 });
+    expect(me('A').points - before).toBe(10 + 10 + 5); // colheita + bônus de velocidade + dados limpos
+    expect(g.state.missions.find((m) => m.id === 'x')!.progress).toBe(1);
+  });
+  it('colher canteiro duvidoso baixa a Moral em 3', () => {
+    toPlot('A');
+    g.interact('A', { kind: 'plot', id: 0 });
+    me('A').bag = [file('dubious')];
+    g.interact('A', { kind: 'plot', id: 0 });
+    g.state.plots[0].state = 'ready';
+    const moral = g.state.moral;
+    g.interact('A', { kind: 'plot', id: 0 });
+    expect(g.state.moral).toBe(moral + MORAL_DUBIOUS_HARVEST);
+  });
+  it('quem está limpando não anda nem interage', () => {
+    openClean('A');
+    const x = me('A').x;
+    g.move('A', { x: x + 20, y: me('A').y, dir: 'right', moving: true });
+    expect(me('A').x).toBe(x);
+    g.interact('A', { kind: 'station' });
+    expect(emit.cleanCase).toHaveBeenCalledTimes(1);
+  });
+  it('convocação durante a limpeza devolve os tokens, mantém o arquivo e libera a estação', () => {
+    openClean('A');
+    expect(me('A').tokens).toBe(TOKENS_BASE - 5);
+    g.state.summonPlan = [0];
+    g.tick(100);
+    expect(g.state.summon).not.toBeNull();
+    expect(g.state.cleaning).toBeNull();
+    expect(me('A').bag[0].kind).toBe('raw');
+    expect(me('A').tokens).toBeGreaterThanOrEqual(TOKENS_BASE - 0.001);
+    expect(emit.cleanResult).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ cancelled: true }));
+  });
+  it('desconectar durante a limpeza cancela igual', () => {
+    openClean('A');
+    g.disconnect('A');
+    expect(g.state.cleaning).toBeNull();
+    expect(me('A').tokens).toBe(TOKENS_BASE);
+  });
+  it('fim do dia cancela a limpeza', () => {
+    openClean('A');
+    g.host('A', 'skip-day');
+    expect(g.state.cleaning).toBeNull();
+    expect(me('A').bag[0].kind).toBe('raw');
+  });
+  it('tempo da limpeza não anda com o jogo pausado', () => {
+    openClean('A');
+    g.host('A', 'pause');
+    g.tick(CLEAN_TIME_MS * 2);
+    expect(g.state.cleaning).not.toBeNull();
+    g.host('A', 'resume');
+    g.tick(CLEAN_TIME_MS);
+    expect(g.state.cleaning).toBeNull();
+    expect(emit.cleanResult).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ ok: false }));
+  });
+  it('snapshot não tem defectId em lugar nenhum', () => {
+    openClean('A');
+    me('B').bag = [file('clean')];
+    const json = JSON.stringify(g.snapshot());
+    expect(json).not.toContain('defectId');
+    for (const d of content.defects) expect(json).not.toContain(`"${d.id}"`);
   });
 });

@@ -1,13 +1,15 @@
 import {
+  MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
   EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_MEETING, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
-import type { HostAction, Snapshot } from '../shared/types';
+import type { CleanCase, CleanResult, HostAction, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
 import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
-import { addMoral, dealMissions, meetingStatus, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
+import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
+import { addMoral, dealMissions, meetingStatus, onClean, onCleanHarvest, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
 import { addPoints, ranking, speedBonus } from './scoring';
 import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
@@ -19,6 +21,8 @@ export const LIMIT_TOAST = '⛔ Limite de uso atingido. Aguarde a renovação do
 export interface Emitter {
   toast(playerId: string | null, text: string): void;
   banner(title: string, text: string): void;
+  cleanCase(playerId: string, c: CleanCase): void;
+  cleanResult(playerId: string, r: CleanResult): void;
 }
 
 const DIRS = new Set(['up', 'down', 'left', 'right']);
@@ -52,6 +56,7 @@ export class Game {
       }
       cancelSummon(s);
       s.summonPlan = [];
+      this.cancelCleaning();
       for (const p of s.players.values()) { p.frozen = false; p.holdingMeeting = false; }
       const headlines = this.content.headlines;
       s.daily = {
@@ -113,14 +118,37 @@ export class Game {
     return r;
   }
 
+  /** Limpeza interrompida: arquivo fica como estava, tokens voltam, estação libera. */
+  private cancelCleaning(onlyPlayer?: string): void {
+    const c = this.state.cleaning;
+    if (!c || (onlyPlayer && c.playerId !== onlyPlayer)) return;
+    const id = cancelClean(this.state);
+    const p = id ? this.state.players.get(id) : undefined;
+    if (!p) return;
+    p.tokens = Math.min(p.tokensMax, p.tokens + TOKEN_ACTION_COST);
+    this.emit.cleanResult(p.id, { ok: false, correct: '', cancelled: true });
+  }
+
+  cleanAnswer(socketId: string, choice: number): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p || s.phase !== 'day' || s.paused) return;
+    const r = answerClean(s, p.id, choice, this.content.defects);
+    if (!r) return;
+    this.emit.cleanResult(p.id, r);
+    if (r.ok) { this.award(p.id, PTS_CLEAN_OK); onClean(s); }
+  }
+
   disconnect(socketId: string): void {
+    const leaving = this.bySocket(socketId);
+    if (leaving) this.cancelCleaning(leaving.id);
     disconnectPlayer(this.state, socketId);
     if (this.state.phase !== 'lobby' && connectedCount(this.state) === 0) this.state.autoPaused = true;
   }
 
   move(socketId: string, m: MovePayload): void {
     const p = this.bySocket(socketId);
-    if (!p || !isObj(m) || p.frozen || p.locked || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
+    if (!p || !isObj(m) || p.frozen || p.locked || this.state.cleaning?.playerId === p.id || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
     if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
     const x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
     const y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
@@ -142,16 +170,40 @@ export class Game {
   interact(socketId: string, i: InteractPayload): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p || !isObj(i) || s.phase !== 'day' || s.paused || i.kind !== 'plot' || !Number.isInteger(i.id)) return;
+    if (!p || !isObj(i) || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id) return;
+    if (i.kind !== 'plot' && i.kind !== 'block' && i.kind !== 'station') return;
+    if (i.kind !== 'station' && !Number.isInteger(i.id)) return;
     if (!canAct(p)) { this.emit.toast(p.id, LIMIT_TOAST); return; }
+    if (i.kind === 'block') {
+      const r = mineBlock(s, p.id, i.id, this.rng, this.content.files, this.content.defects);
+      this.emit.toast(p.id, r.message);
+      if (r.ok) { spendTokens(p, TOKEN_ACTION_COST); this.award(p.id, PTS_MINE); }
+      return;
+    }
+    if (i.kind === 'station') {
+      const r = startClean(s, p.id, this.rng, this.content.defects);
+      if (!r.ok) { this.emit.toast(p.id, r.message); return; }
+      spendTokens(p, TOKEN_ACTION_COST);
+      this.emit.cleanCase(p.id, r.case);
+      return;
+    }
     const expect = typeof i.expect === 'string' ? i.expect : undefined;
     const r = interactPlot(s, p.id, i.id, this.rng, this.content.dashboards, expect);
     if (r.harvested) onHarvest(s);
     this.emit.toast(p.id, r.message);
     if (!r.ok) return;
     spendTokens(p, TOKEN_ACTION_COST);
-    if (r.action === 'harvest') this.award(p.id, PTS_HARVEST + speedBonus(r.growMs ?? Infinity));
-    else if (r.action === 'water' && r.waterOther) this.award(p.id, PTS_WATER_OTHER);
+    if (r.action === 'harvest') {
+      this.award(p.id, PTS_HARVEST + speedBonus(r.growMs ?? Infinity));
+      if (r.boost === 'clean') { this.award(p.id, PTS_BOOST_HARVEST); onCleanHarvest(s); }
+      if (r.boost === 'dubious') {
+        addMoral(s, MORAL_DUBIOUS_HARVEST);
+        this.emit.toast(null, '📉 Um dashboard com número errado foi parar na diretoria');
+      }
+    } else if (r.action === 'water') {
+      if (r.applied === 'dubious') { this.award(p.id, PTS_DUBIOUS_WATER); p.stats.dubiousUsed++; }
+      if (r.waterOther) this.award(p.id, PTS_WATER_OTHER);
+    }
     else if (r.action === 'clear') this.award(p.id, PTS_CLEAR);
   }
 
@@ -202,6 +254,9 @@ export class Game {
       });
       tickMissions(s, dtMs, this.rng, this.missionEmit, (ids) => ids.forEach((id) => this.award(id, PTS_MEETING)));
       tickSummons(s, dtMs, this.content.events, this.rng, this.summonEmit);
+      if (s.cleaning && s.summon?.calledIds.includes(s.cleaning.playerId)) this.cancelCleaning();
+      const timedOut = tickMine(s, dtMs, this.content.defects);
+      if (timedOut) this.emit.cleanResult(timedOut.playerId, timedOut.result);
     }
     advanceClock(s, dtMs, this.hooks);
   }

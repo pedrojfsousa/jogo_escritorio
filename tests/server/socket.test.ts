@@ -54,7 +54,7 @@ describe('payloads malformados não derrubam o servidor', () => {
     a.emit('start');
     const junk: unknown[] = [null, 1, 'x', {}, [], { kind: 'plot', id: 'length' }, { kind: 'plot', id: 'constructor' },
       { x: 'a', y: null }, { code: 1, name: 2 }, { code: 'vale', name: { a: 1 } }];
-    const events = ['move', 'interact', 'meetingHold', 'chat', 'emote', 'host', 'start', 'lectureTap'];
+    const events = ['move', 'interact', 'meetingHold', 'chat', 'emote', 'host', 'start', 'lectureTap', 'cleanAnswer'];
     for (const j of junk) for (const ev of events) (a as unknown as { emit: (e: string, p: unknown) => void }).emit(ev, j);
     for (const j of junk) {
       const r = await (a as unknown as { emitWithAck: (e: string, p: unknown) => Promise<unknown> }).emitWithAck('join', j);
@@ -80,5 +80,29 @@ describe('reconexão com token', () => {
     const intruder = client(url);
     expect(await intruder.emitWithAck('join', { code: 'vale', name: 'ana', avatar: 0, token: 'outro' }))
       .toEqual({ ok: false, error: 'nome-em-uso' });
+  });
+});
+
+describe('limpeza pelo socket', () => {
+  it('cleanCase chega só ao socket de quem limpa', async () => {
+    const { httpServer, io, game } = createApp({ roomCode: 'vale' });
+    await new Promise<void>((r) => httpServer.listen(0, r));
+    cleanup.push(() => io.close());
+    const url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
+    const a = client(url), b = client(url);
+    const ra = await a.emitWithAck('join', { code: 'vale', name: 'A', avatar: 0 });
+    await b.emitWithAck('join', { code: 'vale', name: 'B', avatar: 0 });
+    a.emit('start');
+    await new Promise((r) => setTimeout(r, 100));
+    const pa = game.state.players.get((ra as { playerId: string }).playerId)!;
+    const { MAP } = await import('../../shared/map');
+    Object.assign(pa, { x: MAP.station.x, y: MAP.station.y + 10, bag: [{ kind: 'raw', name: 'f.csv', defectId: 'encoding' }] });
+    let gotB = false;
+    b.on('cleanCase', () => { gotB = true; });
+    const gotA = new Promise((r) => a.once('cleanCase', r));
+    a.emit('interact', { kind: 'station' });
+    expect(await gotA).toMatchObject({ file: 'f.csv' });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(gotB).toBe(false);
   });
 });

@@ -46,3 +46,10 @@ describe('prêmios novos', () => {
     expect(aw.find((a) => a.title === 'Apertador(a) Compulsivo(a) de E')!.playerName).toBe('B');
   });
 });
+
+describe('prêmios da mina', () => {
+  it('quem tem mais cleansOk leva "Faxineiro(a) de Dados"', () => {
+    const aw = computeAwards([mk('A', { cleansOk: 1 }), mk('B', { cleansOk: 4 })], content.awards, content.fallbackAwards);
+    expect(aw.find((a) => a.title === 'Faxineiro(a) de Dados')!.playerName).toBe('B');
+  });
+});
