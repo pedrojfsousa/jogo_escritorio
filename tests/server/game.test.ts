@@ -375,6 +375,12 @@ describe('mina no Game', () => {
     expect(g.state.cleaning).toBeNull();
     expect(emit.cleanResult).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ ok: false }));
   });
+  it('reset do host durante a limpeza avisa o jogador (cancelled)', () => {
+    openClean('A');
+    g.host('A', 'reset');
+    expect(g.state.cleaning).toBeNull();
+    expect(emit.cleanResult).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ cancelled: true }));
+  });
   it('resposta dada com o jogo pausado é aceita', () => {
     openClean('A');
     g.host('A', 'pause');

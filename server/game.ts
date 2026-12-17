@@ -239,7 +239,7 @@ export class Game {
     if (action === 'pause') s.paused = true;
     else if (action === 'resume') s.paused = false;
     else if (action === 'skip-day') skipDay(s, this.hooks);
-    else if (action === 'reset') resetToLobby(s);
+    else if (action === 'reset') { this.cancelCleaning(); resetToLobby(s); }
   }
 
   tick(dtMs: number): void {

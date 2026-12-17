@@ -20,7 +20,7 @@ export function initClean(): void {
   socket.on('cleanCase', open);
   socket.on('cleanResult', result);
   window.addEventListener('keydown', (e) => {
-    if (!cleanOpen() || answered || !/^[1-9]$/.test(e.key)) return;
+    if (!cleanOpen() || answered || !/^[1-3]$/.test(e.key)) return;
     answer(Number(e.key) - 1);
     e.preventDefault();
   });
