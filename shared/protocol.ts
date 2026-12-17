@@ -1,6 +1,7 @@
 import type { Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
 
-export interface JoinPayload { code: string; name: string; avatar: number }
+/** token: identifica a aba (sessionStorage) para retomar o próprio boneco mesmo antes do servidor notar a queda. */
+export interface JoinPayload { code: string; name: string; avatar: number; token?: string }
 export type JoinResult = { ok: true; playerId: string } | { ok: false; error: JoinError };
 export interface MovePayload { x: number; y: number; dir: Dir; moving: boolean }
 export interface InteractPayload { kind: 'plot'; id: number; expect?: PlotState }

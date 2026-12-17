@@ -6,7 +6,7 @@ import { emptyStats, type ServerPlayer, type Stats } from '../../server/state';
 const content = loadContent();
 const mk = (name: string, stats: Partial<Stats> = {}): ServerPlayer => ({
   id: name, name, avatar: 0, x: 0, y: 0, dir: 'down', moving: false, connected: true, isHost: false, frozen: false,
-  inventory: [], socketId: null, stats: { ...emptyStats(), ...stats }, emotesToday: 0, holdingMeeting: false,
+  inventory: [], socketId: null, token: null, stats: { ...emptyStats(), ...stats }, emotesToday: 0, holdingMeeting: false,
 });
 
 describe('computeAwards', () => {

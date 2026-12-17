@@ -113,3 +113,15 @@ describe('disconnect e host', () => {
     expect(s.players.get(a.playerId)!.isHost).toBe(true);
   });
 });
+
+describe('um socket, um jogador', () => {
+  it('novo join no mesmo socket com outro nome libera o jogador anterior', () => {
+    joinPlayer(s, { code: 'vale', name: 'A', avatar: 0, socketId: 'x' }, 'vale');
+    joinPlayer(s, { code: 'vale', name: 'B', avatar: 0, socketId: 'x' }, 'vale');
+    expect(connectedCount(s)).toBe(1);
+  });
+  it('payload com tipos errados é recusado sem lançar', () => {
+    expect(joinPlayer(s, { code: 1 as unknown as string, name: 'A', avatar: 0, socketId: 'x' }, 'vale')).toEqual({ ok: false, error: 'codigo' });
+    expect(joinPlayer(s, { code: 'vale', name: {} as unknown as string, avatar: 0, socketId: 'x' }, 'vale')).toEqual({ ok: false, error: 'nome-invalido' });
+  });
+});

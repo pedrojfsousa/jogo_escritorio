@@ -107,3 +107,43 @@ describe('loadContent', () => {
     expect(() => loadContent(dir)).toThrow(/headlines\.json/);
   });
 });
+
+describe('validação do conteúdo', () => {
+  function withBroken(file: string, data: unknown) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json']) {
+      fs.copyFileSync(path.join('content', f), path.join(dir, f));
+    }
+    fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
+    return dir;
+  }
+  const missions = () => JSON.parse(fs.readFileSync('content/missions.json', 'utf8'));
+  const awards = () => JSON.parse(fs.readFileSync('content/awards.json', 'utf8'));
+
+  it('prêmio com stat inexistente aponta arquivo e posição', () => {
+    const a = awards(); a.awards[1].stat = 'colheitas';
+    expect(() => loadContent(withBroken('awards.json', a))).toThrow(/awards\.json.*#2.*stat/);
+  });
+  it('missão sem título', () => {
+    const m = missions(); delete m[0].title;
+    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*#1.*title/);
+  });
+  it('missão com prazo fora do expediente', () => {
+    const m = missions(); m[0].deadlineMin = 2000;
+    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*#1.*deadlineMin/);
+  });
+  it('missão com tipo errado', () => {
+    const m = missions(); m[0].type = 'colher';
+    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*#1.*type/);
+  });
+  it('evento sem falas', () => {
+    expect(() => loadContent(withBroken('events.json', [{ kind: 'email-meeting', title: 'x', texts: [] }]))).toThrow(/events\.json.*#1.*texts/);
+  });
+  it('manchete que não é texto', () => {
+    expect(() => loadContent(withBroken('headlines.json', ['ok', 3]))).toThrow(/headlines\.json.*#2/);
+  });
+  it('precisa existir ao menos uma missão de cada tipo', () => {
+    const m = missions().filter((x: { type: string }) => x.type === 'harvest');
+    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*meeting/);
+  });
+});

@@ -1,7 +1,7 @@
 import {
   EMOTE_MORAL_CAP_PER_DAY, EMOTES, EVENT_FREEZE_MS, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
-import type { InteractPayload, JoinPayload, JoinResult, MovePayload } from '../shared/protocol';
+import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
 import type { HostAction, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
 import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
@@ -9,7 +9,7 @@ import type { Content } from './content';
 import { planDayEvent, tickEvents } from './events';
 import { interactPlot, tickFarm } from './farm';
 import { addMoral, dealMissions, meetingStatus, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
-import { claimHost, connectedCount, disconnectPlayer, joinPlayer } from './room';
+import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 
 export interface Emitter {
@@ -18,6 +18,8 @@ export interface Emitter {
 }
 
 const DIRS = new Set(['up', 'down', 'left', 'right']);
+const HOST_ACTIONS = new Set<HostAction>(['pause', 'resume', 'skip-day', 'reset']);
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export class Game {
@@ -82,8 +84,9 @@ export class Game {
     }
   };
 
-  join(socketId: string, p: JoinPayload): JoinResult {
-    const r = joinPlayer(this.state, { ...p, socketId }, this.roomCode);
+  join(socketId: string, p: JoinPayload): JoinOutcome {
+    if (!isObj(p)) return { ok: false, error: 'codigo' };
+    const r = joinPlayer(this.state, { code: p.code, name: p.name, avatar: p.avatar, token: p.token, socketId }, this.roomCode);
     if (r.ok) this.state.autoPaused = false;
     return r;
   }
@@ -95,7 +98,7 @@ export class Game {
 
   move(socketId: string, m: MovePayload): void {
     const p = this.bySocket(socketId);
-    if (!p || p.frozen || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
+    if (!p || !isObj(m) || p.frozen || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
     if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
     p.x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
     p.y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
@@ -114,8 +117,9 @@ export class Game {
   interact(socketId: string, i: InteractPayload): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p || s.phase !== 'day' || s.paused || i?.kind !== 'plot') return;
-    const r = interactPlot(s, p.id, i.id, this.rng, this.content.dashboards, i.expect);
+    if (!p || !isObj(i) || s.phase !== 'day' || s.paused || i.kind !== 'plot' || !Number.isInteger(i.id)) return;
+    const expect = typeof i.expect === 'string' ? i.expect : undefined;
+    const r = interactPlot(s, p.id, i.id, this.rng, this.content.dashboards, expect);
     if (r.harvested) onHarvest(s);
     this.emit.toast(p.id, r.message);
   }
@@ -135,8 +139,8 @@ export class Game {
 
   emote(socketId: string, i: number): { playerId: string; emoji: string } | null {
     const p = this.bySocket(socketId);
+    if (!p || !Number.isInteger(i) || i < 0 || i >= EMOTES.length) return null;
     const emoji = EMOTES[i];
-    if (!p || !Number.isInteger(i) || !emoji) return null;
     p.stats.emotes++;
     if (this.state.phase === 'day' && p.emotesToday < EMOTE_MORAL_CAP_PER_DAY) {
       p.emotesToday++;
@@ -148,7 +152,7 @@ export class Game {
   host(socketId: string, action: HostAction): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p?.isHost || s.phase === 'lobby') return;
+    if (!p?.isHost || s.phase === 'lobby' || !HOST_ACTIONS.has(action)) return;
     if (action === 'pause') s.paused = true;
     else if (action === 'resume') s.paused = false;
     else if (action === 'skip-day') skipDay(s, this.hooks);

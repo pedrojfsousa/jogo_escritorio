@@ -8,7 +8,7 @@ export function interactPlot(
   s: ServerState, playerId: string, plotId: number, rng: () => number, names: string[], expect?: PlotState,
 ): InteractResult {
   const p = s.players.get(playerId);
-  const plot = s.plots[plotId];
+  const plot = Number.isInteger(plotId) && plotId >= 0 ? s.plots[plotId] : undefined;
   if (!p || !plot) return { ok: false, message: 'Canteiro não encontrado' };
   if (p.frozen) return { ok: false, message: 'Você está numa reunião…' };
   if (Math.hypot(p.x - plot.x, p.y - plot.y) > INTERACT_RADIUS) return { ok: false, message: 'Chegue mais perto' };
@@ -39,6 +39,8 @@ export function interactPlot(
       resetPlot(plot);
       p.stats.cleared++;
       return { ok: true, message: 'Dashboard que ninguém abre removido 🧹' };
+    default:
+      return { ok: false, message: 'Canteiro não encontrado' };
   }
 }
 

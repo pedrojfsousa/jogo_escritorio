@@ -107,3 +107,12 @@ describe('tickFarm', () => {
     expect(s.plots[0].state).toBe('ready');
   });
 });
+
+describe('ids inválidos', () => {
+  it('id "length", "constructor", negativo ou fracionário não quebra', () => {
+    const a = player('A');
+    for (const id of ['length', 'constructor', -1, 1.5] as unknown as number[]) {
+      expect(interactPlot(s, a.id, id, rng, names)).toMatchObject({ ok: false });
+    }
+  });
+});

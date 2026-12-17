@@ -9,6 +9,7 @@ export interface Stats {
 
 export interface ServerPlayer extends PlayerPublic {
   socketId: string | null;
+  token: string | null;
   stats: Stats;
   emotesToday: number;
   holdingMeeting: boolean;

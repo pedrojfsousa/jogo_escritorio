@@ -5,9 +5,11 @@ import type { JoinResult } from '../shared/protocol';
 import { placeInMeeting } from './events';
 import { emptyStats, type ServerState } from './state';
 
-export interface JoinInput { code: string; name: string; avatar: number; socketId: string }
+export interface JoinInput { code: string; name: string; avatar: number; socketId: string; token?: string }
+/** replaced: socket antigo que este join assumiu (o servidor deve derrubá-lo). */
+export type JoinOutcome = JoinResult & { replaced?: string };
 
-const norm = (v: string) => v.trim().toLowerCase();
+const norm = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 
 export function connectedCount(s: ServerState): number {
   let n = 0;
@@ -15,17 +17,31 @@ export function connectedCount(s: ServerState): number {
   return n;
 }
 
-export function joinPlayer(s: ServerState, input: JoinInput, roomCode: string): JoinResult {
-  if (norm(input.code ?? '') !== norm(roomCode)) return { ok: false, error: 'codigo' };
-  const name = (input.name ?? '').trim();
+export function joinPlayer(s: ServerState, input: JoinInput, roomCode: string): JoinOutcome {
+  if (typeof input.code !== 'string' || norm(input.code) !== norm(roomCode)) return { ok: false, error: 'codigo' };
+  if (typeof input.name !== 'string') return { ok: false, error: 'nome-invalido' };
+  const name = input.name.trim();
   if (name.length < 1 || name.length > NAME_MAX) return { ok: false, error: 'nome-invalido' };
+  const token = typeof input.token === 'string' && input.token ? input.token.slice(0, 64) : null;
 
   const same = [...s.players.values()].find((p) => norm(p.name) === norm(name));
-  if (same?.connected) return { ok: false, error: 'nome-em-uso' };
+  // Um socket controla um jogador só: se ele já tinha outro, libera o anterior.
+  const bound = [...s.players.values()].find((p) => p.socketId === input.socketId);
+  if (bound && bound !== same) disconnectPlayer(s, input.socketId);
+
+  if (same?.connected) {
+    if (same.socketId === input.socketId) return { ok: true, playerId: same.id };
+    if (!token || same.token !== token) return { ok: false, error: 'nome-em-uso' };
+    // Mesma aba voltando antes do servidor notar a queda: assume o boneco.
+    const replaced = same.socketId ?? undefined;
+    same.socketId = input.socketId;
+    return { ok: true, playerId: same.id, replaced };
+  }
 
   if (same) {
     same.connected = true;
     same.socketId = input.socketId;
+    if (token) same.token = token;
     if (s.event) placeInMeeting(s, same);
     else same.frozen = false;
     ensureHost(s);
@@ -37,7 +53,7 @@ export function joinPlayer(s: ServerState, input: JoinInput, roomCode: string): 
   const id = randomUUID();
   s.players.set(id, {
     id, name, avatar, x: MAP.spawn.x, y: MAP.spawn.y, dir: 'down', moving: false, connected: true,
-    isHost: false, frozen: false, inventory: [], socketId: input.socketId, stats: emptyStats(),
+    isHost: false, frozen: false, inventory: [], socketId: input.socketId, token, stats: emptyStats(),
     emotesToday: 0, holdingMeeting: false,
   });
   if (s.event) placeInMeeting(s, s.players.get(id)!);
