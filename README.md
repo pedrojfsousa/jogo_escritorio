@@ -34,6 +34,12 @@ DEBUG_SPEED=60 npm run dev
 - ✅ **Validar**: com os 5 espaços cheios, o quadro diz quantas estão certas (espera de 5 s entre tentativas). Acertou tudo: +5 ⭐ por post-it colocado, +10 de Moral, "só uma mudancinha" cai para 10% no resto do dia e a daily ganha a manchete do processo.
 - Quem cai tem 30 s para voltar com a mão cheia; depois os post-its voltam para os personagens.
 
+## Tutoriais e ajuda
+
+- Cada assunto (começo do dia, Plantação, Tokens, Reunião, Convocação, Mina, Pântano) mostra um mini tutorial animado **na primeira vez** que a pessoa o encontra. O cartão fica no canto e não trava o jogo.
+- **H** abre a Ajuda a qualquer hora: todos os tutoriais e a legenda dos ícones. Passar o mouse sobre o HUD também explica cada ícone.
+- Cada pessoa vê cada tutorial uma vez (fica guardado no navegador). Para ver tudo de novo, apague `vale-tutorials-seen` do localStorage ou use outra janela anônima.
+
 ## Pontos e Tokens
 
 - ⭐ **Pontos individuais**: colher dá 10 (+ até 10 de bônus se for rápido), regar o canteiro de outra pessoa dá 3, limpar dá 2, concluir a reunião do quadro dá 5 para cada presente.

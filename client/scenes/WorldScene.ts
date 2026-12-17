@@ -14,6 +14,9 @@ import { currentPrompt, initHud, setPrompt, toast } from '../ui/hud';
 import { initRanking } from '../ui/ranking';
 import { cleanOpen, initClean } from '../ui/clean';
 import { closeProcess, initProcess, openProcess, processOpen } from '../ui/process';
+import { checkTutorials, initTutorials } from '../ui/tutorial';
+import { initTutorialArt } from '../ui/tutorialScenes';
+import { helpOpen, initHelp } from '../ui/help';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
@@ -63,6 +66,7 @@ export class WorldScene extends Phaser.Scene {
   private speakerText!: Phaser.GameObjects.Text;
   private arrow!: Phaser.GameObjects.Graphics;
   private npcLabels: Phaser.GameObjects.Text[] = [];
+  private lastTutorialCheck = 0;
 
   constructor() { super('World'); }
 
@@ -120,6 +124,9 @@ export class WorldScene extends Phaser.Scene {
     initClean();
     initBoard();
     initProcess();
+    initTutorialArt((k) => this.textures.getBase64(k));
+    initTutorials();
+    initHelp();
     initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));
     initLobby();
     initDaily();
@@ -358,6 +365,9 @@ export class WorldScene extends Phaser.Scene {
 
     if (cleanOpen()) { setPrompt(null); return; }
 
+    // Ajuda aberta: o mundo não reage ao E.
+    if (helpOpen()) { setPrompt(null); this.holdTarget = null; this.setMeetingHold(false); return; }
+
     // Quadro do Processo aberto: E fecha; sair de perto fecha.
     if (processOpen()) {
       const far = !this.me || Phaser.Math.Distance.Between(this.me.x, this.me.y, MAP.processBoard.x, MAP.processBoard.y) > BOARD_RADIUS;
@@ -482,6 +492,10 @@ export class WorldScene extends Phaser.Scene {
 
   update(time: number) {
     this.updateInteraction(time);
+    if (time - this.lastTutorialCheck >= 250) {
+      this.lastTutorialCheck = time;
+      checkTutorials(this.me ? { x: this.me.x, y: this.me.y } : null);
+    }
     this.updateBubbles(time);
     this.updateArrow(time);
     const me = this.me;
