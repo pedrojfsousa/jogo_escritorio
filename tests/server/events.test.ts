@@ -77,3 +77,14 @@ describe('evento reunião-email', () => {
     expect(s.eventPlan).toEqual({ atMin: 700 });
   });
 });
+
+describe('falas do palestrante', () => {
+  it('cada reunião começa numa fala sorteada, para todas terem vez', () => {
+    players(1);
+    const t: EventTemplate[] = [{ kind: 'email-meeting', title: 'R', texts: ['a', 'b', 'c', 'd', 'e'] }];
+    s.eventPlan = { atMin: 0 };
+    tickEvents(s, 100, t, () => 0.99, banner);
+    expect(s.event!.texts).toEqual(['e', 'a', 'b', 'c', 'd']);
+    expect(banner).toHaveBeenCalledWith('R', 'e');
+  });
+});

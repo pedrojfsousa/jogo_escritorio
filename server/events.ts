@@ -36,9 +36,12 @@ export function tickEvents(
   if (!s.eventPlan || minuteOfDay(s) < s.eventPlan.atMin) return;
   s.eventPlan = null;
   const t = templates[Math.floor(rng() * templates.length)];
-  s.event = { kind: 'email-meeting', title: t.title, texts: t.texts, remainingMs: EVENT_FREEZE_MS };
+  // Começa numa fala sorteada: o evento só tem tempo para algumas, assim todas aparecem ao longo da semana.
+  const k = Math.floor(rng() * t.texts.length);
+  const texts = [...t.texts.slice(k), ...t.texts.slice(0, k)];
+  s.event = { kind: 'email-meeting', title: t.title, texts, remainingMs: EVENT_FREEZE_MS };
   [...s.players.values()].filter((p) => p.connected).forEach((p, i) => {
     Object.assign(p, seat(i), { frozen: true, holdingMeeting: false, moving: false, dir: 'up' });
   });
-  emitBanner(t.title, t.texts[0] ?? '');
+  emitBanner(t.title, texts[0] ?? '');
 }
