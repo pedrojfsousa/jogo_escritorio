@@ -159,6 +159,30 @@ export function generateTextures(scene: Phaser.Scene): void {
   });
   make(scene, 'glow-clean', 32, 32, (g) => { g.lineStyle(2, 0x5ab3e8, 0.9); g.strokeRoundedRect(1, 1, 30, 30, 6); px(g, 0x5ab3e8, 26, 2, 4, 4); });
   make(scene, 'glow-dubious', 32, 32, (g) => { g.lineStyle(2, 0xf2c94c, 0.9); g.strokeRoundedRect(1, 1, 30, 30, 6); px(g, 0xf2c94c, 26, 2, 4, 4); });
+  // Pântano dos Processos
+  make(scene, 'swamp-floor', 32, 32, (g) => { px(g, 0x3d5a3a, 0, 0, 32, 32); specks(g, 0x2f4a2d, 7, 14); specks(g, 0x557a4f, 13, 8); px(g, 0x4b6f6a, 6, 20, 10, 3, 0.6); });
+  make(scene, 'process-board', 64, 48, (g) => {
+    px(g, 0x000000, 6, 43, 52, 4, 0.2);
+    px(g, 0x5b3a1e, 8, 30, 3, 16); px(g, 0x5b3a1e, 53, 30, 3, 16);
+    px(g, 0x5b3a1e, 2, 2, 60, 32); px(g, 0xf4f1e8, 4, 4, 56, 28);
+    const colors = [0xf2c94c, 0xf5a3c7, 0x9fd5f0, 0xb6e3a1, 0xf2c94c];
+    colors.forEach((c, i) => { px(g, c, 7 + i * 11, 12, 8, 8); if (i < 4) px(g, 0x2b2118, 15 + i * 11, 15, 3, 1); });
+  });
+  const NPCS: [number, number, number, (g: G) => void][] = [
+    [0x2c3e50, 0x34495e, 0x1b1b1b, (g) => { px(g, 0xffffff, 18, 16, 4, 5); px(g, 0x2b2118, 19, 17, 2, 1); }], // financeiro: calculadora
+    [0x7f8c8d, 0x8e44ad, 0x2c3e50, (g) => { px(g, 0xc0392b, 15, 15, 2, 7); }], // gerente: gravata
+    [0x6b4423, 0x27ae60, 0x2c3e50, (g) => { px(g, 0x3f7fd9, 10, 15, 3, 9); }], // estagiário: mochila
+    [0xbdc3c7, 0xd35400, 0x5b3a1e, (g) => { px(g, 0xffffff, 19, 16, 4, 4); px(g, 0x6b4423, 20, 17, 2, 2); }], // sempre foi assim: caneca
+  ];
+  NPCS.forEach(([hair, shirt, pants, extra], i) => make(scene, `npc-${i}`, 32, 32, (g) => {
+    px(g, 0x000000, 8, 28, 16, 3, 0.25);
+    px(g, pants, 11, 23, 4, 6); px(g, pants, 17, 23, 4, 6);
+    px(g, shirt, 9, 14, 14, 10);
+    px(g, 0xf1c27d, 7, 15, 2, 7); px(g, 0xf1c27d, 23, 15, 2, 7);
+    px(g, 0xf1c27d, 10, 3, 12, 11); px(g, hair, 9, 1, 14, 5);
+    px(g, 0x1b1b1b, 13, 8, 2, 2); px(g, 0x1b1b1b, 17, 8, 2, 2);
+    extra(g);
+  }));
   for (let i = 0; i < AVATAR_COUNT; i++) {
     for (const dir of ['down', 'up', 'left', 'right'] as const) {
       make(scene, `avatar-${i}-${dir}`, 32, 32, (g) => drawAvatar(g, i, dir));

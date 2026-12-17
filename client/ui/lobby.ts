@@ -29,6 +29,7 @@ function render(s: Snapshot): void {
       <li>🪙 Andar e agir gastam <b>Tokens</b>. Parado, eles recarregam. Zerou? Espere o plano renovar.</li>
       <li>📣 O Diretor pode convocar a qualquer hora: corra para a sala e aperte <b>E</b> na palestra.</li>
       <li>⛏️ Minere na Mina, limpe na Estação e regue com dados limpos: o dashboard cresce 2× mais rápido!</li>
+      <li>🗂️ No Pântano, entreviste os personagens e montem juntos o fluxo no Quadro. Cuidado com as etapas fantasmas! (T passa seus post-its para um colega)</li>
       <li><b>Enter</b>: chat · <b>1-5</b>: emojis · o host usa <b>P</b> para pausar.</li>
     </ul>
     <h3>No escritório (${online.length}/5)</h3>

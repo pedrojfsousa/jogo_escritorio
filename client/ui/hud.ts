@@ -1,5 +1,5 @@
 import { BAG_DATA_MAX, TOKEN_RECHARGE_PER_S, WEEKDAYS } from '../../shared/constants';
-import type { Snapshot } from '../../shared/types';
+import type { ProcessPublic, Snapshot } from '../../shared/types';
 import { myId, onSnapshot, socket } from '../net';
 import { el, esc, hhmm, uiRoot } from './dom';
 
@@ -38,6 +38,7 @@ function render(s: Snapshot): void {
       <span class="bar"><span style="width:${s.moral}%;background:${moralColor}"></span></span> ${s.moral}</div>
     <div class="hud-row" title="${esc(inv.map((i) => i.name).join('\n'))}">📊 ${inv.length} dashboard${inv.length === 1 ? '' : 's'}</div>
     ${me ? bagRow(me.bag) : ''}
+    ${me && s.process && s.phase === 'day' ? processRows(s.process, me.hand.length) : ''}
     ${me && s.phase !== 'lobby' ? tokenRows(me.points, me.tokens, me.tokensMax, me.locked) : ''}
     ${s.paused ? '<div class="paused">⏸ Pausado pelo host</div>' : ''}`;
 }
@@ -45,6 +46,12 @@ function render(s: Snapshot): void {
 function bagRow(bag: { kind: string; name: string }[]): string {
   const n = (k: string) => bag.filter((f) => f.kind === k).length;
   return `<div class="hud-row" title="${esc(bag.map((f) => f.name).join('\n'))}">🎒 📄 ${n('raw')} · 💎 ${n('clean')} · ⚠️ ${n('dubious')} (${bag.length}/${BAG_DATA_MAX})</div>`;
+}
+
+function processRows(pr: ProcessPublic, hand: number): string {
+  const placed = pr.slots.filter((x) => x).length;
+  return `<div class="hud-row">🗂️ ${esc(pr.name)}: ${pr.mapped ? '✅ mapeado' : `${placed}/${pr.slots.length} no quadro`}</div>
+    <div class="hud-row">📝 ${hand} post-it${hand === 1 ? '' : 's'}</div>`;
 }
 
 function tokenRows(points: number, tokens: number, max: number, locked: boolean): string {
@@ -77,3 +84,5 @@ export function setPrompt(text: string | null): void {
   prompt.hidden = !text;
   if (text && prompt.textContent !== text) prompt.textContent = text;
 }
+
+export const currentPrompt = () => (prompt.hidden ? '' : prompt.textContent ?? '');
