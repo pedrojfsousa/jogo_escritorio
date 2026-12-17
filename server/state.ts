@@ -1,9 +1,17 @@
 import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
-import type { CeremonyResult, DailySummary, DataFile, Mission, Phase, Plot, PlayerPublic, SummonPublic } from '../shared/types';
+import type { CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonPublic } from '../shared/types';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
+export type PostitAt =
+  | { kind: 'npc'; npc: number }
+  | { kind: 'hand'; playerId: string }
+  | { kind: 'slot'; slot: number; placedBy: string }
+  | { kind: 'trash' };
+/** order: 0..4 etapa verdadeira (posição certa); -1 etapa falsa. Nunca sai do servidor. */
+export type ServerPostit = Postit & { order: number; at: PostitAt };
+export interface ActiveProcess { templateId: string; name: string; postits: ServerPostit[]; mapped: boolean; cooldownMs: number }
 export interface ServerBlock { id: number; x: number; y: number; respawnMs: number }
 
 export interface Stats {
@@ -11,9 +19,11 @@ export interface Stats {
   cleared: number; meetings: number; emotes: number; chats: number;
   lectureTaps: number; lockouts: number; summonsFirst: number; summonsLate: number;
   blocksMined: number; cleansOk: number; dubiousUsed: number;
+  interviews: number; fakesDiscarded: number; realsDiscarded: number;
 }
 
-export interface ServerPlayer extends PlayerPublic {
+/** A mão de post-its não fica no jogador: vem de ServerState.process (handOf). */
+export interface ServerPlayer extends Omit<PlayerPublic, 'hand'> {
   socketId: string | null;
   token: string | null;
   stats: Stats;
@@ -24,6 +34,8 @@ export interface ServerPlayer extends PlayerPublic {
   /** activeMs dos apertos recentes na palestra (limite por segundo). */
   tapTimes: number[];
   bag: ServerDataFile[];
+  /** Tempo de jogo desconectado com post-its na mão. */
+  offlineMs: number;
 }
 
 export type ActiveSummon = Omit<SummonPublic, 'text'> & { callText: string; texts: string[]; lectureElapsedMs: number };
@@ -51,17 +63,21 @@ export interface ServerState {
   activeMs: number;
   blocks: ServerBlock[];
   cleaning: ActiveClean | null;
+  process: ActiveProcess | null;
+  /** Processos já sorteados nesta sessão (não repetir enquanto houver inéditos). */
+  usedProcesses: string[];
 }
 
 export const emptyStats = (): Stats => ({
   plants: 0, waterings: 0, wateredOthers: 0, harvests: 0, withered: 0, cleared: 0, meetings: 0, emotes: 0, chats: 0,
   lectureTaps: 0, lockouts: 0, summonsFirst: 0, summonsLate: 0, blocksMined: 0, cleansOk: 0, dubiousUsed: 0,
+  interviews: 0, fakesDiscarded: 0, realsDiscarded: 0,
 });
 
 /** Campos de pontos e tokens de um jogador zerado. */
 export const freshPlayerScore = () => ({
   points: 0, tokens: TOKENS_BASE, tokensMax: TOKENS_BASE, locked: false, idleMs: 0, freeWalk: false, tapTimes: [] as number[],
-  bag: [] as ServerDataFile[],
+  bag: [] as ServerDataFile[], offlineMs: 0,
 });
 
 export const initialBlocks = (): ServerBlock[] => MAP.mineBlocks.map((b) => ({ ...b, respawnMs: 0 }));
@@ -74,6 +90,6 @@ export function createInitialState(): ServerState {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
     summon: null, meetingHeldMs: 0, summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
-    blocks: initialBlocks(), cleaning: null,
+    blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [],
   };
 }

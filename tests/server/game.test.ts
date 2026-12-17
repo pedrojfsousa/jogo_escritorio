@@ -4,7 +4,7 @@ import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
 import { MAP } from '../../shared/map';
 import type { CleanCase, CleanResult } from '../../shared/types';
-import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, TOKENS_BASE } from '../../shared/constants';
+import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
 let g: Game;
@@ -394,5 +394,138 @@ describe('mina no Game', () => {
     const json = JSON.stringify(g.snapshot());
     expect(json).not.toContain('defectId');
     for (const d of content.defects) expect(json).not.toContain(`"${d.id}"`);
+  });
+});
+
+describe('pântano no Game', () => {
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  const tp = (name: string, x: number, y: number) => g.move(name, { x, y, dir: 'up', moving: false });
+  const toNpc = (name: string, i: number) => tp(name, MAP.npcs[i].x, MAP.npcs[i].y + 10);
+  const toBoard = (name: string) => tp(name, MAP.processBoard.x, MAP.processBoard.y + 20);
+  const pts = () => g.state.process!.postits;
+  const real = (o: number) => pts().find((p) => p.order === o)!;
+  const fake = () => pts().find((p) => p.order === -1)!;
+  const handTo = (name: string) => { for (const p of pts()) p.at = { kind: 'hand', playerId: me(name).id }; };
+  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+
+  it('dia começa com processo e o snapshot mostra quadro vazio', () => {
+    const p = g.snapshot().process!;
+    expect(p.slots).toEqual([null, null, null, null, null]);
+    expect(p.npcs).toHaveLength(4);
+  });
+  it('entrevistar gasta 5 tokens e dá 1 ⭐', () => {
+    toNpc('A', 0);
+    const t0 = me('A').tokens;
+    g.interact('A', { kind: 'npc', id: 0 });
+    expect(g.snapshot().players.find((p) => p.name === 'A')!.hand).toHaveLength(1);
+    expect(me('A').tokens).toBe(t0 - 5);
+    expect(me('A').points).toBe(1);
+  });
+  it('personagem vazio não gasta token', () => {
+    for (const p of pts()) if (p.at.kind === 'npc' && p.at.npc === 0) p.at = { kind: 'trash' };
+    toNpc('A', 0);
+    const t0 = me('A').tokens;
+    g.interact('A', { kind: 'npc', id: 0 });
+    expect(me('A').tokens).toBe(t0);
+    expect(me('A').points).toBe(0);
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining(content.npcs[0].name));
+  });
+  it('sem tokens com personagem cheio mostra o limite', () => {
+    toNpc('A', 0);
+    Object.assign(me('A'), { tokens: 0, locked: true });
+    g.interact('A', { kind: 'npc', id: 0 });
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('Limite'));
+    expect(g.snapshot().players.find((p) => p.name === 'A')!.hand).toHaveLength(0);
+  });
+  it('passar avisa os dois', () => {
+    toBoard('A'); toBoard('B');
+    handTo('A');
+    g.passPostits('A');
+    expect(g.snapshot().players.find((p) => p.name === 'B')!.hand).toHaveLength(7);
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('B'));
+    expect(emit.toast).toHaveBeenCalledWith(me('B').id, expect.stringContaining('A'));
+  });
+  it('passar durante convocação pendente é bloqueado', () => {
+    toBoard('A'); toBoard('B');
+    handTo('A');
+    g.state.summon = {
+      phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
+      taps: {}, callText: 'c', texts: ['x'], lectureElapsedMs: 0,
+    };
+    g.passPostits('A');
+    expect(g.snapshot().players.find((p) => p.name === 'B')!.hand).toHaveLength(0);
+  });
+  it('descartar falso dá 2 ⭐ e avisa', () => {
+    toBoard('A');
+    handTo('A');
+    g.boardAction('A', { type: 'discard', postitId: fake().id });
+    expect(me('A').points).toBe(2);
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('fantasma'));
+  });
+  it('validar errado avisa o time com a contagem', () => {
+    toBoard('A');
+    handTo('A');
+    [1, 0, 2, 3, 4].forEach((o, slot) => g.boardAction('A', { type: 'place', postitId: real(o).id, slot }));
+    g.boardAction('A', { type: 'validate' });
+    expect(emit.toast).toHaveBeenCalledWith(null, expect.stringContaining('3 de 5'));
+  });
+  it('mapear dá 5 ⭐ por post-it a cada um, +10 de Moral e banner', () => {
+    toBoard('A'); toBoard('B');
+    handTo('A');
+    [0, 1, 2].forEach((o) => g.boardAction('A', { type: 'place', postitId: real(o).id, slot: o }));
+    g.passPostits('A');
+    [3, 4].forEach((o) => g.boardAction('B', { type: 'place', postitId: real(o).id, slot: o }));
+    const moral = g.state.moral;
+    g.boardAction('B', { type: 'validate' });
+    expect(me('A').points).toBe(15);
+    expect(me('B').points).toBe(10);
+    expect(g.state.moral).toBe(moral + 10);
+    expect(emit.banner).toHaveBeenCalledWith(expect.stringContaining('mapeado'), expect.any(String));
+    expect(g.snapshot().process!.mapped).toBe(true);
+  });
+  it('quem caiu recebe os pontos do que colocou', () => {
+    toBoard('A'); toBoard('B');
+    handTo('A');
+    [0, 1, 2].forEach((o) => g.boardAction('A', { type: 'place', postitId: real(o).id, slot: o }));
+    g.passPostits('A');
+    g.disconnect('A');
+    [3, 4].forEach((o) => g.boardAction('B', { type: 'place', postitId: real(o).id, slot: o }));
+    g.boardAction('B', { type: 'validate' });
+    expect(me('A').points).toBe(15);
+  });
+  it('daily do dia mapeado usa PROCESS_HEADLINE', () => {
+    g.state.process!.mapped = true;
+    run(DAY_REAL_MS + 1000);
+    expect(g.snapshot().daily!.headline).toBe(PROCESS_HEADLINE);
+  });
+  it('dia novo troca o processo e esvazia mãos e quadro', () => {
+    handTo('A');
+    const first = g.state.process!.templateId;
+    run(DAY_REAL_MS + DAILY_MS + 2000);
+    expect(g.snapshot().phase).toBe('day');
+    expect(g.state.process!.templateId).not.toBe(first);
+    expect(g.snapshot().players.every((p) => p.hand.length === 0)).toBe(true);
+  });
+  it('reset volta process para null', () => {
+    g.host('A', 'reset');
+    expect(g.snapshot().process).toBeNull();
+    expect(g.state.usedProcesses).toEqual([]);
+  });
+  it('pausa não conta a guarda da mão offline', () => {
+    handTo('B');
+    g.disconnect('B');
+    g.host('A', 'pause');
+    g.tick(POSTIT_HOLD_OFFLINE_MS + 1000);
+    g.host('A', 'resume');
+    g.tick(1000);
+    expect(pts().every((p) => p.at.kind === 'hand')).toBe(true);
+  });
+  it('snapshot não revela verdade nem ordem', () => {
+    toBoard('A');
+    handTo('A');
+    g.boardAction('A', { type: 'place', postitId: real(0).id, slot: 0 });
+    const json = JSON.stringify(g.snapshot());
+    expect(json).not.toContain('"order"');
+    expect(json).not.toContain('"at"');
   });
 });

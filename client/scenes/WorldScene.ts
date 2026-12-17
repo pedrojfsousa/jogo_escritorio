@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAG_DATA_MAX, GROW_MS, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS, MOVE_SEND_HZ, TILE } from '../../shared/constants';
+import { BAG_DATA_MAX, BOARD_RADIUS, GROW_MS, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS, MOVE_SEND_HZ, TILE } from '../../shared/constants';
 import { MAP, isInside, type Rect } from '../../shared/map';
 import type { Dir, Plot, PlotState, PlayerPublic, Snapshot } from '../../shared/types';
 import { latestSnapshot, myId, onSnapshot, socket } from '../net';
@@ -10,9 +10,10 @@ import { initDaily } from '../ui/daily';
 import { initHostMenu } from '../ui/hostMenu';
 import { initLobby } from '../ui/lobby';
 import { initChat } from '../ui/chat';
-import { initHud, setPrompt, toast } from '../ui/hud';
+import { currentPrompt, initHud, setPrompt, toast } from '../ui/hud';
 import { initRanking } from '../ui/ranking';
 import { cleanOpen, initClean } from '../ui/clean';
+import { closeProcess, initProcess, openProcess, processOpen } from '../ui/process';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
@@ -21,6 +22,8 @@ type Target =
   | { kind: 'block'; id: number }
   | { kind: 'station' }
   | { kind: 'board' }
+  | { kind: 'npc'; id: number }
+  | { kind: 'process' }
   | { kind: 'sign' }
   | null;
 
@@ -59,6 +62,7 @@ export class WorldScene extends Phaser.Scene {
   private speaker!: Phaser.GameObjects.Image;
   private speakerText!: Phaser.GameObjects.Text;
   private arrow!: Phaser.GameObjects.Graphics;
+  private npcLabels: Phaser.GameObjects.Text[] = [];
 
   constructor() { super('World'); }
 
@@ -75,11 +79,20 @@ export class WorldScene extends Phaser.Scene {
       glow: this.add.image(p.x, p.y, 'glow-clean').setDepth(p.y - 15).setVisible(false),
     }));
     this.blockSprites = MAP.mineBlocks.map((b) => this.add.image(b.x, b.y, 'mine-block').setDepth(b.y - 16));
+    for (const n of MAP.npcs) this.add.image(n.x, n.y, `npc-${n.id}`).setOrigin(0.5, 0.75).setDepth(n.y);
+    this.npcLabels = MAP.npcs.map((n) => this.add.text(n.x, n.y - 24, '', {
+      fontFamily: 'monospace', fontSize: '7px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+      align: 'center', wordWrap: { width: 110 },
+    }).setOrigin(0.5, 1).setDepth(5000));
 
     const kb = this.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keyE = kb.addKey(K.E, false);
     const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 't' && !e.repeat && !inputBlocked()) {
+        if (this.passTarget()) socket.emit('passPostits');
+        return;
+      }
       if (e.key.toLowerCase() !== 'e' || e.repeat || uiState.typing) return;
       this.ePressed = true;
       const sm = this.snap?.summon;
@@ -106,6 +119,7 @@ export class WorldScene extends Phaser.Scene {
     initRanking();
     initClean();
     initBoard();
+    initProcess();
     initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));
     initLobby();
     initDaily();
@@ -155,6 +169,16 @@ export class WorldScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(-4);
     this.add.image(MAP.station.x, MAP.station.y - 4, 'station').setDepth(MAP.station.y);
     this.add.text(MAP.station.x, MAP.station.y - 28, 'Estação de Limpeza', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
+    const pantano = MAP.zones.find((z) => z.id === 'processos')!;
+    this.tiles(pantano.rect, 'swamp-floor', -7);
+    this.tiles({ x: 13 * TILE, y: 23 * TILE, w: TILE, h: TILE }, 'swamp-floor', -7);
+    this.add.text(pantano.rect.x + pantano.rect.w / 2, pantano.rect.y + pantano.rect.h - 10, '🗂️ Pântano dos Processos', {
+      fontFamily: 'monospace', fontSize: '10px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(-4);
+    this.add.image(MAP.processBoard.x, MAP.processBoard.y - 8, 'process-board').setDepth(MAP.processBoard.y);
+    this.add.text(MAP.processBoard.x, MAP.processBoard.y - 36, 'Quadro do Processo', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
     }).setOrigin(0.5).setDepth(5000);
     for (const w of MAP.walls) this.tiles(w, 'tile-wall', -5);
@@ -227,6 +251,10 @@ export class WorldScene extends Phaser.Scene {
     }
     s.plots.forEach((pl, i) => this.renderPlot(pl, i));
     s.blocks.forEach((b, i) => this.blockSprites[i]?.setTexture(b.ready ? 'mine-block' : 'mine-block-broken'));
+    s.process?.npcs.forEach((n, i) => {
+      const txt = n.left > 0 ? `${n.name}\n📝 ${n.left}` : n.name;
+      if (this.npcLabels[i] && this.npcLabels[i].text !== txt) this.npcLabels[i].setText(txt);
+    });
     const lecture = s.summon?.phase === 'lecture' ? s.summon : null;
     this.speaker.setVisible(!!lecture);
     this.speakerText.setVisible(!!lecture);
@@ -299,6 +327,15 @@ export class WorldScene extends Phaser.Scene {
     if (best) return best;
     if (Phaser.Math.Distance.Between(me.x, me.y, MAP.station.x, MAP.station.y) <= INTERACT_RADIUS) return { kind: 'station' };
     if (Phaser.Math.Distance.Between(me.x, me.y, MAP.board.x, MAP.board.y + 12) <= INTERACT_RADIUS) return { kind: 'board' };
+    if (s.process) {
+      bestD = INTERACT_RADIUS;
+      MAP.npcs.forEach((n) => {
+        const d = Phaser.Math.Distance.Between(me.x, me.y, n.x, n.y);
+        if (d <= bestD) { bestD = d; best = { kind: 'npc', id: n.id }; }
+      });
+      if (best) return best;
+      if (Phaser.Math.Distance.Between(me.x, me.y, MAP.processBoard.x, MAP.processBoard.y) <= BOARD_RADIUS) return { kind: 'process' };
+    }
     for (const z of MAP.zones) {
       if (z.sign && Phaser.Math.Distance.Between(me.x, me.y, z.sign.x, z.sign.y) <= INTERACT_RADIUS) return { kind: 'sign' };
     }
@@ -320,6 +357,14 @@ export class WorldScene extends Phaser.Scene {
     this.ePressed = false;
 
     if (cleanOpen()) { setPrompt(null); return; }
+
+    // Quadro do Processo aberto: E fecha; sair de perto fecha.
+    if (processOpen()) {
+      const far = !this.me || Phaser.Math.Distance.Between(this.me.x, this.me.y, MAP.processBoard.x, MAP.processBoard.y) > BOARD_RADIUS;
+      if (eJust || far) closeProcess();
+      setPrompt(null);
+      return;
+    }
 
     // Quadro aberto: E fecha.
     if (boardOpen()) {
@@ -354,10 +399,20 @@ export class WorldScene extends Phaser.Scene {
       setPrompt(busy && busy !== myId() ? '🧹 Estação ocupada' : f ? `E: Limpar ${f.name}` : 'Nada para limpar: minere dados primeiro');
     } else if (target?.kind === 'board') {
       setPrompt('E: Ver missões');
+    } else if (target?.kind === 'npc') {
+      const n = this.snap?.process?.npcs[target.id];
+      setPrompt(`E: Entrevistar ${n?.name ?? 'personagem'}`);
+    } else if (target?.kind === 'process') {
+      setPrompt('E: Abrir o Quadro');
     } else if (target?.kind === 'sign') {
       setPrompt('E: Ler placa');
     } else {
       setPrompt(null);
+    }
+    const pass = blocked ? null : this.passTarget();
+    if (pass) {
+      const cur = currentPrompt();
+      setPrompt(cur ? `${cur}  ·  T: Passar post-its para ${pass}` : `T: Passar post-its para ${pass}`);
     }
 
     // Canteiro: segurar E enche a barra; ao completar, envia a intenção.
@@ -377,6 +432,8 @@ export class WorldScene extends Phaser.Scene {
     }
 
     if (eJust && target?.kind === 'board') openBoard();
+    if (eJust && target?.kind === 'process') openProcess();
+    if (eJust && target?.kind === 'npc') socket.emit('interact', { kind: 'npc', id: target.id });
     if (eJust && target?.kind === 'station') socket.emit('interact', { kind: 'station' });
     if (eJust && target?.kind === 'sign') toast('🚧 Zona em construção. Previsão de entrega: próxima sprint™');
   }
@@ -385,6 +442,20 @@ export class WorldScene extends Phaser.Scene {
     const w = 28;
     this.holdBar.fillStyle(0x2b2118, 1).fillRect(x - w / 2 - 1, y - 1, w + 2, 6);
     this.holdBar.fillStyle(color, 1).fillRect(x - w / 2, y, w * Math.min(1, Math.max(0, frac)), 4);
+  }
+
+  /** Nome do colega conectado mais próximo (para passar post-its), se a mão não está vazia. */
+  passTarget(): string | null {
+    const me = this.me;
+    const hand = this.myPublic()?.hand ?? [];
+    if (!me || hand.length === 0 || this.snap?.phase !== 'day') return null;
+    let best: string | null = null;
+    let bestD = INTERACT_RADIUS;
+    for (const a of this.avatars.values()) {
+      const d = Phaser.Math.Distance.Between(me.x, me.y, a.container.x, a.container.y);
+      if (a.data.connected && d <= bestD) { bestD = d; best = a.data.name; }
+    }
+    return best;
   }
 
   canInteract(): boolean {

@@ -59,3 +59,16 @@ export const PTS_MINE = 1, PTS_CLEAN_OK = 5, PTS_BOOST_HARVEST = 5, PTS_DUBIOUS_
 export const BOOST_GROWTH_MULT = 2;
 export const MORAL_DUBIOUS_HARVEST = -3;
 export const DUBIOUS_DASHBOARD_NAME = '📉 Dashboard com número errado';
+
+// Pântano dos Processos
+export const PROCESS_STEPS = 5, PROCESS_FAKES = 2;
+export const NPC_COUNT = 4;
+export const TOKENS_INTERVIEW = 5;
+export const PTS_INTERVIEW = 1, PTS_DISCARD_FAKE = 2, PTS_PROCESS_PER_POSTIT = 5;
+export const MORAL_PROCESS_DONE = 10;
+export const MUDANCINHA_CHANCE_MAPPED = 0.10;
+export const VALIDATE_COOLDOWN_MS = 5_000;
+export const POSTIT_HOLD_OFFLINE_MS = 30_000;
+export const BOARD_RADIUS = 80; // px; o quadro é maior que um canteiro
+export const ASIDE_CHANCE = 0.3;
+export const PROCESS_HEADLINE = 'Processo mapeado com sucesso: ninguém o segue';

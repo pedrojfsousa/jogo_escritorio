@@ -7,10 +7,20 @@ export interface MineBlock { id: number; x: number; y: number; ready: boolean }
 export interface CleanCase { file: string; header: string[]; rows: string[][]; options: string[]; timeMs: number }
 /** correct: label do defeito (vazio quando cancelled). */
 export interface CleanResult { ok: boolean; correct: string; cancelled?: boolean }
+export interface Postit { id: number; text: string }
+export type ProcessSlot = { postit: Postit; placedBy: string } | null;
+export interface NpcPublic { id: number; x: number; y: number; name: string; left: number }
+export interface ProcessPublic { name: string; slots: ProcessSlot[]; mapped: boolean; cooldownMs: number; npcs: NpcPublic[] }
+export type BoardAction =
+  | { type: 'place'; postitId: number; slot: number }
+  | { type: 'swap'; a: number; b: number }
+  | { type: 'return'; slot: number }
+  | { type: 'discard'; postitId: number }
+  | { type: 'validate' };
 export interface PlayerPublic {
   id: string; name: string; avatar: number; x: number; y: number; dir: Dir; moving: boolean;
   connected: boolean; isHost: boolean; frozen: boolean; inventory: Item[];
-  points: number; tokens: number; tokensMax: number; locked: boolean; bag: DataFile[];
+  points: number; tokens: number; tokensMax: number; locked: boolean; bag: DataFile[]; hand: Postit[];
 }
 export type PlotState = 'empty' | 'growing' | 'ready' | 'withered';
 export interface Plot {
@@ -33,7 +43,7 @@ export interface SummonPublic {
 export interface Snapshot {
   phase: Phase; paused: boolean; day: number; minuteOfDay: number; players: PlayerPublic[]; plots: Plot[];
   missions: Mission[]; entregas: number; moral: number; summon: SummonPublic | null;
-  blocks: MineBlock[]; station: { busyBy: string | null };
+  blocks: MineBlock[]; station: { busyBy: string | null }; process: ProcessPublic | null;
   meeting: { present: number; required: number; heldMs: number };
   daily: DailySummary | null; ceremony: CeremonyResult | null;
 }

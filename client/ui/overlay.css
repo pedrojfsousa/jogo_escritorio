@@ -148,3 +148,28 @@ input.field {
 .clean-msg { min-height: 1.4em; margin-top: 8px; font-weight: 700; }
 .clean-msg.ok { color: var(--good); }
 .clean-msg.bad { color: var(--bad); }
+
+/* Pântano: Quadro do Processo */
+.process { width: min(860px, 96vw); text-align: center; }
+.process h2 { margin: 0 0 12px; }
+.pflow { display: flex; align-items: stretch; justify-content: center; gap: 4px; margin-bottom: 12px; }
+.parrow { align-self: center; font-weight: 700; opacity: .6; }
+.pslot {
+  position: relative; width: 140px; min-height: 92px; padding: 18px 6px 16px; border: 3px dashed var(--wood); border-radius: 6px;
+  background: #fff7c2; cursor: pointer; display: flex; flex-direction: column; justify-content: center; font-size: 13px;
+}
+.pslot.empty { background: #f4f1e8; }
+.pslot.sel { outline: 3px solid var(--sky); }
+.pnum { position: absolute; top: 2px; left: 6px; font-weight: 700; opacity: .6; }
+.pby { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 10px; opacity: .7; }
+.pback { position: absolute; top: 2px; right: 2px; border: none; background: transparent; cursor: pointer; font-size: 14px; }
+.phand-label { font-weight: 700; margin: 4px 0; }
+.phand { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 40px; margin-bottom: 10px; }
+.postit {
+  font: inherit; font-size: 13px; max-width: 160px; padding: 8px; border: 2px solid #c9a227; border-radius: 4px;
+  background: #fff3a8; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.2);
+}
+.postit.sel { outline: 3px solid var(--sky); }
+.pactions { display: flex; gap: 8px; justify-content: center; margin-bottom: 6px; }
+.pactions .btn:disabled { opacity: .5; cursor: default; }
+.pdone { font-weight: 700; color: var(--good); }

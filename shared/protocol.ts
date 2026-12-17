@@ -1,4 +1,4 @@
-import type { CleanCase, CleanResult, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
+import type { BoardAction, CleanCase, CleanResult, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
 
 /** token: identifica a aba (sessionStorage) para retomar o próprio boneco mesmo antes do servidor notar a queda. */
 export interface JoinPayload { code: string; name: string; avatar: number; token?: string }
@@ -7,7 +7,8 @@ export interface MovePayload { x: number; y: number; dir: Dir; moving: boolean }
 export type InteractPayload =
   | { kind: 'plot'; id: number; expect?: PlotState }
   | { kind: 'block'; id: number }
-  | { kind: 'station' };
+  | { kind: 'station' }
+  | { kind: 'npc'; id: number };
 
 export interface ClientToServer {
   join(p: JoinPayload, ack: (r: JoinResult) => void): void;
@@ -20,6 +21,8 @@ export interface ClientToServer {
   host(a: HostAction): void;
   lectureTap(): void;
   cleanAnswer(choice: number): void;
+  passPostits(): void;
+  boardAction(a: BoardAction): void;
 }
 
 export interface ServerToClient {

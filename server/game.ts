@@ -1,9 +1,10 @@
 import {
+  MORAL_PROCESS_DONE, PROCESS_HEADLINE, PTS_DISCARD_FAKE, PTS_INTERVIEW, PTS_PROCESS_PER_POSTIT, TOKENS_INTERVIEW,
   MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
   EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_MEETING, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
-import type { CleanCase, CleanResult, HostAction, Snapshot } from '../shared/types';
+import type { BoardAction, CleanCase, CleanResult, HostAction, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
 import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import type { Content } from './content';
@@ -11,6 +12,7 @@ import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
 import { addMoral, dealMissions, meetingStatus, onClean, onCleanHarvest, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
+import { boardAction, dealProcess, handOf, interview, npcLeft, passPostits, processPublic, tickProcess } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
 import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
@@ -64,7 +66,7 @@ export class Game {
         done: s.missions.filter((m) => m.status === 'done').length,
         failed: s.missions.filter((m) => m.status === 'failed').length,
         harvests: s.harvestsToday,
-        headline: headlines[Math.floor(this.rng() * headlines.length)],
+        headline: s.process?.mapped ? PROCESS_HEADLINE : headlines[Math.floor(this.rng() * headlines.length)],
       };
     },
     onDailyEnd: (s) => this.beginDay(s),
@@ -85,6 +87,7 @@ export class Game {
     refillAll(s);
     dealMissions(s, this.content.missions, this.rng);
     planSummons(s, this.rng);
+    dealProcess(s, this.content.processes, this.rng);
   }
 
   private readonly missionEmit: MissionEmit = ({ kind, mission }) => {
@@ -171,8 +174,15 @@ export class Game {
     const p = this.bySocket(socketId);
     const s = this.state;
     if (!p || !isObj(i) || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id) return;
-    if (i.kind !== 'plot' && i.kind !== 'block' && i.kind !== 'station') return;
+    if (i.kind !== 'plot' && i.kind !== 'block' && i.kind !== 'station' && i.kind !== 'npc') return;
     if (i.kind !== 'station' && !Number.isInteger(i.id)) return;
+    if (i.kind === 'npc') {
+      if (npcLeft(s, i.id) > 0 && !s.process?.mapped && !canAct(p)) { this.emit.toast(p.id, LIMIT_TOAST); return; }
+      const r = interview(s, p.id, i.id, this.rng, this.content.npcs);
+      if (r.message) this.emit.toast(p.id, r.message);
+      if (r.gave) { spendTokens(p, TOKENS_INTERVIEW); this.award(p.id, PTS_INTERVIEW); }
+      return;
+    }
     if (!canAct(p)) { this.emit.toast(p.id, LIMIT_TOAST); return; }
     if (i.kind === 'block') {
       const r = mineBlock(s, p.id, i.id, this.rng, this.content.files, this.content.defects);
@@ -205,6 +215,39 @@ export class Game {
       if (r.waterOther) this.award(p.id, PTS_WATER_OTHER);
     }
     else if (r.action === 'clear') this.award(p.id, PTS_CLEAR);
+  }
+
+  /** Convocado que ainda não chegou à sala. */
+  private pendingSummon(playerId: string): boolean {
+    const sm = this.state.summon;
+    return !!sm && sm.phase === 'calling' && sm.calledIds.includes(playerId) && !sm.arrivedIds.includes(playerId);
+  }
+
+  passPostits(socketId: string): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id || this.pendingSummon(p.id)) return;
+    const r = passPostits(s, p.id);
+    const to = r.toId ? s.players.get(r.toId) : undefined;
+    if (!r.ok || !to) { if (r.message) this.emit.toast(p.id, r.message); return; }
+    this.emit.toast(p.id, `📝 Você passou ${r.count} post-it(s) para ${to.name}`);
+    this.emit.toast(to.id, `📝 ${p.name} te passou ${r.count} post-it(s)`);
+  }
+
+  boardAction(socketId: string, a: BoardAction): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id) return;
+    const r = boardAction(s, p.id, a, this.rng);
+    if (!r.ok) { if (r.message) this.emit.toast(p.id, r.message); return; }
+    if (r.discard === 'fake') { this.award(p.id, PTS_DISCARD_FAKE); this.emit.toast(p.id, '👻 Etapa fantasma descartada!'); }
+    else if (r.discard === 'real') this.emit.toast(p.id, '😬 Essa era de verdade, voltou para alguém');
+    const v = r.validation;
+    if (!v) return;
+    if (!v.mapped) { this.emit.toast(null, `🗂️ Fluxo validado: ${v.correct} de 5 certas`); return; }
+    for (const [id, n] of Object.entries(v.credits)) this.award(id, PTS_PROCESS_PER_POSTIT * n);
+    addMoral(s, MORAL_PROCESS_DONE);
+    this.emit.banner('🗂️ Processo mapeado!', PROCESS_HEADLINE);
   }
 
   meetingHold(socketId: string, holding: boolean): void {
@@ -257,6 +300,7 @@ export class Game {
       if (s.cleaning && s.summon?.calledIds.includes(s.cleaning.playerId)) this.cancelCleaning();
       const timedOut = tickMine(s, dtMs, this.content.defects);
       if (timedOut) this.emit.cleanResult(timedOut.playerId, timedOut.result);
+      tickProcess(s, dtMs, this.rng);
     }
     advanceClock(s, dtMs, this.hooks);
   }
@@ -274,6 +318,7 @@ export class Game {
         connected: p.connected, isHost: p.isHost, frozen: p.frozen, inventory: [...p.inventory],
         points: p.points, tokens: Math.floor(p.tokens), tokensMax: p.tokensMax, locked: p.locked,
         bag: p.bag.map((f) => ({ kind: f.kind, name: f.name })),
+        hand: handOf(s, p.id),
       })),
       plots: s.plots.map((pl) => ({ ...pl })),
       missions: s.missions.map((m) => ({ ...m })),
@@ -292,6 +337,7 @@ export class Game {
       meeting: meetingStatus(s),
       blocks: s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y, ready: b.respawnMs <= 0 })),
       station: { busyBy: s.cleaning?.playerId ?? null },
+      process: processPublic(s, this.content.npcs),
       daily: s.daily && s.phase === 'daily' ? { ...s.daily, remainingMs: Math.max(0, s.dailyRemainingMs) } : null,
       ceremony: s.ceremony,
     };

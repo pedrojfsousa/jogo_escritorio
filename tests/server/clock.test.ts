@@ -111,7 +111,7 @@ describe('loadContent', () => {
 describe('validação do conteúdo', () => {
   function withBroken(file: string, data: unknown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
-    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json']) {
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json']) {
       fs.copyFileSync(path.join('content', f), path.join(dir, f));
     }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
@@ -160,6 +160,27 @@ describe('validação do conteúdo', () => {
     expect(c.defects.length).toBeGreaterThanOrEqual(3);
     expect(c.files.length).toBeGreaterThan(0);
     expect(c.missions.some((m) => m.type === 'clean-harvest')).toBe(true);
+  });
+  const processes = () => JSON.parse(fs.readFileSync('content/processes.json', 'utf8'));
+  it('processo com 4 etapas falha apontando o item', () => {
+    const p = processes(); p[1].steps = p[1].steps.slice(0, 4);
+    expect(() => loadContent(withBroken('processes.json', p))).toThrow(/processes\.json.*#2.*steps/);
+  });
+  it('processo com texto repetido entre steps e fakes falha', () => {
+    const p = processes(); p[0].fakes[0] = p[0].steps[2];
+    expect(() => loadContent(withBroken('processes.json', p))).toThrow(/processes\.json.*#1/);
+  });
+  it('menos de 5 processos falha', () => {
+    expect(() => loadContent(withBroken('processes.json', processes().slice(0, 4)))).toThrow(/processes\.json/);
+  });
+  it('npcs.json com 3 personagens falha', () => {
+    const n = JSON.parse(fs.readFileSync('content/npcs.json', 'utf8')).slice(0, 3);
+    expect(() => loadContent(withBroken('npcs.json', n))).toThrow(/npcs\.json/);
+  });
+  it('conteúdo real carrega com processes e npcs', () => {
+    const c = loadContent();
+    expect(c.processes.length).toBeGreaterThanOrEqual(5);
+    expect(c.npcs).toHaveLength(4);
   });
   it('evento sem falas', () => {
     expect(() => loadContent(withBroken('events.json', [{ kind: 'email-meeting', title: 'x', texts: [] }]))).toThrow(/events\.json.*#1.*texts/);
