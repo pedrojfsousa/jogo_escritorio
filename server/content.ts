@@ -7,7 +7,7 @@ export interface MissionTemplate {
   id: string; type: 'harvest' | 'meeting'; title: string; description: string;
   perPlayer?: number; deadlineMin: number; mudancinhaText: string; fromDay?: number;
 }
-export interface EventTemplate { kind: 'email-meeting'; title: string; texts: string[] }
+export interface EventTemplate { kind: 'email-meeting'; title: string; callTexts: string[]; texts: string[] }
 export interface AwardTemplate { id: string; title: string; description: string; stat: keyof Stats }
 export interface FallbackAward { title: string; description: string }
 
@@ -86,7 +86,8 @@ function events(data: unknown): EventTemplate[] {
     const o = obj(v, F, i);
     if (o.kind !== 'email-meeting') fail(F, i, 'campo "kind" precisa ser "email-meeting"');
     if (!Array.isArray(o.texts) || o.texts.length === 0 || !o.texts.every(isText)) fail(F, i, 'campo "texts" precisa ser uma lista de falas (textos)');
-    return { kind: 'email-meeting', title: text(o, 'title', F, i), texts: o.texts as string[] };
+    if (!Array.isArray(o.callTexts) || o.callTexts.length === 0 || !o.callTexts.every(isText)) fail(F, i, 'campo "callTexts" precisa ser uma lista de falas do Diretor (textos)');
+    return { kind: 'email-meeting', title: text(o, 'title', F, i), callTexts: o.callTexts as string[], texts: o.texts as string[] };
   });
 }
 

@@ -21,8 +21,6 @@ export const MUDANCINHA_EXTRA = 2;
 export const MORAL_START = 50, MORAL_MIN = 0, MORAL_MAX = 100;
 export const MORAL_MISSION_DONE = 10, MORAL_MISSION_FAILED = -10, MORAL_WITHERED = -5;
 export const MORAL_EMOTE = 1, EMOTE_MORAL_CAP_PER_DAY = 5;
-export const EVENT_FREEZE_MS = 20_000;
-export const EVENT_WINDOW_MIN: [number, number] = [10 * 60, 16 * 60];
 export const EMOTES = ['👍', '😂', '🔥', '☕', '🙃'] as const;
 export const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'] as const;
 

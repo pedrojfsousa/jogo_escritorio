@@ -19,10 +19,13 @@ export interface DailySummary { day: number; done: number; failed: number; harve
 export interface Award { playerId: string; playerName: string; title: string; description: string }
 export interface PodiumEntry { playerId: string; playerName: string; avatar: number; points: number }
 export interface CeremonyResult { entregas: number; moral: number; awards: Award[]; podium: PodiumEntry[] }
-export interface GameEventPublic { kind: 'email-meeting'; title: string; text: string; remainingMs: number }
+export interface SummonPublic {
+  phase: 'calling' | 'lecture'; calledIds: string[]; arrivedIds: string[]; remainingMs: number;
+  title: string; text: string; teamTaps: number; tapsPerCut: number; taps: Record<string, number>;
+}
 export interface Snapshot {
   phase: Phase; paused: boolean; day: number; minuteOfDay: number; players: PlayerPublic[]; plots: Plot[];
-  missions: Mission[]; entregas: number; moral: number; event: GameEventPublic | null;
+  missions: Mission[]; entregas: number; moral: number; summon: SummonPublic | null;
   meeting: { present: number; required: number; heldMs: number };
   daily: DailySummary | null; ceremony: CeremonyResult | null;
 }

@@ -199,9 +199,10 @@ export class WorldScene extends Phaser.Scene {
       if (!seen.has(pid)) { a.container.destroy(); this.avatars.delete(pid); }
     }
     s.plots.forEach((pl, i) => this.renderPlot(pl, i));
-    this.speaker.setVisible(!!s.event);
-    this.speakerText.setVisible(!!s.event);
-    if (s.event && this.speakerText.text !== `Palestrante: ${s.event.text}`) this.speakerText.setText(`Palestrante: ${s.event.text}`);
+    const lecture = s.summon?.phase === 'lecture' ? s.summon : null;
+    this.speaker.setVisible(!!lecture);
+    this.speakerText.setVisible(!!lecture);
+    if (lecture && this.speakerText.text !== `Palestrante: ${lecture.text}`) this.speakerText.setText(`Palestrante: ${lecture.text}`);
   }
 
   private renderPlot(pl: Plot, i: number) {

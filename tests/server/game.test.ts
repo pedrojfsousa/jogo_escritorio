@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Game } from '../../server/game';
 import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
+import { MAP } from '../../shared/map';
 
 const content = loadContent();
 let g: Game;
@@ -206,5 +207,34 @@ describe('pontos e tokens nas ações', () => {
   });
   it('snapshot expõe points/tokens/tokensMax/locked', () => {
     expect(g.snapshot().players[0]).toMatchObject({ points: 0, tokens: 100, tokensMax: 100, locked: false });
+  });
+});
+
+describe('convocação no Game', () => {
+  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+  it('pausa: Game.tick com paused não avança chamado nem palestra', () => {
+    g.state.summonPlan = [0];
+    g.tick(100);
+    expect(g.snapshot().summon?.phase).toBe('calling');
+    const rem = g.state.summon!.remainingMs;
+    g.host('A', 'pause');
+    g.tick(5000);
+    expect(g.state.summon!.remainingMs).toBe(rem);
+  });
+  it('lectureTap pelo socket conta na palestra', () => {
+    g.state.summonPlan = [0];
+    g.tick(100);
+    for (const p of g.state.players.values()) Object.assign(p, { x: MAP.meetingRoom.x + 40, y: MAP.meetingRoom.y + 40 });
+    g.tick(100);
+    expect(g.state.summon!.phase).toBe('lecture');
+    g.lectureTap('A');
+    expect(g.snapshot().summon!.teamTaps).toBe(1);
+  });
+  it('fim do dia cancela a convocação', () => {
+    g.state.summonPlan = [0];
+    g.tick(100);
+    g.host('A', 'skip-day');
+    expect(g.state.summon).toBeNull();
+    for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
   });
 });

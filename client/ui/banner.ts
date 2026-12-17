@@ -30,6 +30,9 @@ export function show(title: string, text: string): void {
 
 function renderEvent(s: Snapshot): void {
   if (s.phase !== 'day') banner.hidden = true;
-  eventBox.hidden = !s.event;
-  if (s.event) eventBox.textContent = `🔒 Reunião termina em ${Math.ceil(s.event.remainingMs / 1000)}s`;
+  eventBox.hidden = !s.summon;
+  if (s.summon) {
+    const secs = Math.ceil(s.summon.remainingMs / 1000);
+    eventBox.textContent = s.summon.phase === 'calling' ? `📣 Convocação: ${secs}s para chegar à sala` : `🔒 Palestra termina em ${secs}s`;
+  }
 }

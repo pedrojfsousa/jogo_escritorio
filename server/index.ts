@@ -53,6 +53,7 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('chat', guard('chat', (t) => { const m = game.chat(socket.id, t); if (m) io.emit('chat', m); }));
     socket.on('emote', guard('emote', (i) => { const m = game.emote(socket.id, i); if (m) io.emit('emote', m); }));
     socket.on('host', guard('host', (a) => game.host(socket.id, a)));
+    socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));
     socket.on('disconnect', guard('disconnect', () => game.disconnect(socket.id)));
   });
 

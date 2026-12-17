@@ -65,7 +65,7 @@ export function resetToLobby(s: ServerState): void {
   }
   Object.assign(s, {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
-    plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, event: null, meetingHeldMs: 0,
-    eventPlan: null, daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
+    plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, summon: null, meetingHeldMs: 0,
+    summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
   });
 }

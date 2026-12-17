@@ -1,6 +1,6 @@
 import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
-import type { CeremonyResult, DailySummary, Mission, Phase, Plot, PlayerPublic } from '../shared/types';
+import type { CeremonyResult, DailySummary, Mission, Phase, Plot, PlayerPublic, SummonPublic } from '../shared/types';
 
 export interface Stats {
   plants: number; waterings: number; wateredOthers: number; harvests: number; withered: number;
@@ -20,7 +20,7 @@ export interface ServerPlayer extends PlayerPublic {
   tapTimes: number[];
 }
 
-export interface ActiveEvent { kind: 'email-meeting'; title: string; texts: string[]; remainingMs: number }
+export type ActiveSummon = Omit<SummonPublic, 'text'> & { callText: string; texts: string[]; lectureElapsedMs: number };
 
 export interface ServerState {
   phase: Phase;
@@ -34,9 +34,10 @@ export interface ServerState {
   missions: Mission[];
   entregas: number;
   moral: number;
-  event: ActiveEvent | null;
+  summon: ActiveSummon | null;
   meetingHeldMs: number;
-  eventPlan: { atMin: number } | null;
+  /** Minutos do dia das convocações ainda por vir, em ordem crescente. */
+  summonPlan: number[];
   daily: Omit<DailySummary, 'remainingMs'> | null;
   ceremony: CeremonyResult | null;
   harvestsToday: number;
@@ -61,6 +62,6 @@ export function createInitialState(): ServerState {
   return {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
-    event: null, meetingHeldMs: 0, eventPlan: null, daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
+    summon: null, meetingHeldMs: 0, summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
   };
 }
