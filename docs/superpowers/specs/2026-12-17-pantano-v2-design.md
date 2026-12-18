@@ -13,7 +13,7 @@ Exemplo do usuário: Ana entrevista, colhe post-its e passa para o Carlos; Carlo
 **Metas**
 - Arrastar e soltar no Quadro (mão → espaço, espaço → espaço, espaço → mão, mão → lixeira).
 - Entrevista = minijogo de cobrinha de ~20 s com balões de frases satíricas.
-- Dicas de ordem pessoais, uma por entrevista vencida.
+- Dicas de ordem pessoais, uma por entrevista vencida, no máximo **2 por pessoa por dia** (decisão do usuário): ninguém monta o fluxo sozinho.
 - 8 processos bem satíricos; 5 sorteados por sessão (um por dia, sem repetir).
 - Tutorial do Pântano atualizado.
 
@@ -51,12 +51,14 @@ Exemplo do usuário: Ana entrevista, colhe post-its e passa para o Carlos; Carlo
 
 ### 4.2 Dicas de ordem
 - Cada processo tem um conjunto de dicas: as **4 relações entre etapas vizinhas** ("📌 'A' vem antes de 'B'") e **1 por etapa falsa** ("👻 Ninguém aqui faz 'X' de verdade"). Total: 6.
-- Cada vitória dá uma dica **que aquela pessoa ainda não tem**, sorteada. Quem já tem todas recebe só uma fala ("Isso você já sabe. Sempre foi assim.").
+- **Limite de 2 dicas por pessoa por dia** (`HINTS_PER_PLAYER`, decisão do usuário). Com 6 dicas, o time precisa juntar as de 3 pessoas para ter o quadro completo.
+- Cada vitória dá uma dica **que aquela pessoa ainda não tem**, sorteada, dando preferência às que **ninguém do time recebeu ainda** (*escolha do assistente: espalha as dicas*). Quem já tem 2 dicas ainda ganha ⭐ e post-it ao vencer, mas a dica vira só uma fala ("Isso você já sabe. Sempre foi assim.").
 - As dicas são **da pessoa**: aparecem no painel do Quadro, na lista "🔎 Minhas dicas", e no HUD como contagem ("🔎 2 dicas"). Não podem ser passadas; dia novo zera.
 - Personagem sem post-its continua dando dica (ele ainda tem o que contar).
+- **Quando a entrevista é de graça** (*escolha do assistente*): se o fluxo do dia já foi validado, ou se o personagem não tem post-it e a pessoa já tem 2 dicas, E mostra só a fala do personagem, sem cobrinha e sem gastar tokens (como na v1).
 
 ### 4.3 Quadro com arrastar e soltar
-- Arrastar um post-it **da mão para um espaço vazio** = colocar. Para um espaço ocupado = colocar e devolver o que estava lá para a mão de quem colocou (*escolha do assistente: menos um passo*).
+- Arrastar um post-it **da mão para um espaço vazio** = colocar. Para um espaço ocupado = colocar e devolver o que estava lá para a mão de **quem o colocou**; se essa pessoa estiver desconectada, vai para quem está arrastando (*escolha do assistente: mesma regra do ↩ da v1, e cada post-it continua rendendo pontos para quem o colocou*).
 - Arrastar **de um espaço para outro** = trocar. **De um espaço para a área da mão** = devolver (vai para quem colocou, como hoje).
 - Arrastar **da mão para a lixeira** = descartar.
 - Regras de dono, distância, espera de validação e recompensa continuam iguais à v1.
@@ -81,6 +83,7 @@ Exemplo do usuário: Ana entrevista, colhe post-its e passa para o Carlos; Carlo
 | `INTERVIEW_GRID` | 16 × 10 |
 | `INTERVIEW_TICK_MS` | 180 (passo da cobrinha) |
 | `INTERVIEW_MIN_MS` | 2000 (vitória mais rápida aceita pelo servidor) |
+| `HINTS_PER_PLAYER` | 2 (dicas por pessoa por dia) |
 
 `TOKENS_INTERVIEW` (5) e `PTS_INTERVIEW` (1) continuam.
 
