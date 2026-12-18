@@ -3,11 +3,13 @@ import type { Snapshot } from '../../shared/types';
 import { taskLabel, weekday } from '../daily/text';
 import { myId, onSnapshot, socket } from '../net';
 import { ICON_LEGEND } from '../tutorial/logic';
-import { el, esc, hhmm, rightCol, uiRoot } from './dom';
+import { el, esc, hhmm, patchHtml, rightCol, uiRoot } from './dom';
+import { openHostMenu } from './hostMenu';
 
 const tip = (icon: string) => esc(ICON_LEGEND.find((i) => i.icon === icon)?.desc ?? '');
 
 let status: HTMLDivElement;
+let hostBtn: HTMLButtonElement;
 let bar: HTMLDivElement;
 let myTasks: HTMLDivElement;
 let toasts: HTMLDivElement;
@@ -24,7 +26,12 @@ export function initHud(): void {
   prompt.hidden = true;
   lockBox = el('div', 'lock-box');
   lockBox.hidden = true;
+  hostBtn = el('button', 'btn secondary host-btn', '👑 Menu do host (P)');
+  hostBtn.hidden = true;
+  hostBtn.title = 'Pausar, pular o dia ou reiniciar a sessão do zero';
+  hostBtn.onclick = () => { hostBtn.blur(); openHostMenu(); };
   rightCol().prepend(status);
+  status.after(hostBtn);
   uiRoot().append(myTasks, bar, toasts, prompt, lockBox);
   onSnapshot(render);
   onSnapshot(renderLock);
@@ -40,6 +47,7 @@ function render(s: Snapshot): void {
   const me = s.players.find((p) => p.id === myId());
   const playing = s.phase !== 'lobby';
   status.hidden = !playing;
+  hostBtn.hidden = !playing || !me?.isHost;
   bar.hidden = !playing || !me;
   const tasks = me?.tasks ?? [];
   myTasks.hidden = s.phase !== 'day' || tasks.length === 0; // na Daily as tarefas já estão no painel
@@ -55,7 +63,7 @@ function render(s: Snapshot): void {
     <div class="hud-row" title="${tip('📦')}">📦 Entregas: <b>${s.entregas}</b></div>
     ${pr ? `<div class="hud-row" title="${tip('🗂️')}">🗂️ ${esc(pr.name)}: ${pr.mapped ? '✅ mapeado' : `${pr.slots.filter((x) => x).length}/${pr.slots.length} no quadro`}</div>` : ''}
     ${s.paused ? '<div class="paused">⏸ Pausado pelo host</div>' : ''}`;
-  if (status.innerHTML !== statusHtml) status.innerHTML = statusHtml;
+  patchHtml(status, statusHtml);
   if (me) {
     const inv = me.inventory;
     const bag = Array.from({ length: BAG_DATA_MAX }, (_, i) => me.bag[i]);
@@ -73,12 +81,12 @@ function render(s: Snapshot): void {
       slot('⭐', String(me.points), tip('⭐'), 'wide'),
       `<div class="slot-tokens" title="${tip('🪙')}">🪙 <span class="bar"><span style="width:${Math.round(frac * 100)}%;background:${tokColor}"></span></span> ${me.tokens}/${me.tokensMax}</div>`,
     ].join('');
-    if (bar.innerHTML !== html) bar.innerHTML = html;
+    patchHtml(bar, html);
   }
   if (!myTasks.hidden) {
     const html = `<div class="mytasks-title" title="Só você vê as suas tarefas.">🤫 Suas tarefas de hoje</div>${tasks
       .map((x) => `<div class="mytask ${x.done ? 'done' : ''}">${x.done ? '✅' : '⬜'} ${esc(taskLabel(x))}</div>`).join('')}`;
-    if (myTasks.innerHTML !== html) myTasks.innerHTML = html;
+    patchHtml(myTasks, html);
   }
 }
 

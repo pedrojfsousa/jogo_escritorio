@@ -1,6 +1,6 @@
 import type { Snapshot } from '../../shared/types';
 import { myId, onSnapshot } from '../net';
-import { el, esc, rightCol } from './dom';
+import { el, esc, patchHtml, rightCol } from './dom';
 
 let panel: HTMLDivElement;
 
@@ -23,5 +23,5 @@ function render(s: Snapshot): void {
     .map((p, i) => `<li class="${p.id === myId() ? 'me' : ''}"><span>${i + 1}. ${esc(p.name)}</span><span>⭐ ${p.points}</span></li>`)
     .join('');
   const html = `<div class="ranking-title">🏁 Ranking</div><ol>${rows}</ol>`;
-  if (panel.innerHTML !== html) panel.innerHTML = html;
+  patchHtml(panel, html);
 }

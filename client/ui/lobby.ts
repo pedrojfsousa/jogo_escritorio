@@ -4,7 +4,7 @@ import {
 import type { GroupArea, Snapshot, SprintRules } from '../../shared/types';
 import { ALL_AREAS, areaLabel } from '../daily/text';
 import { onSnapshot, socket } from '../net';
-import { el, esc, uiRoot } from './dom';
+import { el, esc, patchHtml, uiRoot } from './dom';
 import { openHelp } from './help';
 
 let panel: HTMLDivElement;
@@ -43,7 +43,8 @@ function bindForm(): void {
     i.onchange = () => {
       const n = NUMS.find((x) => x.key === i.dataset.num)!;
       const v = Math.round(Number(i.value));
-      draft[n.key] = Number.isFinite(v) ? Math.max(n.min, Math.min(n.max, v)) : draft[n.key];
+      // campo apagado ou inválido: fica o valor anterior (não vira o mínimo sem avisar)
+      draft[n.key] = i.value.trim() !== '' && Number.isFinite(v) ? Math.max(n.min, Math.min(n.max, v)) : draft[n.key];
       i.value = String(draft[n.key]);
     };
   });
@@ -57,13 +58,14 @@ export function initLobby(): void {
 
 function render(s: Snapshot): void {
   panel.hidden = s.phase !== 'lobby';
-  if (panel.hidden) { confirming = false; return; }
+  if (panel.hidden) { confirming = false; panel.dataset.key = ''; return; }
   const online = s.players.filter((p) => p.connected);
-  const names = online.map((p) => `<li>${esc(p.name)}</li>`).join('');
-  const key = `${confirming}|${names}`;
-  if (panel.dataset.key === key) return;
-  panel.dataset.key = key;
-  panel.innerHTML = `
+  // A estrutura (com o formulário) só é redesenhada quando muda o passo; a lista de quem está na sala muda sozinha,
+  // sem apagar o que o admin estiver digitando nas regras.
+  const key = String(confirming);
+  if (panel.dataset.key !== key) {
+    panel.dataset.key = key;
+    panel.innerHTML = `
     <h2>📋 Como jogar</h2>
     <ul class="howto">
       <li><b>WASD / setas</b>: andar · <b>E</b>: interagir com o que estiver perto</li>
@@ -72,21 +74,23 @@ function render(s: Snapshot): void {
     </ul>
     <button class="btn secondary" data-a="help">❓ Ver tutorial</button>
     ${rulesForm()}
-    <h3>No escritório (${online.length}/5)</h3>
-    <ul class="online">${names}</ul>
+    <h3 class="online-title"></h3>
+    <ul class="online"></ul>
     ${confirming
       ? `<p><b>Todo mundo chegou?</b></p><button class="btn" data-a="go">Sim, começar!</button>
          <button class="btn secondary" data-a="no">Ainda não</button>`
       : '<button class="btn" data-a="start">☕ Começar o expediente</button>'}`;
-  bindForm();
-  panel.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-    b.onclick = () => {
-      if (b.dataset.a === 'help') { openHelp(); return; }
-      if (b.dataset.a === 'start') confirming = true;
-      else if (b.dataset.a === 'no') confirming = false;
-      else { socket.emit('start', { ...draft, groupAreas: [...draft.groupAreas] }); confirming = false; }
-      panel.dataset.key = '';
-      render(s);
-    };
-  });
+    bindForm();
+    panel.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+      b.onclick = () => {
+        if (b.dataset.a === 'help') { openHelp(); return; }
+        if (b.dataset.a === 'start') confirming = true;
+        else if (b.dataset.a === 'no') confirming = false;
+        else { socket.emit('start', { ...draft, groupAreas: [...draft.groupAreas] }); confirming = false; }
+        render(s);
+      };
+    });
+  }
+  patchHtml(panel.querySelector('.online-title')!, `No escritório (${online.length}/5)`);
+  patchHtml(panel.querySelector('.online')!, online.map((p) => `<li>${esc(p.name)}</li>`).join(''));
 }

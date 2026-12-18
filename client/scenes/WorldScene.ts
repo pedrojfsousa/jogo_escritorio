@@ -8,6 +8,7 @@ import { boardOpen, closeBoard, initBoard, openBoard } from '../ui/board';
 import { initCeremony } from '../ui/ceremony';
 import { initDaily } from '../ui/daily';
 import { initHostMenu } from '../ui/hostMenu';
+import { initPrefs } from '../ui/prefs';
 import { initLobby } from '../ui/lobby';
 import { initChat } from '../ui/chat';
 import { currentPrompt, initHud, setPrompt, toast } from '../ui/hud';
@@ -131,6 +132,7 @@ export class WorldScene extends Phaser.Scene {
     initBoard();
     initProcess();
     initTutorialArt((k) => this.textures.getBase64(k));
+    initPrefs();
     initTutorials();
     initHelp();
     initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));

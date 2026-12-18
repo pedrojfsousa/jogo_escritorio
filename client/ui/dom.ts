@@ -18,3 +18,17 @@ export function rightCol(): HTMLDivElement {
   if (!c) { c = el('div', 'right-col'); uiRoot().appendChild(c); }
   return c;
 }
+
+/**
+ * Troca o HTML só quando ele muda. Painéis redesenhados a cada atualização do servidor (10×/s) recriavam os botões
+ * entre o apertar e o soltar do mouse, e o clique se perdia. Devolve true quando trocou (é hora de religar os eventos).
+ */
+const written = new WeakMap<object, { html: string; dom: string }>();
+export function patchHtml(target: { innerHTML: string }, html: string): boolean {
+  // Compara com o último HTML enviado (o navegador reescreve aspas e espaços) e confere que ninguém mexeu por fora.
+  const w = written.get(target);
+  if (w && w.html === html && target.innerHTML === w.dom) return false;
+  target.innerHTML = html;
+  written.set(target, { html, dom: target.innerHTML });
+  return true;
+}

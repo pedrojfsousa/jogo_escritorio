@@ -3,7 +3,7 @@ import type { LabBox, LabPublic, Snapshot } from '../../shared/types';
 import { labDropAction, type LabDragEnd } from '../lab/drag';
 import { CAR_Y, addTime, createRace, steer, stepRace, type RaceState } from '../lab/race';
 import { myId, onSnapshot, socket } from '../net';
-import { el, esc, uiRoot } from './dom';
+import { el, esc, patchHtml, uiRoot } from './dom';
 import { uiState } from './state';
 
 /** Painel do Laboratório: corrida "Deploy na Sexta" e montagem do prompt. O servidor decide caixas e cores. */
@@ -183,7 +183,7 @@ function fillBuild(): void {
   const lab = myLab();
   if (!lab || view !== 'build') return;
   if (lab.stage === 'race') {
-    panel.innerHTML = '<div class="lab-head">⏳ Compilando o que você pegou…</div>';
+    patchHtml(panel, '<div class="lab-head">⏳ Compilando o que você pegou…</div>');
     return;
   }
   if (lab.sends !== seenSends) { seenSends = lab.sends; sentSlots = [...lab.slots]; }
@@ -210,7 +210,7 @@ function fillBuild(): void {
     : `<div class="pactions"><span class="m-desc">Envio ${lab.sends}/${LAB_MAX_SENDS}</span>
         <button class="btn" data-act="send" ${full ? '' : 'disabled'}>Enviar prompt (−${LAB_SEND_COST} 🪙)</button></div>
        <p class="hint">Arraste as frases da gaveta para os espaços; entre espaços para trocar; de volta para a gaveta para tirar. 🟩 certo · 🟨 lugar errado · ⬛ intrusa.</p>`;
-  panel.innerHTML = `
+  const html = `
     <div class="lab-head">💻 Terminal de Vibecoding</div>
     <div class="lab-sub">Pedido: <b>${esc(lab.title)}</b></div>
     <div class="lab-slots">${slotHtml}</div>
@@ -218,6 +218,7 @@ function fillBuild(): void {
     ${done ? '' : `<div class="phand-label">🗄️ Gaveta</div><div class="lab-drawer" data-drawer="1">${drawerHtml}</div>`}
     ${result}
     <button class="btn secondary" data-act="close">${done ? 'Fechar' : 'Sair (o prompt fica guardado)'}</button>`;
+  if (!patchHtml(panel, html)) return;
   panel.querySelectorAll<HTMLElement>('[data-drag-card]').forEach((d) => {
     d.addEventListener('pointerdown', (e) => startDrag(e, d, { kind: 'drawer', cardId: Number(d.dataset.dragCard) }));
   });

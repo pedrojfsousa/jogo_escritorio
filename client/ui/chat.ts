@@ -1,4 +1,3 @@
-import { EMOTES } from '../../shared/constants';
 import { socket } from '../net';
 import { el, uiRoot } from './dom';
 import { uiState } from './state';
@@ -12,8 +11,7 @@ export function initChat(showBubble: Bubble): void {
   input.maxLength = 140;
   input.placeholder = 'Mensagem para o time… (Enter envia, Esc cancela)';
   input.hidden = true;
-  const help = el('div', 'chat-help', `Enter: chat · 1-5: ${EMOTES.join(' ')} · H: ajuda`);
-  box.append(log, input, help);
+  box.append(log, input);
   uiRoot().appendChild(box);
 
   const close = () => { input.value = ''; input.hidden = true; input.blur(); uiState.typing = false; };

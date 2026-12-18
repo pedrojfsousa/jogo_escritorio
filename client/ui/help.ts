@@ -35,7 +35,8 @@ export function openHelp(): void {
     <div class="hcards">${cards}</div>
     <h3>O que significa cada ícone</h3>
     <table class="hlegend">${legend}</table>
-    <p class="hint">Atalhos: WASD/setas andar · E interagir · T passar post-its · Enter chat · 1-5 emojis · H ajuda</p>
+    <p class="hint">Atalhos: WASD/setas andar · E interagir · T passar post-its · Enter chat · 1-5 emojis · H ajuda · P menu do host (só o 👑)</p>
+    <p class="hint">No canto de baixo à esquerda: <b>⌨️ Atalhos</b> mostra ou esconde esta lista de teclas; <b>💡 Dicas</b> liga ou desliga os cartões de dica automáticos (eles continuam aqui na ajuda). O 👑 também tem o botão <b>Menu do host</b> no canto de cima, para pausar, pular o dia ou reiniciar do zero.</p>
     <button class="btn" data-a="close">Fechar (H)</button>`);
   panel.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => {
     b.onclick = () => showTutorial(b.dataset.t as (typeof TUTORIAL_ORDER)[number], { inHelp: true });
