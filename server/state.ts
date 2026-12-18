@@ -2,6 +2,7 @@ import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
 import { DEFAULT_RULES } from './rules';
 import type { CardId, IndividualTask, SprintRules, LabColor, CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
+import type { PongFlight } from '../shared/pong';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
@@ -128,7 +129,9 @@ export const freshPlayerScore = () => ({
 
 export interface PongMatch {
   players: [string, string]; score: [number, number]; rally: number; bestRally: number;
-  flight: { from: 0 | 1; startMs: number; durMs: number; done?: boolean } | null;
+  flight: PongFlight | null;
+  /** Altura de cada raquete (0 teto, 1 chão), como os jogadores avisam. */
+  paddles: [number, number];
   serveAtMs: number; nextServe: 0 | 1; worth: boolean;
 }
 export interface ChairsMatch {

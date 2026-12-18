@@ -110,7 +110,8 @@ export type HostAction = 'pause' | 'resume' | 'skip-day' | 'reset';
 export type RelaxGame = 'pong' | 'chairs';
 export interface PongPublic {
   players: [string, string]; score: [number, number]; rally: number;
-  flight: { from: 0 | 1; elapsedMs: number; durMs: number } | null; worth: boolean;
+  flight: { from: 0 | 1; elapsedMs: number; durMs: number; y0: number; dy: number } | null; worth: boolean;
+  paddles: [number, number];
 }
 export interface ChairsPublic {
   players: string[]; out: string[]; phase: 'music' | 'grab'; chairs: number; seated: (string | null)[]; round: number; worth: boolean;

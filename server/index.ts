@@ -79,6 +79,8 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('relaxStart', guard('relaxStart', () => game.relaxStart(socket.id)));
     socket.on('relaxTap', guard('relaxTap', () => game.relaxTap(socket.id)));
     socket.on('relaxLeave', guard('relaxLeave', () => game.relaxLeave(socket.id)));
+    socket.on('pongHit', guard('pongHit', (y) => game.pongHit(socket.id, y)));
+    socket.on('pongPaddle', guard('pongPaddle', (y) => game.pongPaddle(socket.id, y)));
     socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));
     socket.on('disconnect', guard('disconnect', () => game.disconnect(socket.id)));
   });

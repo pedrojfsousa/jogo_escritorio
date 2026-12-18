@@ -1,12 +1,13 @@
 // Sala de Descompressão: filas e partidas do Ping-pong da copa e da Reestruturação (regras puras, sem rede).
 import {
   CHAIRS_GRAB_MS, CHAIRS_MAX, CHAIRS_MIN, CHAIRS_MUSIC_MAX_MS, CHAIRS_MUSIC_MIN_MS, INTERACT_RADIUS, MORAL_CHAIRS, MORAL_PONG,
-  MORAL_PONG_RALLY, PONG_EARLY_MS, PONG_FIRST_MS, PONG_LATE_MS, PONG_LONG_RALLY, PONG_MIN_MS, PONG_POINTS, PONG_SERVE_MS,
+  MORAL_PONG_RALLY, PONG_EARLY_MS, PONG_FIRST_MS, PONG_LATE_MS, PONG_LONG_RALLY, PONG_MIN_MS, PONG_POINTS, PONG_SERVE_DY, PONG_SERVE_MS,
   PONG_SPEEDUP, RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
 } from '../shared/constants';
 import { MAP, isInside } from '../shared/map';
 import type { RelaxGame, RelaxPublic } from '../shared/types';
 import { addMoral } from './missions';
+import { arriveY, bounceDy, reaches } from '../shared/pong';
 import type { ChairsMatch, PongMatch, ServerPlayer, ServerState } from './state';
 
 export interface RelaxEmit {
@@ -80,7 +81,7 @@ function startPong(s: ServerState): void {
     Object.assign(p, { x: side.x, y: side.y, frozen: true, moving: false, dir: i === 0 ? 'right' : 'left' });
   });
   s.relax.pong.match = {
-    players: ids, score: [0, 0], rally: 0, bestRally: 0, flight: null,
+    players: ids, score: [0, 0], rally: 0, bestRally: 0, flight: null, paddles: [0.5, 0.5],
     serveAtMs: s.relax.clockMs + PONG_SERVE_MS, nextServe: 0, worth: relaxWorth(s),
   };
 }
@@ -122,27 +123,46 @@ function point(s: ServerState, m: PongMatch, scorer: 0 | 1, emit: RelaxEmit): vo
   if (m.score[scorer] >= PONG_POINTS) endPong(s, emit, true);
 }
 
-function pongTap(s: ServerState, m: PongMatch, playerId: string, emit: RelaxEmit): void {
-  const f = m.flight;
-  if (!f) return;
+const unit = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
+
+/** O navegador de quem recebe avisa que a bola encostou na raquete dele. Avisos fora da janela ou que não alcançam a bola são ignorados (o tick dá o ponto). */
+export function pongHit(s: ServerState, playerId: string, paddleY: unknown, emit: RelaxEmit): void {
+  const m = s.relax.pong.match;
+  const f = m?.flight;
+  if (!m || !f || !relaxOpen(s)) return;
+  if (typeof paddleY !== 'number' || !Number.isFinite(paddleY) || paddleY < 0 || paddleY > 1) return;
   const side = m.players.indexOf(playerId);
   if (side !== 1 - f.from) return; // só o recebedor rebate
   const t = s.relax.clockMs;
   const arrive = f.startMs + f.durMs;
-  if (t < arrive - PONG_EARLY_MS || t > arrive + PONG_LATE_MS) { point(s, m, f.from, emit); return; }
+  if (t < arrive - PONG_EARLY_MS || t > arrive + PONG_LATE_MS) return;
+  const y = arriveY(f);
+  if (!reaches(paddleY, y)) return;
   m.rally++;
   m.bestRally = Math.max(m.bestRally, m.rally);
-  m.flight = { from: side as 0 | 1, startMs: t, durMs: Math.max(PONG_MIN_MS, Math.round(f.durMs * PONG_SPEEDUP)) };
+  m.paddles[side] = paddleY;
+  // parte da chegada (não da hora do aviso): as duas telas continuam a bola sem salto
+  m.flight = { from: side as 0 | 1, startMs: arrive, durMs: Math.max(PONG_MIN_MS, Math.round(f.durMs * PONG_SPEEDUP)), y0: y, dy: bounceDy(paddleY, y) };
   if (emit.pong && m.rally % 4 === 0) { const line = emit.pong(); for (const id of m.players) emit.toast(id, `🏓 "${line}"`); }
 }
 
-function tickPong(s: ServerState, emit: RelaxEmit): void {
+/** Posição da raquete (só para a outra tela desenhar). */
+export function pongPaddle(s: ServerState, playerId: string, y: unknown): void {
+  const m = s.relax.pong.match;
+  const side = m ? m.players.indexOf(playerId) : -1;
+  const v = unit(y);
+  if (m && side >= 0 && v !== null) m.paddles[side] = v;
+}
+
+function tickPong(s: ServerState, rng: () => number, emit: RelaxEmit): void {
   const m = s.relax.pong.match;
   if (!m) return;
   if (m.players.some((id) => !s.players.get(id)?.connected)) { endPong(s, emit, false); return; }
   const now = s.relax.clockMs;
   if (!m.flight) {
-    if (now >= m.serveAtMs) m.flight = { from: m.nextServe, startMs: now, durMs: PONG_FIRST_MS };
+    if (now >= m.serveAtMs) {
+      m.flight = { from: m.nextServe, startMs: now, durMs: PONG_FIRST_MS, y0: 0.5, dy: (rng() * 2 - 1) * PONG_SERVE_DY };
+    }
     return;
   }
   if (now > m.flight.startMs + m.flight.durMs + PONG_LATE_MS) point(s, m, m.flight.from, emit);
@@ -169,18 +189,28 @@ function endChairs(s: ServerState, emit: RelaxEmit, completed: boolean): void {
   const text = alive.length === 1
     ? `🏆 ${nameOf(s, alive[0])} sobreviveu à reestruturação.`
     : '📦 Todos desligados. A empresa agora é só a Diretoria.';
-  const moral = m.worth ? award(s, MORAL_CHAIRS) : 0;
+  const moral = m.worth && alive.length === 1 ? award(s, MORAL_CHAIRS) : 0; // todos de pé não rende Moral
   for (const id of m.players) emit.toast(id, moral > 0 ? `${text} · +${moral} de Moral para o time` : text);
 }
 
-/** Ajusta as cadeiras a quem sobrou (sempre uma a menos) ou encerra se não dá mais para jogar. */
-function afterLeave(s: ServerState, m: ChairsMatch, emit: RelaxEmit): void {
+/** Ajusta as cadeiras a quem sobrou (sempre uma a menos) ou encerra se não dá mais para jogar.
+ *  Quem estava sentado numa cadeira que some vai para uma que ficou livre; sem cadeira, fica de pé (mas continua na partida). */
+function afterLeave(s: ServerState, m: ChairsMatch, rng: () => number, emit: RelaxEmit): void {
   const alive = activeChairs(m);
   if (alive.length < 2) { endChairs(s, emit, false); return; }
   const n = Math.min(m.chairs, alive.length - 1);
-  for (const id of m.seated.slice(n)) if (id) release(s, id);
+  const moved = m.seated.slice(n).filter((id): id is string => !!id);
   m.seated = m.seated.slice(0, n);
   m.chairs = n;
+  for (const id of moved) {
+    const p = s.players.get(id);
+    const i = m.seated.indexOf(null);
+    if (i < 0) { if (p) p.frozen = false; continue; }
+    m.seated[i] = id;
+    const ch = MAP.relax.chairs[i];
+    if (p) Object.assign(p, { x: ch.x, y: ch.y, frozen: true, moving: false });
+  }
+  if (m.phase === 'grab' && m.seated.every(Boolean)) closeRound(s, m, rng, emit);
 }
 
 function closeRound(s: ServerState, m: ChairsMatch, rng: () => number, emit: RelaxEmit): void {
@@ -228,7 +258,7 @@ function tickChairs(s: ServerState, rng: () => number, emit: RelaxEmit): void {
   }
   const alive = activeChairs(m);
   if (alive.length < 2 || m.chairs >= alive.length) {
-    afterLeave(s, m, emit);
+    afterLeave(s, m, rng, emit);
     if (!s.relax.chairs.match) return;
   }
   const now = s.relax.clockMs;
@@ -247,12 +277,12 @@ export function relaxTap(s: ServerState, playerId: string, emit: RelaxEmit, rng:
   const p = s.players.get(playerId);
   if (!p || !relaxOpen(s)) return;
   const pm = s.relax.pong.match;
-  if (pm?.players.includes(playerId)) { pongTap(s, pm, playerId, emit); return; }
+  if (pm?.players.includes(playerId)) return; // o ping-pong não usa E
   const cm = s.relax.chairs.match;
   if (cm) chairsTap(s, cm, p, rng, emit);
 }
 
-export function leaveRelax(s: ServerState, playerId: string, emit: RelaxEmit): void {
+export function leaveRelax(s: ServerState, playerId: string, emit: RelaxEmit, rng: () => number = Math.random): void {
   const r = s.relax;
   r.pong.queue = r.pong.queue.filter((id) => id !== playerId);
   r.chairs.queue = r.chairs.queue.filter((id) => id !== playerId);
@@ -264,7 +294,7 @@ export function leaveRelax(s: ServerState, playerId: string, emit: RelaxEmit): v
   const cm = r.chairs.match;
   if (cm && activeChairs(cm).includes(playerId)) {
     eliminate(s, cm, playerId);
-    afterLeave(s, cm, emit);
+    afterLeave(s, cm, rng, emit);
   }
 }
 
@@ -277,8 +307,22 @@ export function tickRelax(s: ServerState, dtMs: number, rng: () => number, emit:
       return !!p && p.connected && dist(p, SPOT[game]) <= RELAX_QUEUE_RADIUS;
     });
   }
-  tickPong(s, emit);
+  tickPong(s, rng, emit);
   tickChairs(s, rng, emit);
+  holdFlags(s);
+}
+
+/** Enquanto a partida roda, frozen/freeWalk de quem joga são da sala (o fim de uma convocação não os apaga). */
+function holdFlags(s: ServerState): void {
+  for (const id of s.relax.pong.match?.players ?? []) { const p = s.players.get(id); if (p) p.frozen = true; }
+  const m = s.relax.chairs.match;
+  if (!m) return;
+  for (const id of activeChairs(m)) {
+    const p = s.players.get(id);
+    if (!p) continue;
+    p.freeWalk = true;
+    if (m.phase === 'grab' && m.seated.includes(id)) p.frozen = true;
+  }
 }
 
 /** Encerra filas e partidas sem efeito (Daily, cerimônia, reset). */
@@ -304,7 +348,8 @@ export function relaxPublic(s: ServerState): RelaxPublic {
       queue: [...r.pong.queue],
       match: pm && {
         players: [...pm.players] as [string, string], score: [...pm.score] as [number, number], rally: pm.rally, worth: pm.worth,
-        flight: pm.flight && { from: pm.flight.from, elapsedMs: r.clockMs - pm.flight.startMs, durMs: pm.flight.durMs },
+        flight: pm.flight && { from: pm.flight.from, elapsedMs: r.clockMs - pm.flight.startMs, durMs: pm.flight.durMs, y0: pm.flight.y0, dy: pm.flight.dy },
+        paddles: [...pm.paddles] as [number, number],
       },
     },
     chairs: {

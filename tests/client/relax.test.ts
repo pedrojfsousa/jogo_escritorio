@@ -26,7 +26,7 @@ describe('relaxHtml', () => {
     expect(h).toContain('data-a="leave"');
   });
   it('partida de ping-pong: placar, rally e selo de Moral', () => {
-    const match = { players: ['a', 'b'] as [string, string], score: [3, 2] as [number, number], rally: 4, flight: null, worth: true };
+    const match = { players: ['a', 'b'] as [string, string], score: [3, 2] as [number, number], rally: 4, flight: null, worth: true, paddles: [0.5, 0.5] as [number, number] };
     const h = relaxHtml({ relax: base({ pong: { queue: [], match } }), myId: 'b', names });
     expect(h).toContain('Ana 3 × 2 Bia');
     expect(h).toContain('vale Moral');

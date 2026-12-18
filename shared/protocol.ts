@@ -38,6 +38,10 @@ export interface ClientToServer {
   relaxStart(): void;
   relaxTap(): void;
   relaxLeave(): void;
+  /** Ping-pong: a bola encostou na minha raquete (altura 0..1). */
+  pongHit(paddleY: number): void;
+  /** Ping-pong: posição da minha raquete (0..1). */
+  pongPaddle(y: number): void;
 }
 
 export interface ServerToClient {

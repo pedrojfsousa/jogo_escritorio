@@ -25,7 +25,7 @@ import {
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
 import { buyCard, pickCard, shopOpen, topSpender } from './shop';
-import { cancelAllRelax, joinQueue, leaveRelax, relaxBusy, relaxPublic, relaxTap, relaxWorth, startChairs, tickRelax, type RelaxEmit } from './relax';
+import { cancelAllRelax, joinQueue, leaveRelax, pongHit, pongPaddle, relaxBusy, relaxPublic, relaxTap, relaxWorth, startChairs, tickRelax, type RelaxEmit } from './relax';
 import { alignTap, cancelSummon, lectureTap, negotiateTap, planSummons, resolveChange, seatAll, sit, startChange, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
@@ -173,6 +173,16 @@ export class Game {
   relaxTap(socketId: string): void {
     const p = this.bySocket(socketId);
     if (p) relaxTap(this.state, p.id, this.relaxEmit, this.rng);
+  }
+
+  pongHit(socketId: string, paddleY: unknown): void {
+    const p = this.bySocket(socketId);
+    if (p) pongHit(this.state, p.id, paddleY, this.relaxEmit);
+  }
+
+  pongPaddle(socketId: string, y: unknown): void {
+    const p = this.bySocket(socketId);
+    if (p) pongPaddle(this.state, p.id, y);
   }
 
   relaxLeave(socketId: string): void {

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { arriveY } from '../../shared/pong';
 import { Game } from '../../server/game';
 import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
@@ -1225,13 +1226,18 @@ describe('Sala de Descompressão no Game', () => {
   const put = (name: string, pt: { x: number; y: number }) => Object.assign(me(name), { x: pt.x, y: pt.y });
   const toPong = () => { put('A', MAP.relax.pong); put('B', MAP.relax.pong); g.relaxJoin('A', 'pong'); g.relaxJoin('B', 'pong'); };
 
-  it('ping-pong pelo Game: dois relaxJoin perto da mesa começam a partida e relaxTap rebate', () => {
+  it('ping-pong pelo Game: dois relaxJoin começam a partida; pongPaddle vai ao snapshot e pongHit rebate', () => {
     join('A'); join('B'); begin();
     toPong();
     expect(g.state.relax.pong.match?.players).toEqual([me('A').id, me('B').id]);
+    g.pongPaddle('A', 0.25);
+    expect(g.snapshot().relax.pong.match?.paddles).toEqual([0.25, 0.5]);
     g.tick(PONG_SERVE_MS);
-    g.tick(PONG_FIRST_MS);
+    const f = g.state.relax.pong.match!.flight!;
+    g.tick(f.startMs + f.durMs - g.state.relax.clockMs);
     g.relaxTap('B');
+    expect(g.state.relax.pong.match?.rally).toBe(0);
+    g.pongHit('B', arriveY(f));
     expect(g.state.relax.pong.match?.rally).toBe(1);
   });
   it('relaxJoin com lixo (null, 1, "x", {}) é ignorado', () => {
@@ -1240,6 +1246,8 @@ describe('Sala de Descompressão no Game', () => {
     for (const j of [null, 1, 'x', {}, undefined]) g.relaxJoin('A', j);
     expect(g.state.relax.pong.queue).toEqual([]);
     g.relaxStart('ninguem'); g.relaxTap('ninguem'); g.relaxLeave('ninguem'); g.relaxJoin('ninguem', 'pong');
+    g.pongHit('ninguem', 0.5); g.pongPaddle('ninguem', 0.5);
+    for (const j of [null, 'x', {}, undefined, NaN]) { g.pongHit('A', j); g.pongPaddle('A', j); }
   });
   it('no lobby dá para jogar ping-pong (o relógio da sala anda) e não dá Moral', () => {
     join('A'); join('B');

@@ -3,11 +3,13 @@ import { createInitialState, type ServerPlayer, type ServerState } from '../../s
 import { joinPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
 import {
-  cancelAllRelax, joinQueue, leaveRelax, relaxPublic, relaxTap, relaxWorth, startChairs, tickRelax,
+  cancelAllRelax, joinQueue, leaveRelax, pongHit, pongPaddle, relaxPublic, relaxTap, relaxWorth, startChairs, tickRelax,
 } from '../../server/relax';
 import { MAP, isInside } from '../../shared/map';
+import { cancelSummon } from '../../server/summons';
+import { arriveY, bounceDy } from '../../shared/pong';
 import {
-  CHAIRS_GRAB_MS, CHAIRS_MUSIC_MIN_MS, MORAL_CHAIRS, PONG_EARLY_MS, PONG_FIRST_MS, PONG_LATE_MS, PONG_MIN_MS, PONG_SERVE_MS,
+  CHAIRS_GRAB_MS, CHAIRS_MUSIC_MIN_MS, MORAL_CHAIRS, PONG_EARLY_MS, PONG_FIRST_MS, PONG_LATE_MS, PONG_MIN_MS, PONG_SERVE_DY, PONG_SERVE_MS, PONG_SPEEDUP,
   RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
 } from '../../shared/constants';
 import type { Mission } from '../../shared/types';
@@ -109,66 +111,95 @@ describe('filas', () => {
 });
 
 describe('ping-pong', () => {
-  it('rebatida dentro da janela acelera a bola', () => {
-    const { B } = pong();
-    const arrive = serve();
-    tick(arrive - s.relax.clockMs);
-    relaxTap(s, B.id, emit);
-    expect(pongOf()).toMatchObject({ rally: 1, score: [0, 0] });
-    expect(pongOf().flight).toMatchObject({ from: 1, durMs: Math.round(PONG_FIRST_MS * 0.92) });
+  const arrival = () => { const f = pongOf().flight!; return { t: f.startMs + f.durMs, y: arriveY(f) }; };
+  it('saque: depois de PONG_SERVE_MS a bola sai do meio, com inclinação limitada', () => {
+    pong();
+    serve();
+    const f = pongOf().flight!;
+    expect(f).toMatchObject({ from: 0, y0: 0.5, durMs: PONG_FIRST_MS });
+    expect(Math.abs(f.dy)).toBeLessThanOrEqual(PONG_SERVE_DY);
   });
-  it('toque cedo demais (antes de A−300) é ponto do outro', () => {
+  it('contato na chegada: a bola volta do ponto de chegada, mais rápida, com a inclinação da raquete', () => {
     const { B } = pong();
-    const arrive = serve();
-    tick(arrive - PONG_EARLY_MS - 1 - s.relax.clockMs);
-    relaxTap(s, B.id, emit);
+    serve();
+    const { t: arrive, y } = arrival();
+    tick(arrive - s.relax.clockMs);
+    pongHit(s, B.id, y - 0.05, emit);
+    expect(pongOf()).toMatchObject({ rally: 1, score: [0, 0] });
+    expect(pongOf().flight).toMatchObject({ from: 1, startMs: arrive, y0: y, durMs: Math.round(PONG_FIRST_MS * PONG_SPEEDUP) });
+    expect(pongOf().flight!.dy).toBeCloseTo(bounceDy(y - 0.05, y));
+  });
+  it('aviso atrasado em +PONG_LATE_MS conta e a bola nova parte da chegada (sem salto)', () => {
+    const { B } = pong();
+    serve();
+    const { t: arrive, y } = arrival();
+    tick(arrive + PONG_LATE_MS - s.relax.clockMs);
+    pongHit(s, B.id, y, emit);
+    expect(pongOf().rally).toBe(1);
+    expect(pongOf().flight!.startMs).toBe(arrive);
+  });
+  it('sem aviso até +PONG_LATE_MS+1 é ponto do outro', () => {
+    pong();
+    serve();
+    tick(arrival().t + PONG_LATE_MS + 1 - s.relax.clockMs);
     expect(pongOf().score).toEqual([1, 0]);
     expect(pongOf().flight).toBeNull();
   });
-  it('toque em A−300 ainda vale', () => {
-    const { B } = pong();
-    const arrive = serve();
-    tick(arrive - PONG_EARLY_MS - s.relax.clockMs);
-    relaxTap(s, B.id, emit);
-    expect(pongOf().rally).toBe(1);
-  });
-  it('toque em A+450 ainda vale; sem toque até A+451 é ponto do outro', () => {
-    const { B } = pong();
-    let arrive = serve();
-    tick(arrive + PONG_LATE_MS - s.relax.clockMs);
-    relaxTap(s, B.id, emit);
-    expect(pongOf()).toMatchObject({ rally: 1, score: [0, 0] });
-    arrive = pongOf().flight!.startMs + pongOf().flight!.durMs;
-    tick(arrive + PONG_LATE_MS + 1 - s.relax.clockMs);
-    expect(pongOf().score).toEqual([0, 1]);
-  });
-  it('toque de quem sacou é ignorado', () => {
-    const { A } = pong();
-    const arrive = serve();
-    tick(arrive - s.relax.clockMs);
-    relaxTap(s, A.id, emit);
+  it('aviso cedo, raquete longe, de quem sacou, repetido ou com lixo: ignorados', () => {
+    const { A, B } = pong();
+    serve();
+    const { t: arrive, y } = arrival();
+    tick(arrive - PONG_EARLY_MS - 1 - s.relax.clockMs);
+    pongHit(s, B.id, y, emit);
+    expect(pongOf()).toMatchObject({ rally: 0, score: [0, 0] });
+    tick(PONG_EARLY_MS + 1);
+    pongHit(s, B.id, y > 0.5 ? y - 0.4 : y + 0.4, emit);
+    pongHit(s, A.id, y, emit);
+    for (const junk of [NaN, 'x', undefined, null, 2, -1, {}]) pongHit(s, B.id, junk, emit);
     expect(pongOf()).toMatchObject({ rally: 0, score: [0, 0] });
     expect(pongOf().flight!.from).toBe(0);
-  });
-  it('segundo toque no mesmo voo não conta de novo', () => {
-    const { B } = pong();
-    const arrive = serve();
-    tick(arrive - s.relax.clockMs);
-    relaxTap(s, B.id, emit);
-    relaxTap(s, B.id, emit);
+    pongHit(s, B.id, y, emit);
+    pongHit(s, B.id, y, emit);
     expect(pongOf().rally).toBe(1);
     expect(pongOf().flight!.from).toBe(1);
+  });
+  it('relaxTap (E) não rebate no ping-pong', () => {
+    const { B } = pong();
+    serve();
+    tick(arrival().t - s.relax.clockMs);
+    relaxTap(s, B.id, emit);
+    expect(pongOf().rally).toBe(0);
   });
   it('velocidade não passa de PONG_MIN_MS', () => {
     const { A, B } = pong();
     serve();
     for (let i = 0; i < 30; i++) {
       const f = pongOf().flight!;
-      tick(f.startMs + f.durMs - s.relax.clockMs);
-      relaxTap(s, f.from === 0 ? B.id : A.id, emit);
+      const { t: arrive, y } = arrival();
+      tick(arrive - s.relax.clockMs);
+      pongHit(s, f.from === 0 ? B.id : A.id, y, emit);
     }
     expect(pongOf().rally).toBe(30);
     expect(pongOf().flight!.durMs).toBe(PONG_MIN_MS);
+  });
+  it('pongPaddle guarda a raquete de cada lado, limitada a 0..1; lixo e quem não joga não mudam nada', () => {
+    const { A, B } = pong();
+    expect(pongOf().paddles).toEqual([0.5, 0.5]);
+    pongPaddle(s, A.id, 0.2);
+    pongPaddle(s, B.id, 7);
+    pongPaddle(s, A.id, 'x');
+    const C = join('C');
+    pongPaddle(s, C.id, 0.9);
+    expect(pongOf().paddles).toEqual([0.2, 1]);
+  });
+  it('relaxPublic expõe a trajetória e as raquetes', () => {
+    pong();
+    serve();
+    tick(100);
+    const pub = relaxPublic(s).pong.match!;
+    const f = pongOf().flight!;
+    expect(pub.flight).toEqual({ from: 0, elapsedMs: 100, durMs: f.durMs, y0: f.y0, dy: f.dy });
+    expect(pub.paddles).toEqual([0.5, 0.5]);
   });
   it('quem perdeu o ponto saca o próximo', () => {
     pong();
@@ -255,12 +286,12 @@ describe('Reestruturação', () => {
     expect(emit.toast).toHaveBeenCalledWith(B.id, expect.stringContaining('P0'));
     expect([A, B, C].every((p) => !p.frozen && !p.freeWalk)).toBe(true);
   });
-  it('ninguém senta: todos desligados, a partida acaba e conta (Moral se worth)', () => {
+  it('ninguém senta: todos desligados, a partida acaba sem Moral', () => {
     const ps = chairs();
     toGrab();
     tick(CHAIRS_GRAB_MS + 1);
     expect(s.relax.chairs.match).toBeNull();
-    expect(s.moral).toBe(50 + MORAL_CHAIRS);
+    expect(s.moral).toBe(50);
     expect(emit.toast).toHaveBeenCalledWith(ps[0].id, expect.stringMatching(/Diretoria/));
   });
   it('sem worth a Reestruturação não dá Moral', () => {
@@ -270,6 +301,33 @@ describe('Reestruturação', () => {
     tick(CHAIRS_GRAB_MS + 1);
     expect(s.relax.chairs.match).toBeNull();
     expect(s.moral).toBe(50);
+  });
+  it('fim de uma convocação no meio não tira o andar de graça nem levanta quem está sentado', () => {
+    const [A, B, C] = chairs();
+    toGrab();
+    at(A, MAP.relax.chairs[0]); relaxTap(s, A.id, emit);
+    cancelSummon(s);
+    tick(1);
+    expect(A.frozen).toBe(true);
+    expect([A, B, C].every((p) => p.freeWalk)).toBe(true);
+  });
+  it('alguém sai no SENTA!: quem estava sentado numa cadeira que sumiu continua sentado em outra', () => {
+    const [A, B, C, D] = chairs(4);
+    toGrab();
+    at(B, MAP.relax.chairs[0]); relaxTap(s, B.id, emit);
+    at(A, MAP.relax.chairs[2]); relaxTap(s, A.id, emit);
+    leaveRelax(s, D.id, emit);
+    // 2 cadeiras, A e B sentados: a rodada fecha e C sai
+    expect(chairsOf()).toMatchObject({ out: [D.id, C.id], round: 2, chairs: 1 });
+    expect(A.freeWalk).toBe(true);
+  });
+  it('alguém sai no SENTA! e ainda sobra cadeira: o sentado é levado para uma cadeira que ficou', () => {
+    const [A, , , D] = chairs(4);
+    toGrab();
+    at(A, MAP.relax.chairs[2]); relaxTap(s, A.id, emit);
+    leaveRelax(s, D.id, emit);
+    expect(chairsOf().seated).toEqual([A.id, null]);
+    expect(A).toMatchObject({ frozen: true, freeWalk: true, x: MAP.relax.chairs[0].x, y: MAP.relax.chairs[0].y });
   });
   it('participante que sai da sala é eliminado', () => {
     const [, , C] = chairs(4);
@@ -289,6 +347,12 @@ describe('Reestruturação', () => {
 });
 
 describe('saídas e limites', () => {
+  it('fim de uma convocação no meio do ping-pong mantém os dois parados na mesa', () => {
+    const { A, B } = pong();
+    cancelSummon(s);
+    tick(1);
+    expect(A.frozen && B.frozen).toBe(true);
+  });
   it('leaveRelax no ping-pong acaba a partida sem Moral e destrava o outro', () => {
     const { A, B } = pong();
     leaveRelax(s, A.id, emit);
