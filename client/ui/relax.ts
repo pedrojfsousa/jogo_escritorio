@@ -38,7 +38,8 @@ export function initRelax(): void {
 function render(s: Snapshot): void {
   const id = myId();
   const names = Object.fromEntries(s.players.map((p) => [p.id, p.name]));
-  const html = id && (s.phase === 'lobby' || s.phase === 'day') ? relaxHtml({ relax: s.relax, myId: id, names }) : '';
+  // Durante a partida de ping-pong a tela cheia mostra tudo (e cuida do Esc).
+  const html = id && (s.phase === 'lobby' || s.phase === 'day') && inRelax(s, id) !== 'pong' ? relaxHtml({ relax: s.relax, myId: id, names }) : '';
   panel.hidden = !html;
   if (html) patchHtml(panel, html);
 }

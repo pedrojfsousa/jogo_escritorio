@@ -16,7 +16,7 @@ export function relaxHtml(o: { relax: RelaxPublic; myId: string; names: Record<s
     const [a, b] = pm.players;
     return `<div class="summon-title">🏓 Ping-pong da copa ${badge(pm.worth)}</div>
       <div class="relax-score">${n(a)} ${pm.score[0]} × ${pm.score[1]} ${n(b)}</div>
-      <div class="hint">Rebatidas seguidas: ${pm.rally}. Aperte <b>E</b> quando a 📎 demanda chegar na sua raquete.</div>${leave}`;
+      <div class="hint">Rebatidas seguidas: ${pm.rally}. Mexa a raquete até a 📎 demanda.</div>${leave}`;
   }
   const cm = r.chairs.match;
   if (cm && cm.players.includes(myId)) {

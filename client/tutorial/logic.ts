@@ -62,7 +62,7 @@ export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
   { icon: '🪙', label: 'Tokens', desc: 'Energia para andar e agir. Parado, recarrega. Zerou? Espere encher.' },
   { icon: '🔁', label: 'Só uma mudancinha', desc: 'O pedido mudou: o time vai à Diretoria negociar o escopo.' },
   { icon: '🃏', label: 'Orçamento da Diretoria', desc: 'Balcão da Sala da Diretoria: 20 ⭐ por uma carta surpresa. Escolha 1 de 3.' },
-  { icon: '🏓', label: 'Ping-pong da copa', desc: 'Sala de Descompressão, 2 pessoas: E quando a bolinha chega na sua raquete.' },
+  { icon: '🏓', label: 'Ping-pong da copa', desc: 'Sala de Descompressão, 2 pessoas: tela cheia, mexa a raquete (↑/↓, W/S ou mouse) até onde a bola vai.' },
   { icon: '🪑', label: 'Reestruturação', desc: 'Sala de Descompressão, 3 a 5 pessoas: quando a música para, E numa cadeira.' },
   { icon: '💸', label: 'Maior cliente', desc: 'Quem mais gastou ⭐ no Orçamento da Diretoria.' },
 ];

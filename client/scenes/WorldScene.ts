@@ -23,6 +23,8 @@ import { initTutorialArt } from '../ui/tutorialScenes';
 import { helpOpen, initHelp } from '../ui/help';
 import { initShop, openShop, shopPanelOpen } from '../ui/shop';
 import { inRelax, initRelax } from '../ui/relax';
+import { initPongScreen } from '../ui/pongScreen';
+import { ballAt } from '../../shared/pong';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
@@ -117,7 +119,7 @@ export class WorldScene extends Phaser.Scene {
       if (sm?.kind === 'change' && sm.phase === 'negotiate' && id && sm.arrivedIds.includes(id) && !this.snap?.paused) socket.emit('negotiateTap');
       if (sm?.phase === 'align' && id && sm.align?.pieces.some((x) => x.playerId === id) && !this.snap?.paused) socket.emit('alignTap');
       const rl = inRelax(this.snap, id);
-      if ((rl === 'pong' || rl === 'chairs') && !this.snap?.paused && !inputBlocked()) socket.emit('relaxTap');
+      if (rl === 'chairs' && !this.snap?.paused && !inputBlocked()) socket.emit('relaxTap');
     };
     const onBlur = () => { kb.resetKeys(); this.holdTarget = null; };
     window.addEventListener('keydown', onKey);
@@ -141,6 +143,7 @@ export class WorldScene extends Phaser.Scene {
     initClean();
     initShop();
     initRelax();
+    initPongScreen();
     initInterview();
     initAlign();
     initLab();
@@ -594,10 +597,11 @@ export class WorldScene extends Phaser.Scene {
     g.clear();
     const f = this.snap?.relax.pong.match?.flight;
     if (!f) return;
-    const t = Math.min(1.15, (f.elapsedMs + (this.snap?.paused ? 0 : performance.now() - this.snapAt)) / f.durMs);
-    const [a, b] = f.from === 0 ? MAP.relax.pongSides : [MAP.relax.pongSides[1], MAP.relax.pongSides[0]];
-    const x = a.x + (b.x - a.x) * t;
-    const y = a.y + (b.y - a.y) * t - Math.sin(Math.PI * Math.min(1, t)) * 14 - 6;
+    // Mesma trajetória da tela cheia, encolhida na mesa do mapa (para quem está assistindo).
+    const ball = ballAt(f, f.elapsedMs + (this.snap?.paused ? 0 : performance.now() - this.snapAt));
+    const [a, b] = MAP.relax.pongSides;
+    const x = a.x + (b.x - a.x) * ball.x;
+    const y = a.y - 6 + (ball.y - 0.5) * 18;
     g.setDepth(MAP.relax.pong.y + 20);
     g.fillStyle(0x000000, 0.25).fillEllipse(x, a.y + 8, 8, 3);
     g.fillStyle(0xffffff, 1).fillCircle(x, y, 3.5);

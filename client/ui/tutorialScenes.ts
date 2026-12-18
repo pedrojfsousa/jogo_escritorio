@@ -141,7 +141,7 @@ export function renderTutorial(id: TutorialId): TutorialCard {
           ${key('E', 'press', 'left:100px;top:34px')}
           <span class="temoji" style="left:170px;top:30px">🎵🪑</span>
         </div>`,
-        lines: ['Jogos para descomprimir: <b>🏓 Ping-pong</b> (2, aperte E quando a bolinha chega) e <b>🪑 Reestruturação</b> (3 a 5: quando a música para, corra e E numa cadeira).',
+        lines: ['Jogos para descomprimir: <b>🏓 Ping-pong</b> (2, em tela cheia: mexa a raquete com ↑/↓, W/S ou o mouse) e <b>🪑 Reestruturação</b> (3 a 5: quando a música para, corra e E numa cadeira).',
           'Só dão <b>Moral</b> para o time quando a partida começa com as demandas do dia entregues. Antes disso, é só diversão (e o Jira está olhando).'],
       };
   }
