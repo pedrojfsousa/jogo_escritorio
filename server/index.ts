@@ -82,6 +82,8 @@ export function createApp(opts: AppOptions = {}) {
     // Rebatida aceita sai na hora (sem esperar o próximo tick): a outra tela vê a volta mais cedo.
     socket.on('pongHit', guard('pongHit', (y) => { if (game.pongHit(socket.id, y)) io.emit('snapshot', game.snapshot()); }));
     socket.on('pongPaddle', guard('pongPaddle', (y) => game.pongPaddle(socket.id, y)));
+    socket.on('arcadeEnd', guard('arcadeEnd', (n) => { game.arcadeEnd(socket.id, n); }));
+    socket.on('potatoPass', guard('potatoPass', (d) => { game.potatoPass(socket.id, d); }));
     socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));
     socket.on('disconnect', guard('disconnect', () => game.disconnect(socket.id)));
   });

@@ -1324,6 +1324,42 @@ describe('Sala de Descompressão no Game', () => {
     const calls = emit.banner.mock.calls.filter(([t]) => /Demandas do dia entregues/.test(t));
     expect(calls).toHaveLength(1);
   });
+  it('fliperama pelo Game: começa, termina com resultado, recorde no snapshot; segundo vê ocupado', () => {
+    join('A'); join('B'); begin();
+    put('A', MAP.relax.arcade); put('B', MAP.relax.arcade);
+    g.relaxJoin('A', 'arcade');
+    g.relaxJoin('B', 'arcade');
+    expect(emit.toast).toHaveBeenCalledWith(me('B').id, expect.stringMatching(/Fliperama ocupado.*A/));
+    g.tick(10000);
+    expect(g.arcadeEnd('A', 3)).toBe(true);
+    expect(g.snapshot().relax.arcade).toMatchObject({ player: null, record: { name: 'A', score: 3 } });
+    for (const j of [null, 'x', {}, undefined, NaN]) g.arcadeEnd('A', j);
+    g.arcadeEnd('ninguem', 1);
+  });
+  it('recorde do fliperama zera quando o dia começa', () => {
+    join('A'); begin();
+    g.state.relax.arcade.record = { name: 'A', score: 40 };
+    g.host('A', 'skip-day');
+    g.dailyReady('A');
+    g.tick(100);
+    expect(g.state.phase).toBe('day');
+    expect(g.state.relax.arcade.record).toBeNull();
+  });
+  it('batata quente pelo Game: fila, Começar, passar e estourar com fala do conteúdo', () => {
+    join('A'); join('B'); join('C'); begin();
+    for (const n of ['A', 'B', 'C']) { put(n, MAP.relax.potato); g.relaxJoin(n, 'potato'); }
+    g.relaxStart('A');
+    const m = g.state.relax.potato.match!;
+    expect(m.players).toHaveLength(3);
+    const holder = [...g.state.players.values()].find((p) => p.id === m.holder)!;
+    expect(g.potatoPass(holder.socketId!, 'next')).toBe(true);
+    for (const j of [null, 'x', {}, 3]) g.potatoPass(holder.socketId!, j);
+    g.potatoPass('ninguem', 'next');
+    g.tick(30000);
+    expect(g.state.relax.potato.match).toBeNull();
+    const lines = content.relax.potatoLines;
+    expect(emit.toast.mock.calls.some(([, x]) => /assumiu a demanda/.test(x) && lines.some((l) => x.includes(l)))).toBe(true);
+  });
   it('moralToday zera no dia seguinte', () => {
     join('A'); begin();
     g.state.relax.moralToday = 7;
