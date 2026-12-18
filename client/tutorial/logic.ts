@@ -40,7 +40,7 @@ export function missionHowTo(type: string): { howTo: string; unit: string } {
 }
 
 export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
-  { icon: '📦', label: 'Entregas', desc: 'Missões do quadro que o time concluiu.' },
+  { icon: '📦', label: 'Entregas', desc: 'Demandas do Jira que o time concluiu.' },
   { icon: '💪', label: 'Moral', desc: 'Humor do time. Alta, os tokens de todos recarregam mais rápido.' },
   { icon: '📊', label: 'Dashboards', desc: 'Dashboards que você colheu.' },
   { icon: '🎒', label: 'Mochila', desc: 'Arquivos de dados que você carrega (até 3).' },

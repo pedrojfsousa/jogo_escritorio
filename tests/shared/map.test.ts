@@ -8,8 +8,8 @@ it('mapa tem 10 canteiros dentro da zona dashboards', () => {
   MAP.plots.forEach((p) => expect(isInside(z.rect, p.x, p.y)).toBe(true));
 });
 
-it('dashboards, central, mina, processos e vibecoding estão abertas', () => {
-  expect(MAP.zones.filter((z) => z.open).map((z) => z.id).sort()).toEqual(['central', 'dashboards', 'mina', 'processos', 'vibecoding']);
+it('dashboards, central, diretoria, mina, processos e vibecoding estão abertas', () => {
+  expect(MAP.zones.filter((z) => z.open).map((z) => z.id).sort()).toEqual(['central', 'dashboards', 'diretoria', 'mina', 'processos', 'vibecoding']);
   expect(MAP.zones.find((z) => z.id === 'mina')!.sign).toBeUndefined();
 });
 
@@ -91,4 +91,23 @@ it('zona design se chama Data lake em obras (até o final do ano fica pronto) e 
   expect(z.name).toBe('Data lake em obras (até o final do ano fica pronto)');
   expect(z.open).toBe(false);
   expect(z.sign).toBeDefined();
+});
+
+it('Sala da Diretoria: dentro do Escritório Central, porta passável, parede ao lado fechada e caminho livre até o centro', () => {
+  const central = MAP.zones.find((z) => z.id === 'central')!;
+  const room = MAP.directorRoom;
+  expect(isInside(central.rect, room.x, room.y)).toBe(true);
+  expect(isInside(central.rect, room.x + room.w - 1, room.y + room.h - 1)).toBe(true);
+  expect(MAP.zones.find((z) => z.id === 'diretoria')!.rect).toEqual(room);
+  expect(collides(MAP.directorDoor.x, MAP.directorDoor.y, 10)).toBe(false);
+  expect(collides(MAP.directorDoor.x - 2 * TILE, MAP.directorDoor.y, 10)).toBe(true);
+  const cx = room.x + room.w / 2, cy = room.y + room.h / 2;
+  expect(collides(cx, cy, 10)).toBe(false);
+  // do ponto logo acima da porta até o centro da sala, em linha reta
+  const from = { x: MAP.directorDoor.x, y: MAP.directorDoor.y - TILE };
+  const steps = 60;
+  for (let i = 0; i <= steps; i++) {
+    const x = from.x + ((cx - from.x) * i) / steps, y = from.y + ((cy - from.y) * i) / steps;
+    expect(collides(x, y, 10)).toBe(false);
+  }
 });

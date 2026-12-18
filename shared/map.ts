@@ -1,7 +1,7 @@
 import { MAP_H, MAP_W, TILE } from './constants';
 
 export interface Rect { x: number; y: number; w: number; h: number }
-export type ZoneId = 'dashboards' | 'mina' | 'processos' | 'vibecoding' | 'design' | 'central';
+export type ZoneId = 'dashboards' | 'mina' | 'processos' | 'vibecoding' | 'design' | 'central' | 'diretoria';
 export interface Zone { id: ZoneId; name: string; rect: Rect; open: boolean; sign?: { x: number; y: number } }
 
 /** Retângulo em tiles → px de mundo. */
@@ -22,6 +22,8 @@ const walls: Rect[] = [
   t(13, 24, 1, 5),
   // sala de reunião (porta embaixo, no tile x=19)
   t(15, 2, 9, 1), t(15, 2, 1, 7), t(23, 2, 1, 7), t(15, 8, 4, 1), t(20, 8, 4, 1),
+  // Sala da Diretoria (porta em cima, no tile x=22)
+  t(19, 20, 3, 1), t(23, 20, 3, 1), t(19, 20, 1, 9),
 ];
 
 const plots: { id: number; x: number; y: number }[] = [];
@@ -36,6 +38,7 @@ export const MAP = {
   zones: [
     { id: 'dashboards', name: 'Plantação de Dashboards', rect: t(1, 8, 13, 14), open: true },
     { id: 'central', name: 'Escritório Central', rect: t(14, 1, 12, 28), open: true },
+    { id: 'diretoria', name: 'Sala da Diretoria', rect: t(20, 21, 6, 8), open: true },
     { id: 'mina', name: 'Mina de Dados', rect: t(1, 1, 12, 6), open: true },
     { id: 'processos', name: 'Pântano dos Processos', rect: t(1, 23, 12, 6), open: true },
     { id: 'vibecoding', name: 'Laboratório de Vibecoding', rect: t(27, 1, 12, 13), open: true },
@@ -48,6 +51,7 @@ export const MAP = {
   processBoard: c(7, 24),
   labTerminals: [c(30, 3), c(33, 3), c(36, 3)],
   meetingRoom: t(16, 3, 7, 5),
+  directorRoom: t(20, 21, 6, 8),
   board: c(19, 12),
   directorDoor: c(22, 20),
   spawn: c(19, 16),

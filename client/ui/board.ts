@@ -36,7 +36,7 @@ function fill(): void {
 
 export function openBoard(): void {
   if (panel) return;
-  panel = el('div', 'panel board center', `<h2>📌 Quadro de Missões</h2><ul></ul>
+  panel = el('div', 'panel board center', `<h2>📌 Demandas do Jira</h2><ul></ul>
     <p class="hint">Esc ou E para fechar</p><button class="btn secondary">Fechar</button>`);
   panel.querySelector('button')!.onclick = closeBoard;
   uiRoot().appendChild(panel);

@@ -33,7 +33,7 @@ export function renderTutorial(id: TutorialId): TutorialCard {
           ${key('E', 'press', 'left:178px;top:70px')}
         </div>`,
         lines: ['<b>WASD</b> ou setas para andar. <b>E</b> para interagir com o que estiver perto.',
-          'Comece pelo <b>📌 Quadro de Missões</b>, no meio do escritório.',
+          'Comece pelo <b>📌 Demandas do Jira</b>, no meio do escritório.',
           'Perdido? Aperte <b>H</b> a qualquer hora para ver a ajuda.'],
       };
     case 'plantacao':

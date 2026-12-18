@@ -33,7 +33,7 @@ DEBUG_SPEED=60 npm run dev
 - ⛏️ **Minerar**: segure E num bloco da Mina (5 tokens, +1 ⭐) para ganhar um arquivo bruto 📄. A mochila leva até 3 arquivos.
 - 🧹 **Limpar**: na Estação de Limpeza, aperte E e descubra o defeito em 5 s (teclas 1–3). Acertou: 💎 dados limpos e +5 ⭐. Errou: ⚠️ dados duvidosos (dá para tentar de novo).
 - 💧 **Regar com dados**: regar um canteiro com dados limpos faz o dashboard crescer 2× e dá +5 ⭐ na colheita. Com dados duvidosos: +5 ⭐ na hora, mas sai um "Dashboard com número errado" e a Moral cai 3.
-- 📋 O quadro tem 3 missões por dia: uma de colheita, uma da Mina e uma do Laboratório.
+- 📋 As **Demandas do Jira** (o quadro no meio do escritório) trazem as tarefas do time de cada dia, uma por área marcada nas regras (colheita, Mina, Laboratório, Pântano, Reunião).
 
 ## Pântano dos Processos
 
@@ -80,7 +80,7 @@ Todos os textos ficam em `content/`:
 
 | Arquivo | O que tem |
 |---|---|
-| `missions.json` | missões do quadro (colheita, Mina e Laboratório) e o texto da "mudancinha" |
+| `missions.json` | demandas do Jira (colheita, Mina e Laboratório) e o texto da "mudancinha" |
 | `prompts.json` | Laboratório: pedidos (5 frases na ordem certa + 2 intrusas) e respostas da IA |
 | `alignment.json` | Reunião de Alinhamento: falas da chamada (`callTexts`) e frases de quando alinha (`doneTexts`) |
 | `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |

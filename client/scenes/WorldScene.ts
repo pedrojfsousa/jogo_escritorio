@@ -167,6 +167,7 @@ export class WorldScene extends Phaser.Scene {
     const central = MAP.zones.find((z) => z.id === 'central')!;
     this.tiles(central.rect, 'tile-floor', -9);
     this.tiles({ x: MAP.meetingRoom.x - TILE, y: MAP.meetingRoom.y - TILE, w: MAP.meetingRoom.w + 2 * TILE, h: MAP.meetingRoom.h + 2 * TILE }, 'tile-carpet', -8);
+    this.tiles(MAP.directorRoom, 'tile-carpet', -8);
     for (const zone of MAP.zones) {
       if (zone.open) continue;
       this.tiles(zone.rect, 'tile-grass-dark', -7);
@@ -219,9 +220,12 @@ export class WorldScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(-4);
     this.add.image(MAP.meetingRoom.x + MAP.meetingRoom.w / 2, MAP.meetingRoom.y + TILE * 0.9, 'table').setDepth(MAP.meetingRoom.y);
     this.add.image(MAP.board.x, MAP.board.y, 'board').setDepth(MAP.board.y);
-    this.add.text(MAP.board.x, MAP.board.y - 26, 'Quadro de Missões', {
+    this.add.text(MAP.board.x, MAP.board.y - 26, 'Demandas do Jira', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
     }).setOrigin(0.5).setDepth(5000);
+    this.add.text(MAP.directorRoom.x + MAP.directorRoom.w / 2, MAP.directorRoom.y + 10, 'Sala da Diretoria', {
+      fontFamily: 'monospace', fontSize: '9px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(-4);
     this.add.image(MAP.directorDoor.x, MAP.directorDoor.y, 'door').setDepth(MAP.directorDoor.y);
     this.add.text(MAP.directorDoor.x, MAP.directorDoor.y - 22, 'Diretoria', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
@@ -434,7 +438,7 @@ export class WorldScene extends Phaser.Scene {
         : lab?.stage === 'build' ? 'E: Voltar ao seu prompt'
         : 'E: Terminal de Vibecoding (10 🪙)');
     } else if (target?.kind === 'process') {
-      setPrompt('E: Abrir o Quadro');
+      setPrompt('E: Abrir as Demandas do Jira');
     } else if (target?.kind === 'sign') {
       setPrompt('E: Ler placa');
     } else {
