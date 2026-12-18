@@ -1,4 +1,4 @@
-import type { BoardAction, CleanCase, CleanResult, InterviewEnd, InterviewStart, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
+import type { BoardAction, CleanCase, CleanResult, InterviewEnd, InterviewStart, LabAction, LabBox, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
 
 /** token: identifica a aba (sessionStorage) para retomar o próprio boneco mesmo antes do servidor notar a queda. */
 export interface JoinPayload { code: string; name: string; avatar: number; token?: string }
@@ -8,7 +8,8 @@ export type InteractPayload =
   | { kind: 'plot'; id: number; expect?: PlotState }
   | { kind: 'block'; id: number }
   | { kind: 'station' }
-  | { kind: 'npc'; id: number };
+  | { kind: 'npc'; id: number }
+  | { kind: 'terminal'; id: number };
 
 export interface ClientToServer {
   join(p: JoinPayload, ack: (r: JoinResult) => void): void;
@@ -24,6 +25,10 @@ export interface ClientToServer {
   passPostits(): void;
   boardAction(a: BoardAction): void;
   interviewResult(won: boolean): void;
+  labBox(): void;
+  labRaceEnd(): void;
+  labAction(a: LabAction): void;
+  labLeave(): void;
 }
 
 export interface ServerToClient {
@@ -36,4 +41,7 @@ export interface ServerToClient {
   cleanResult(r: CleanResult): void;
   interviewStart(i: InterviewStart): void;
   interviewEnd(e: InterviewEnd): void;
+  labRaceStart(r: { timeMs: number }): void;
+  labBoxResult(b: LabBox): void;
+  labRaceEnd(): void;
 }

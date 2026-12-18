@@ -1,16 +1,20 @@
 import {
+  LAB_ALL_REVEALED_PTS, LAB_PTS_BY_TRY, LAB_RACE_COST, LAB_SEND_COST,
   INTERVIEW_GOAL, INTERVIEW_TIME_MS, MORAL_PROCESS_DONE, PROCESS_HEADLINE, PTS_DISCARD_FAKE, PTS_INTERVIEW, PTS_PROCESS_PER_POSTIT, TOKENS_INTERVIEW,
   MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
   EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
-import type { BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, Snapshot } from '../shared/types';
+import type { BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, LabAction, LabBox, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
 import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
 import { addMoral, dealMissions, onClean, onCleanHarvest, onHarvest, tickMissions, type MissionEmit } from './missions';
+import {
+  beginLabDay, canSend, endLabDay, finishRace, labAction, labBox, labPublic, leaveTerminal, openTerminal, tickLab,
+} from './lab';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
 import {
   INTERVIEW_LOST, boardAction, cancelInterviews, dealProcess, finishInterview, handOf, hintsOf, passPostits, processPublic,
@@ -30,7 +34,12 @@ export interface Emitter {
   cleanResult(playerId: string, r: CleanResult): void;
   interviewStart(playerId: string, i: InterviewStart): void;
   interviewEnd(playerId: string, e: InterviewEnd): void;
+  labRaceStart(playerId: string, r: { timeMs: number }): void;
+  labBoxResult(playerId: string, b: LabBox): void;
+  labRaceEnd(playerId: string): void;
 }
+
+export const LAB_DRAFT = 'O expediente acabou e o prompt ficou no rascunho.';
 
 /** Frases de enrolação enviadas por entrevista. */
 const PHRASES_PER_INTERVIEW = 8;
@@ -68,6 +77,7 @@ export class Game {
       s.summonPlan = [];
       this.cancelCleaning();
       this.cancelInterviewing();
+      for (const id of endLabDay(s)) { this.emit.labRaceEnd(id); this.emit.toast(id, LAB_DRAFT); }
       for (const p of s.players.values()) { p.frozen = false; }
       const headlines = this.content.headlines;
       s.daily = {
@@ -97,6 +107,7 @@ export class Game {
     dealMissions(s, this.content.missions, this.rng);
     planSummons(s, this.rng);
     dealProcess(s, this.content.processes, this.rng);
+    beginLabDay(s);
   }
 
   private readonly missionEmit: MissionEmit = ({ kind, mission }) => {
@@ -156,6 +167,65 @@ export class Game {
     }
   }
 
+  private atTerminal(playerId: string): boolean {
+    return this.state.lab.terminals.includes(playerId);
+  }
+
+  /** Sai do terminal (fecha a corrida com o revelado) e avisa o cliente. */
+  private leaveLab(playerId: string): void {
+    if (!this.atTerminal(playerId)) return;
+    leaveTerminal(this.state, playerId);
+    this.emit.labRaceEnd(playerId);
+  }
+
+  private labPlayer(socketId: string): ServerPlayer | undefined {
+    const p = this.bySocket(socketId);
+    return p && this.state.phase === 'day' && !this.state.paused ? p : undefined;
+  }
+
+  labBox(socketId: string): void {
+    const p = this.labPlayer(socketId);
+    if (!p) return;
+    const r = labBox(this.state, p.id, this.rng);
+    if (!r) return;
+    if (r.box.kind === 'tokens') p.tokens = Math.min(p.tokensMax, p.tokens + r.box.n);
+    if (r.box.kind === 'points') this.award(p.id, r.box.n);
+    this.emit.labBoxResult(p.id, r.box);
+    if (r.allRevealed) {
+      this.award(p.id, LAB_ALL_REVEALED_PTS);
+      this.emit.toast(p.id, `✨ Todas as frases reveladas! +${LAB_ALL_REVEALED_PTS} ⭐`);
+      this.emit.labRaceEnd(p.id);
+    }
+  }
+
+  labRaceEnd(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p) finishRace(this.state, p.id);
+  }
+
+  labAction(socketId: string, a: LabAction): void {
+    const p = this.labPlayer(socketId);
+    if (!p || !isObj(a)) return;
+    if (a.type === 'send') {
+      if (!canSend(this.state, p.id)) return;
+      if (!canAct(p)) { this.emit.toast(p.id, LIMIT_TOAST); return; }
+      spendTokens(p, LAB_SEND_COST);
+    }
+    const r = labAction(this.state, p.id, a, this.content.prompts.replies, this.rng);
+    if (!r?.sent) return;
+    if (r.sent.won) {
+      const pts = LAB_PTS_BY_TRY[r.sent.sends - 1] ?? 0;
+      this.award(p.id, pts);
+      this.emit.toast(null, `🚀 ${p.name} entregou um app vibecodado!`);
+      this.emit.toast(p.id, `Deploy feito! +${pts} ⭐`);
+    }
+  }
+
+  labLeave(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p) this.leaveLab(p.id);
+  }
+
   private interviewing(playerId: string): boolean {
     return this.state.interviews.has(playerId);
   }
@@ -184,14 +254,14 @@ export class Game {
 
   disconnect(socketId: string): void {
     const leaving = this.bySocket(socketId);
-    if (leaving) { this.cancelCleaning(leaving.id); this.cancelInterviewing(leaving.id); }
+    if (leaving) { this.cancelCleaning(leaving.id); this.cancelInterviewing(leaving.id); this.leaveLab(leaving.id); }
     disconnectPlayer(this.state, socketId);
     if (this.state.phase !== 'lobby' && connectedCount(this.state) === 0) this.state.autoPaused = true;
   }
 
   move(socketId: string, m: MovePayload): void {
     const p = this.bySocket(socketId);
-    if (!p || !isObj(m) || p.frozen || p.locked || this.state.cleaning?.playerId === p.id || this.interviewing(p.id) || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
+    if (!p || !isObj(m) || p.frozen || p.locked || this.state.cleaning?.playerId === p.id || this.interviewing(p.id) || this.atTerminal(p.id) || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
     if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
     const x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
     const y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
@@ -213,9 +283,21 @@ export class Game {
   interact(socketId: string, i: InteractPayload): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p || !isObj(i) || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id || this.interviewing(p.id)) return;
-    if (i.kind !== 'plot' && i.kind !== 'block' && i.kind !== 'station' && i.kind !== 'npc') return;
+    if (!p || !isObj(i) || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id || this.interviewing(p.id) || this.atTerminal(p.id)) return;
+    if (i.kind !== 'plot' && i.kind !== 'block' && i.kind !== 'station' && i.kind !== 'npc' && i.kind !== 'terminal') return;
     if (i.kind !== 'station' && !Number.isInteger(i.id)) return;
+    if (i.kind === 'terminal') {
+      // convocado (a caminho ou na sala) não abre: seria expulso no tick seguinte e perderia os tokens.
+      if (s.summon?.calledIds.includes(p.id)) return;
+      const r = openTerminal(s, p.id, i.id, this.content.prompts, this.rng, canAct(p));
+      if (r.kind === 'noTokens') { this.emit.toast(p.id, LIMIT_TOAST); return; }
+      if (r.kind === 'fail') { if (r.message) this.emit.toast(p.id, r.message); return; }
+      if (r.kind === 'race') {
+        spendTokens(p, LAB_RACE_COST);
+        this.emit.labRaceStart(p.id, { timeMs: r.timeMs });
+      }
+      return;
+    }
     if (i.kind === 'npc') {
       const r = startInterview(s, p.id, i.id, this.rng, this.content.npcs);
       if (r.kind !== 'start') { if (r.message) this.emit.toast(p.id, r.message); return; }
@@ -336,6 +418,8 @@ export class Game {
       tickSummons(s, dtMs, this.content.events, this.content.alignment, this.rng, this.summonEmit);
       if (s.cleaning && s.summon?.calledIds.includes(s.cleaning.playerId)) this.cancelCleaning();
       for (const id of s.summon?.calledIds ?? []) if (s.interviews.has(id)) this.cancelInterviewing(id);
+      for (const id of s.summon?.calledIds ?? []) this.leaveLab(id);
+      for (const id of tickLab(s, dtMs)) this.emit.labRaceEnd(id);
       const timedOut = tickMine(s, dtMs, this.content.defects);
       if (timedOut) this.emit.cleanResult(timedOut.playerId, timedOut.result);
       tickProcess(s, dtMs, this.rng);
@@ -359,7 +443,7 @@ export class Game {
         bag: p.bag.map((f) => ({ kind: f.kind, name: f.name })),
         hand: handOf(s, p.id),
         hints: hintsOf(s, p.id),
-        lab: null,
+        lab: labPublic(s, p.id),
       })),
       plots: s.plots.map((pl) => ({ ...pl })),
       missions: s.missions.map((m) => ({ ...m })),
@@ -381,6 +465,7 @@ export class Game {
       process: processPublic(s, this.content.npcs),
       daily: s.daily && s.phase === 'daily' ? { ...s.daily, remainingMs: Math.max(0, s.dailyRemainingMs) } : null,
       ceremony: s.ceremony,
+      labTerminals: [...s.lab.terminals],
     };
   }
 }

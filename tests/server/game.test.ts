@@ -3,7 +3,8 @@ import { Game } from '../../server/game';
 import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
 import { MAP } from '../../shared/map';
-import type { CleanCase, CleanResult, InterviewEnd, InterviewStart } from '../../shared/types';
+import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox } from '../../shared/types';
+import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
@@ -13,6 +14,8 @@ let emit: {
   toast: ReturnType<typeof vi.fn<(id: string | null, t: string) => void>>; banner: ReturnType<typeof vi.fn<(a: string, b: string) => void>>;
   cleanCase: ReturnType<typeof vi.fn<(id: string, c: CleanCase) => void>>; cleanResult: ReturnType<typeof vi.fn<(id: string, r: CleanResult) => void>>;
   interviewStart: ReturnType<typeof vi.fn<(id: string, i: InterviewStart) => void>>; interviewEnd: ReturnType<typeof vi.fn<(id: string, e: InterviewEnd) => void>>;
+  labRaceStart: ReturnType<typeof vi.fn<(id: string, r: { timeMs: number }) => void>>; labBoxResult: ReturnType<typeof vi.fn<(id: string, b: LabBox) => void>>;
+  labRaceEnd: ReturnType<typeof vi.fn<(id: string) => void>>;
 };
 const join = (name: string) => g.join(name, { code: 'vale', name, avatar: 0 });
 
@@ -21,7 +24,10 @@ function run(ms: number, step = 1000) {
 }
 
 beforeEach(() => {
-  emit = { toast: vi.fn(), banner: vi.fn(), cleanCase: vi.fn(), cleanResult: vi.fn(), interviewStart: vi.fn(), interviewEnd: vi.fn() };
+  emit = {
+    toast: vi.fn(), banner: vi.fn(), cleanCase: vi.fn(), cleanResult: vi.fn(), interviewStart: vi.fn(), interviewEnd: vi.fn(),
+    labRaceStart: vi.fn(), labBoxResult: vi.fn(), labRaceEnd: vi.fn(),
+  };
   g = new Game({ content, roomCode: 'vale', rng: () => 0.99, emit });
 });
 
@@ -634,5 +640,148 @@ describe('pântano no Game', () => {
     const json = JSON.stringify(g.snapshot());
     expect(json).not.toContain('"order"');
     expect(json).not.toContain('"at"');
+  });
+});
+
+describe('Laboratório no Game', () => {
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  const toTerminal = (name: string, i: number) => g.move(name, { x: MAP.labTerminals[i].x, y: MAP.labTerminals[i].y + 20, dir: 'up', moving: false });
+  const open = (name: string, i = 0) => { toTerminal(name, i); g.interact(name, { kind: 'terminal', id: i }); };
+  /** rng do Game fixo em 0.99: toda caixa é de tempo (até o limite) e depois pontos. Para frases, troca o rng. */
+  const revealAll = (name: string) => {
+    const run = g.state.lab.runs.get(me(name).id)!;
+    for (const c of run.cards) c.revealed = true;
+    g.labRaceEnd(name);
+  };
+  const placeCorrect = (name: string) => {
+    const run = g.state.lab.runs.get(me(name).id)!;
+    run.cards.filter((c) => c.order >= 0).forEach((c) => g.labAction(name, { type: 'place', cardId: c.id, slot: c.order }));
+  };
+  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+
+  it('terminal cobra LAB_RACE_COST e emite labRaceStart', () => {
+    toTerminal('A', 0);
+    const t0 = me('A').tokens;
+    g.interact('A', { kind: 'terminal', id: 0 });
+    expect(me('A').tokens).toBe(t0 - LAB_RACE_COST);
+    expect(emit.labRaceStart).toHaveBeenCalledWith(me('A').id, { timeMs: LAB_RACE_MS });
+  });
+  it('sem tokens não abre a corrida', () => {
+    toTerminal('A', 0);
+    Object.assign(me('A'), { tokens: 0, locked: true });
+    g.interact('A', { kind: 'terminal', id: 0 });
+    expect(emit.labRaceStart).not.toHaveBeenCalled();
+    expect(g.state.lab.runs.size).toBe(0);
+  });
+  it('terminal ocupado avisa a outra pessoa', () => {
+    open('A', 0);
+    toTerminal('B', 0);
+    g.interact('B', { kind: 'terminal', id: 0 });
+    expect(emit.toast).toHaveBeenCalledWith(me('B').id, 'Terminal ocupado, pegue outro');
+  });
+  it('labBox de tokens soma até o máximo e repassa a caixa', () => {
+    open('A');
+    const a = me('A');
+    a.tokens = a.tokensMax - 3;
+    g.tick(LAB_BOX_GAP_MS);
+    (g as unknown as { rng: () => number }).rng = () => 0.6;
+    g.labBox('A');
+    expect(a.tokens).toBe(a.tokensMax);
+    expect(emit.labBoxResult).toHaveBeenCalledWith(a.id, { kind: 'tokens', n: 15 });
+  });
+  it('revelar tudo dá bônus e encerra a corrida', () => {
+    open('A');
+    const run = g.state.lab.runs.get(me('A').id)!;
+    for (const c of run.cards.slice(1)) c.revealed = true;
+    (g as unknown as { rng: () => number }).rng = () => 0.1;
+    g.tick(LAB_BOX_GAP_MS);
+    const p0 = me('A').points;
+    g.labBox('A');
+    expect(me('A').points).toBe(p0 + LAB_ALL_REVEALED_PTS);
+    expect(emit.labRaceEnd).toHaveBeenCalledWith(me('A').id);
+    expect(run.stage).toBe('build');
+  });
+  it('send sem tokens não envia', () => {
+    open('A');
+    revealAll('A');
+    placeCorrect('A');
+    Object.assign(me('A'), { tokens: 0, locked: true });
+    g.labAction('A', { type: 'send' });
+    expect(g.state.lab.runs.get(me('A').id)!.sends).toBe(0);
+  });
+  it('send cobra LAB_SEND_COST; acerto no 2º envio dá 25 pontos', () => {
+    open('A');
+    revealAll('A');
+    const run = g.state.lab.runs.get(me('A').id)!;
+    const trues = run.cards.filter((c) => c.order >= 0);
+    trues.forEach((c) => g.labAction('A', { type: 'place', cardId: c.id, slot: (c.order + 1) % 5 }));
+    const t0 = me('A').tokens;
+    g.labAction('A', { type: 'send' });
+    expect(me('A').tokens).toBe(t0 - LAB_SEND_COST);
+    placeCorrect('A');
+    const p0 = me('A').points;
+    g.labAction('A', { type: 'send' });
+    expect(run.stage).toBe('done');
+    expect(me('A').points).toBe(p0 + 25);
+  });
+  it('convocação fecha a corrida e libera o terminal', () => {
+    open('A');
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
+    g.tick(100);
+    expect(g.state.lab.terminals[0]).toBeNull();
+    expect(g.state.lab.runs.get(me('A').id)!.stage).toBe('build');
+    expect(emit.labRaceEnd).toHaveBeenCalledWith(me('A').id);
+  });
+  it('convocado a caminho não abre o terminal', () => {
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
+    g.tick(100);
+    open('A');
+    expect(emit.labRaceStart).not.toHaveBeenCalled();
+  });
+  it('queda libera o terminal', () => {
+    open('A');
+    g.disconnect('A');
+    expect(g.state.lab.terminals[0]).toBeNull();
+  });
+  it('fim do dia descarta montagem e avisa', () => {
+    open('A');
+    g.labRaceEnd('A');
+    g.host('A', 'skip-day');
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, 'O expediente acabou e o prompt ficou no rascunho.');
+    expect(g.state.lab.runs.has(me('A').id)).toBe(false);
+  });
+  it('novo dia: pode jogar de novo', () => {
+    open('A');
+    revealAll('A');
+    placeCorrect('A');
+    g.labAction('A', { type: 'send' });
+    g.labLeave('A');
+    g.host('A', 'skip-day');
+    g.host('A', 'skip-day');
+    expect(g.state.phase).toBe('day');
+    emit.labRaceStart.mockClear();
+    open('A');
+    expect(emit.labRaceStart).toHaveBeenCalled();
+  });
+  it('move bloqueado no terminal', () => {
+    open('A');
+    const { x, y } = me('A');
+    g.move('A', { x: x + 30, y, dir: 'left', moving: true });
+    expect(me('A').x).toBe(x);
+    g.labLeave('A');
+    g.move('A', { x: x + 30, y, dir: 'left', moving: true });
+    expect(me('A').x).toBe(x + 30);
+  });
+  it('snapshot expõe lab do jogador e terminais', () => {
+    open('A', 2);
+    const snap = g.snapshot();
+    expect(snap.labTerminals).toEqual([null, null, me('A').id]);
+    expect(snap.players.find((p) => p.name === 'A')!.lab!.stage).toBe('race');
+    expect(snap.players.find((p) => p.name === 'B')!.lab).toBeNull();
+  });
+  it('tick fecha corrida vencida e avisa o cliente', () => {
+    open('A');
+    run(LAB_RACE_MS + 3000, 500);
+    expect(emit.labRaceEnd).toHaveBeenCalledWith(me('A').id);
   });
 });

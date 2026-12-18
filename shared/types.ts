@@ -72,6 +72,8 @@ export interface Snapshot {
   missions: Mission[]; entregas: number; moral: number; summon: SummonPublic | null;
   blocks: MineBlock[]; station: { busyBy: string | null }; process: ProcessPublic | null;
   daily: DailySummary | null; ceremony: CeremonyResult | null;
+  /** Quem ocupa cada terminal do Laboratório. */
+  labTerminals: (string | null)[];
 }
 export type JoinError = 'codigo' | 'cheio' | 'nome-em-uso' | 'nome-invalido';
 export type HostAction = 'pause' | 'resume' | 'skip-day' | 'reset';
