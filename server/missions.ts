@@ -1,7 +1,7 @@
 import {
   MORAL_MAX, MORAL_MIN, MORAL_MISSION_DONE, MORAL_MISSION_FAILED, MUDANCINHA_CHANCE, MUDANCINHA_CHANCE_MAPPED, MUDANCINHA_EXTRA,
 } from '../shared/constants';
-import type { Mission } from '../shared/types';
+import type { GroupArea, Mission, MissionType } from '../shared/types';
 import { minuteOfDay } from './clock';
 import type { MissionTemplate } from './content';
 import { connectedCount } from './room';
@@ -22,7 +22,9 @@ const vibeCap = (s: ServerState) => Math.max(1, connectedCount(s));
 const someoneCanVibe = (s: ServerState) => [...s.players.values()].some((p) => p.connected && s.lab.runs.get(p.id)?.stage !== 'done');
 
 function toMission(s: ServerState, t: MissionTemplate): Mission {
-  const target = t.type === 'vibe'
+  const target = t.type === 'process' || t.type === 'align'
+    ? 1
+    : t.type === 'vibe'
     ? Math.min(vibeCap(s), Math.max(1, Math.round((t.perPlayer ?? 1) * connectedCount(s))))
     : Math.max(2, (t.perPlayer ?? 1) * connectedCount(s));
   return {
@@ -33,15 +35,18 @@ function toMission(s: ServerState, t: MissionTemplate): Mission {
 
 export function dealMissions(s: ServerState, templates: MissionTemplate[], rng: () => number): void {
   const available = templates.filter((t) => (t.fromDay ?? 1) <= s.day);
-  const harvests = available.filter((t) => t.type === 'harvest');
+  const types: Record<GroupArea, MissionType[]> = {
+    plantacao: ['harvest'],
+    mina: s.day === 1 ? ['clean'] : ['clean', 'clean-harvest'],
+    lab: ['vibe'],
+    pantano: ['process'],
+    reuniao: ['align'],
+  };
   const chosen: MissionTemplate[] = [];
-  const h1 = pick(harvests, rng);
-  if (h1) chosen.push(h1);
-  const mine = available.filter((t) => (s.day === 1 ? t.type === 'clean' : t.type === 'clean' || t.type === 'clean-harvest'));
-  const c = pick(mine, rng);
-  if (c) chosen.push(c);
-  const v = pick(available.filter((t) => t.type === 'vibe'), rng);
-  if (v) chosen.push(v);
+  for (const area of s.rules.groupAreas) {
+    const t = pick(available.filter((x) => types[area].includes(x.type)), rng);
+    if (t) chosen.push(t);
+  }
   s.missions = chosen.map((t) => toMission(s, t));
 }
 
@@ -57,6 +62,26 @@ export function onVibe(s: ServerState): void {
   for (const m of s.missions) if (m.type === 'vibe' && m.status === 'active') m.progress++;
 }
 
+/** Há tarefa em grupo deste tipo hoje (o Pântano e a Reunião trocam a Moral própria pela da tarefa). */
+export function hasMission(s: ServerState, type: MissionType): boolean {
+  return s.missions.some((m) => m.type === type);
+}
+
+export function onProcessMapped(s: ServerState): void {
+  for (const m of s.missions) if (m.type === 'process' && m.status === 'active') m.progress++;
+}
+
+export function onAligned(s: ServerState): void {
+  for (const m of s.missions) if (m.type === 'align' && m.status === 'active') m.progress++;
+}
+
+/** A reunião terminou sem alinhar: a tarefa da Reunião é perdida na hora. */
+export function failAlign(s: ServerState): void {
+  for (const m of s.missions) {
+    if (m.type === 'align' && m.status === 'active') { m.status = 'failed'; addMoral(s, MORAL_MISSION_FAILED); }
+  }
+}
+
 export function onHarvest(s: ServerState): void {
   for (const m of s.missions) if (m.type === 'harvest' && m.status === 'active') m.progress++;
 }
@@ -66,7 +91,7 @@ export function tickMissions(
 ): void {
   for (const m of s.missions) {
     if (m.status !== 'active' || m.progress < m.target) continue;
-    if (!m.mudancinha && !(m.type === 'vibe' && (m.target >= vibeCap(s) || !someoneCanVibe(s))) && rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
+    if (!m.mudancinha && m.type !== 'process' && m.type !== 'align' && !(m.type === 'vibe' && (m.target >= vibeCap(s) || !someoneCanVibe(s))) && rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
       m.mudancinha = true;
       m.target = m.type === 'vibe' ? Math.min(vibeCap(s), m.target + 1) : m.target + MUDANCINHA_EXTRA;
       emit({ kind: 'mudancinha', mission: m });

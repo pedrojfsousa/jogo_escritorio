@@ -1,6 +1,7 @@
 import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
-import type { LabColor, CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
+import { DEFAULT_RULES } from './rules';
+import type { SprintRules, LabColor, CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
@@ -81,7 +82,11 @@ export interface ServerState {
   summon: ActiveSummon | null;
   /** Minutos do dia das convocações ainda por vir, em ordem crescente. */
   summonPlan: PlannedSummon[];
-  daily: Omit<DailySummary, 'remainingMs'> | null;
+  daily: DailySummary | null;
+  /** Regras da sprint escolhidas no lobby. */
+  rules: SprintRules;
+  /** Quem já clicou "Bora!" na Daily de hoje. */
+  dailyReady: string[];
   ceremony: CeremonyResult | null;
   harvestsToday: number;
   /** Relógio ativo da sessão: só anda na fase day, despausado. */
@@ -118,7 +123,7 @@ export function createInitialState(): ServerState {
   return {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
-    summon: null, summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
+    summon: null, summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], ceremony: null, harvestsToday: 0, activeMs: 0,
     blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(), lab: emptyLab(),
   };
 }

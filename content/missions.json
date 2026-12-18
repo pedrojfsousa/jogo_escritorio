@@ -73,5 +73,21 @@
     "perPlayer": 0.6,
     "deadlineMin": 1020,
     "mudancinhaText": "O MVP ganhou \"só mais uma funcionalidade essencial\"."
+  },
+  {
+    "id": "mapear-auditoria",
+    "type": "process",
+    "title": "Mapear o processo antes da auditoria",
+    "description": "A auditoria vem aí. Mapeiem o processo do dia antes que alguém pergunte como ele funciona de verdade.",
+    "deadlineMin": 1080,
+    "mudancinhaText": "-"
+  },
+  {
+    "id": "sair-alinhado",
+    "type": "align",
+    "title": "Sair alinhado da reunião de alinhamento",
+    "description": "Quando chamarem para a Reunião de Alinhamento, o time precisa sair de lá alinhado. Pelo menos uma vez.",
+    "deadlineMin": 1080,
+    "mudancinhaText": "-"
   }
 ]

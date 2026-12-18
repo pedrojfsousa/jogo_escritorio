@@ -10,6 +10,7 @@ import {
   DAY_REAL_MS, LECTURE_CUT_MS, LECTURE_MIN_MS, LECTURE_MS, PTS_SUMMON_ARRIVE, PTS_SUMMON_FIRST, SUMMON_CALL_MS,
   SUMMON_MIN_GAP_MIN, SUMMON_WINDOW_MIN, ALIGN_CENTER_MAX, ALIGN_CENTER_MIN, ALIGN_FALL_PER_S, ALIGN_GAP_MIN, ALIGN_HOLD_MS,
   ALIGN_SHOW_MS, ALIGN_START_Y, ALIGN_TAP_LIFT, ALIGN_TIME_MS, LECTURE_MAX_TAPS_PER_S, MORAL_ALIGN, MORAL_ALIGN_FAIL, PTS_ALIGN,
+  MORAL_LECTURE_LATE, MORAL_LECTURE_ON_TIME, MORAL_MISSION_FAILED,
 } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
 
@@ -431,5 +432,66 @@ describe('cancelSummon', () => {
     cancelSummon(s);
     expect(s.summon).toBeNull();
     for (const p of ps) expect(p).toMatchObject({ frozen: false, freeWalk: false });
+  });
+});
+
+describe('Moral da palestra e alinhamento como tarefa', () => {
+  const fireAlign = () => {
+    s.summonPlan = [{ minute: 600, kind: 'alignment' }];
+    s.dayElapsedMs = DAY_REAL_MS / 2;
+    tick(0, PART);
+  };
+  const toAlign = (ps: ServerPlayer[]) => { fireAlign(); ps.forEach(inRoom); tick(0); tick(SUMMON_CALL_MS); };
+  const centerAll = () => s.summon!.align!.pieces.forEach((x) => { x.y = x.center; });
+  const mission = (type: 'align' | 'process') => ({
+    id: `1-${type}`, templateId: type, type, title: type, description: '', target: 1, progress: 0,
+    deadlineMin: 1080, status: 'active' as const, mudancinha: false,
+  });
+  it('palestra: todos a tempo +3 Moral', () => {
+    const ps = players(2);
+    const moral = s.moral;
+    fire();
+    ps.forEach(inRoom);
+    tick(100);
+    expect(s.summon!.phase).toBe('lecture');
+    expect(s.moral).toBe(moral + MORAL_LECTURE_ON_TIME);
+  });
+  it('palestra: −2 Moral por atrasado', () => {
+    const [a, b, c] = players(3);
+    const moral = s.moral;
+    fire();
+    inRoom(a); away(b); away(c);
+    tick(100);
+    tick(SUMMON_CALL_MS);
+    expect(s.summon!.phase).toBe('lecture');
+    expect(s.moral).toBe(moral + 2 * MORAL_LECTURE_LATE);
+  });
+  it('alinhamento com missão: avança a missão, sem +8 nem entrega própria', () => {
+    const [a, b] = players(2);
+    s.missions = [mission('align')];
+    toAlign([a, b]);
+    const moral = s.moral; const ent = s.entregas;
+    for (let t = 0; t < ALIGN_HOLD_MS; t += 100) { centerAll(); tick(100); }
+    expect(s.summon!.phase).toBe('aligned');
+    expect(s.missions[0].progress).toBe(1);
+    expect(s.moral).toBe(moral);
+    expect(s.entregas).toBe(ent);
+  });
+  it('alinhamento sem sucesso perde a missão de reunião (−10, sem o −5)', () => {
+    const [a] = players(1);
+    s.missions = [mission('align')];
+    toAlign([a]);
+    const moral = s.moral;
+    tick(ALIGN_TIME_MS);
+    expect(s.missions[0].status).toBe('failed');
+    expect(s.moral).toBe(moral + MORAL_MISSION_FAILED);
+  });
+  it('ninguém chegou a tempo com missão: missão perdida', () => {
+    players(2);
+    s.missions = [mission('align')];
+    fireAlign();
+    tick(SUMMON_CALL_MS);
+    expect(s.summon).toBeNull();
+    expect(s.missions[0].status).toBe('failed');
   });
 });

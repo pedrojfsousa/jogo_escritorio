@@ -54,7 +54,8 @@ export function createApp(opts: AppOptions = {}) {
       if (typeof ack === 'function') ack(r as Parameters<typeof ack>[0]);
     }));
     socket.on('move', guard('move', (p) => game.move(socket.id, p)));
-    socket.on('start', guard('start', () => game.start(socket.id)));
+    socket.on('start', guard('start', (rules) => game.start(socket.id, rules)));
+    socket.on('dailyReady', guard('dailyReady', () => game.dailyReady(socket.id)));
     socket.on('interact', guard('interact', (p) => game.interact(socket.id, p)));
     socket.on('chat', guard('chat', (t) => { const m = game.chat(socket.id, t); if (m) io.emit('chat', m); }));
     socket.on('emote', guard('emote', (i) => { const m = game.emote(socket.id, i); if (m) io.emit('emote', m); }));

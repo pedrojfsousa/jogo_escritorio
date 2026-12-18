@@ -1,4 +1,4 @@
-import type { BoardAction, CleanCase, CleanResult, InterviewEnd, InterviewStart, LabAction, LabBox, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
+import type { SprintRules, BoardAction, CleanCase, CleanResult, InterviewEnd, InterviewStart, LabAction, LabBox, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
 
 /** token: identifica a aba (sessionStorage) para retomar o próprio boneco mesmo antes do servidor notar a queda. */
 export interface JoinPayload { code: string; name: string; avatar: number; token?: string }
@@ -14,7 +14,8 @@ export type InteractPayload =
 export interface ClientToServer {
   join(p: JoinPayload, ack: (r: JoinResult) => void): void;
   move(p: MovePayload): void;
-  start(): void;
+  start(rules?: SprintRules): void;
+  dailyReady(): void;
   interact(p: InteractPayload): void;
   chat(text: string): void;
   emote(i: number): void;

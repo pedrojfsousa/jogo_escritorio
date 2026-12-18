@@ -15,7 +15,7 @@ function render(s: Snapshot): void {
   const d = s.daily;
   panel.hidden = !(s.phase === 'daily' && d);
   if (panel.hidden || !d) return;
-  const secs = Math.ceil(d.remainingMs / 1000);
+  const secs = Math.ceil(s.dailyRemainingMs / 1000);
   const key = `${d.day}|${d.headline}`;
   if (panel.dataset.key !== key) {
     panel.dataset.key = key;

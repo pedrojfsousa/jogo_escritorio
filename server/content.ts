@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { LAB_FAKES, LAB_MIN_REQUESTS, LAB_SLOTS, CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, DAYS, NPC_COUNT, PROCESS_FAKES, PROCESS_STEPS } from '../shared/constants';
+import { LAB_FAKES, LAB_MIN_REQUESTS, LAB_SLOTS, CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, SPRINT_DAYS_MAX, NPC_COUNT, PROCESS_FAKES, PROCESS_STEPS } from '../shared/constants';
 import type { MissionType } from '../shared/types';
 import { emptyStats, type Stats } from './state';
 
@@ -72,7 +72,7 @@ function texts(data: unknown, file: string): string[] {
 }
 
 const STATS = Object.keys(emptyStats());
-const MISSION_TYPES: MissionType[] = ['harvest', 'clean', 'clean-harvest', 'vibe'];
+const MISSION_TYPES: MissionType[] = ['harvest', 'clean', 'clean-harvest', 'vibe', 'process', 'align'];
 
 function missions(data: unknown): MissionTemplate[] {
   const F = 'missions.json';
@@ -85,8 +85,8 @@ function missions(data: unknown): MissionTemplate[] {
       fail(F, i, `campo "deadlineMin" precisa ser um número entre ${DAY_START_MIN} (9h) e ${DAY_END_MIN} (18h)`);
     }
     if (o.perPlayer !== undefined && (typeof o.perPlayer !== 'number' || !(o.perPlayer > 0))) fail(F, i, 'campo "perPlayer" precisa ser um número maior que 0');
-    if (o.fromDay !== undefined && (!Number.isInteger(o.fromDay) || (o.fromDay as number) < 1 || (o.fromDay as number) > DAYS)) {
-      fail(F, i, `campo "fromDay" precisa ser um número de 1 a ${DAYS}`);
+    if (o.fromDay !== undefined && (!Number.isInteger(o.fromDay) || (o.fromDay as number) < 1 || (o.fromDay as number) > SPRINT_DAYS_MAX)) {
+      fail(F, i, `campo "fromDay" precisa ser um número de 1 a ${SPRINT_DAYS_MAX}`);
     }
     return {
       id: text(o, 'id', F, i), type: type as MissionTemplate['type'], title: text(o, 'title', F, i),
@@ -94,7 +94,7 @@ function missions(data: unknown): MissionTemplate[] {
       deadlineMin: d as number, perPlayer: o.perPlayer as number | undefined, fromDay: o.fromDay as number | undefined,
     };
   });
-  for (const kind of ['harvest', 'clean'] as const) {
+  for (const kind of ['harvest', 'clean', 'process', 'align'] as const) {
     if (!out.some((m) => m.type === kind && (m.fromDay ?? 1) === 1)) fail(F, null, `precisa de pelo menos uma missão do tipo "${kind}" disponível no dia 1`);
   }
   return out;

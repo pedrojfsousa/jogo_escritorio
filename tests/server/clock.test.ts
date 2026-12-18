@@ -3,18 +3,32 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInitialState, type ServerState } from '../../server/state';
-import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession } from '../../server/clock';
+import { advanceClock, endDailyNow, minuteOfDay, resetToLobby, skipDay, startSession } from '../../server/clock';
+import { DEFAULT_RULES } from '../../server/rules';
 import { loadContent } from '../../server/content';
 import { joinPlayer, disconnectPlayer } from '../../server/room';
 import { DAILY_MS, DAY_REAL_MS, MORAL_START } from '../../shared/constants';
 import { MAP } from '../../shared/map';
 
 let s: ServerState;
-const hooks = () => ({ onDayEnd: vi.fn(), onDailyEnd: vi.fn(), onCeremony: vi.fn() });
+const hooks = () => ({ onDayEnd: vi.fn(), onDailyStart: vi.fn(), onDayStart: vi.fn(), onCeremony: vi.fn() });
 
 beforeEach(() => { s = createInitialState(); startSession(s); });
 
 describe('relógio', () => {
+  it('startSession começa o dia 1 na daily', () => {
+    expect(s.phase).toBe('daily');
+    expect(s.day).toBe(1);
+    expect(s.dailyRemainingMs).toBe(DAILY_MS);
+    expect(s.rules).toEqual(DEFAULT_RULES);
+  });
+  it('daily termina após DAILY_MS e começa o expediente', () => {
+    const h = hooks();
+    advanceClock(s, DAILY_MS, h);
+    expect(s.phase).toBe('day');
+    expect(s.day).toBe(1);
+    expect(h.onDayStart).toHaveBeenCalledOnce();
+  });
   it('minuteOfDay é 540 no início, 810 na metade e 1080 no fim', () => {
     expect(minuteOfDay(s)).toBe(540);
     s.dayElapsedMs = DAY_REAL_MS / 2;
@@ -22,53 +36,60 @@ describe('relógio', () => {
     s.dayElapsedMs = DAY_REAL_MS;
     expect(minuteOfDay(s)).toBe(1080);
   });
-  it('ao fim do dia chama onDayEnd e entra em daily', () => {
+  it('minuteOfDay usa a duração das regras (dayMinutes 4: metade em 2 min = 810)', () => {
+    startSession(s, { ...DEFAULT_RULES, dayMinutes: 4 });
+    s.dayElapsedMs = 120_000;
+    expect(minuteOfDay(s)).toBe(810);
+  });
+  it('fim do dia chama onDayEnd, avança o dia e chama onDailyStart', () => {
     const h = hooks();
+    advanceClock(s, DAILY_MS, h);
     advanceClock(s, DAY_REAL_MS, h);
     expect(h.onDayEnd).toHaveBeenCalledOnce();
+    expect(h.onDailyStart).toHaveBeenCalledOnce();
     expect(s.phase).toBe('daily');
-    expect(s.dailyRemainingMs).toBe(DAILY_MS);
-  });
-  it('fim do daily nos dias 1 a 4 chama onDailyEnd e avança o dia', () => {
-    const h = hooks();
-    advanceClock(s, DAY_REAL_MS, h);
-    advanceClock(s, DAILY_MS, h);
-    expect(h.onDailyEnd).toHaveBeenCalledOnce();
-    expect(s.phase).toBe('day');
     expect(s.day).toBe(2);
     expect(s.dayElapsedMs).toBe(0);
+    expect(s.dailyRemainingMs).toBe(DAILY_MS);
   });
-  it('fim do daily do dia 5 vai para a cerimônia', () => {
+  it('fim do último dia (rules.days 2) vai para a cerimônia sem nova daily', () => {
     const h = hooks();
-    s.day = 5;
+    startSession(s, { ...DEFAULT_RULES, days: 2 });
+    advanceClock(s, DAILY_MS, h);
     advanceClock(s, DAY_REAL_MS, h);
     advanceClock(s, DAILY_MS, h);
+    advanceClock(s, DAY_REAL_MS, h);
     expect(s.phase).toBe('ceremony');
     expect(h.onCeremony).toHaveBeenCalledOnce();
-    expect(h.onDailyEnd).not.toHaveBeenCalled();
+    expect(h.onDayEnd).toHaveBeenCalledTimes(2);
+    expect(h.onDailyStart).toHaveBeenCalledOnce();
   });
-  it('paused não avança dia nem daily', () => {
+  it('paused não avança daily nem dia', () => {
     const h = hooks();
     s.paused = true;
     advanceClock(s, 1_000_000, h);
-    expect(s.dayElapsedMs).toBe(0);
-    s.phase = 'daily'; s.dailyRemainingMs = DAILY_MS;
-    advanceClock(s, 1_000_000, h);
     expect(s.dailyRemainingMs).toBe(DAILY_MS);
+    s.phase = 'day';
+    advanceClock(s, 1_000_000, h);
+    expect(s.dayElapsedMs).toBe(0);
   });
-  it('skipDay no meio do dia vai direto para o daily', () => {
+  it('skipDay no dia vai para a daily seguinte; na daily começa o expediente', () => {
     const h = hooks();
+    skipDay(s, h);
+    expect(s.phase).toBe('day');
+    expect(s.day).toBe(1);
     s.dayElapsedMs = 1000;
     skipDay(s, h);
     expect(s.phase).toBe('daily');
+    expect(s.day).toBe(2);
     expect(h.onDayEnd).toHaveBeenCalledOnce();
   });
-  it('skipDay durante o daily pula para o próximo dia', () => {
+  it('endDailyNow começa o expediente', () => {
     const h = hooks();
-    advanceClock(s, DAY_REAL_MS, h);
-    skipDay(s, h);
+    endDailyNow(s, h);
     expect(s.phase).toBe('day');
-    expect(s.day).toBe(2);
+    expect(s.dailyRemainingMs).toBe(0);
+    expect(h.onDayStart).toHaveBeenCalledOnce();
   });
 });
 
@@ -91,6 +112,8 @@ describe('resetToLobby', () => {
     expect(p.inventory).toEqual([]);
     expect(p.x).toBe(MAP.spawn.x);
     expect(p.isHost).toBe(false);
+    expect(s.rules).toEqual(DEFAULT_RULES);
+    expect(s.dailyReady).toEqual([]);
   });
 });
 

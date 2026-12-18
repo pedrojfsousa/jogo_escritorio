@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Game } from '../../server/game';
 import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
-import { MAP } from '../../shared/map';
+import { MAP, isInside } from '../../shared/map';
 import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox } from '../../shared/types';
 import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
@@ -18,6 +18,11 @@ let emit: {
   labRaceEnd: ReturnType<typeof vi.fn<(id: string) => void>>;
 };
 const join = (name: string) => g.join(name, { code: 'vale', name, avatar: 0 });
+/** Começa a sprint e pula a Daily do dia 1: o expediente fica rodando. */
+const begin = (id = 'A') => {
+  g.start(id); g.host(id, 'skip-day');
+  for (const p of g.state.players.values()) Object.assign(p, { x: MAP.spawn.x, y: MAP.spawn.y });
+};
 
 function run(ms: number, step = 1000) {
   for (let t = 0; t < ms; t += step) g.tick(step);
@@ -32,10 +37,10 @@ beforeEach(() => {
 });
 
 describe('Game', () => {
-  it('sessão completa: 5 dias e 5 dailies, termina em ceremony com 2 prêmios', () => {
+  it('sessão completa: 5 dailies e 5 dias, termina em ceremony com 2 prêmios', () => {
     join('A'); join('B');
     g.start('A');
-    expect(g.snapshot().phase).toBe('day');
+    expect(g.snapshot().phase).toBe('daily');
     expect(g.snapshot().missions.length).toBeGreaterThan(0);
     run(DAYS * (DAY_REAL_MS + DAILY_MS) + 5000);
     const s = g.snapshot();
@@ -52,7 +57,7 @@ describe('Game', () => {
   });
   it('só o host pausa; pausado, tick não anda o relógio', () => {
     join('A'); join('B');
-    g.start('A');
+    begin();
     g.host('B', 'pause');
     expect(g.snapshot().paused).toBe(false);
     g.host('A', 'pause');
@@ -65,7 +70,7 @@ describe('Game', () => {
   });
   it('todos desconectam → autoPaused; reconexão retoma', () => {
     join('A');
-    g.start('A');
+    begin();
     g.disconnect('A');
     const before = g.snapshot().minuteOfDay;
     g.tick(60_000);
@@ -76,23 +81,25 @@ describe('Game', () => {
   });
   it('skip-day pelo host leva ao daily com manchete', () => {
     join('A');
-    g.start('A');
+    begin();
     g.host('A', 'skip-day');
     const s = g.snapshot();
     expect(s.phase).toBe('daily');
     expect(content.headlines).toContain(s.daily!.headline);
-    expect(s.daily!.remainingMs).toBe(DAILY_MS);
+    expect(s.dailyRemainingMs).toBe(DAILY_MS);
+    expect(s.day).toBe(2);
   });
   it('missões ativas no fim do dia viram failed', () => {
     join('A');
-    g.start('A');
+    begin();
+    const before = g.state.missions;
     g.host('A', 'skip-day');
-    expect(g.snapshot().missions.every((m) => m.status !== 'active')).toBe(true);
-    expect(g.snapshot().daily!.failed).toBeGreaterThan(0);
+    expect(before.every((m) => m.status !== 'active')).toBe(true);
+    expect(g.snapshot().daily!.failed).toBe(before.length);
   });
   it('reset volta ao lobby mantendo conectados', () => {
     join('A'); join('B');
-    g.start('A');
+    begin();
     g.host('A', 'reset');
     const s = g.snapshot();
     expect(s.phase).toBe('lobby');
@@ -101,7 +108,7 @@ describe('Game', () => {
   });
   it('move de jogador congelado é ignorado; move fora do mapa é limitado', () => {
     join('A');
-    g.start('A');
+    begin();
     g.move('A', { x: -500, y: 99999, dir: 'left', moving: true });
     let p = g.snapshot().players[0];
     expect(p.x).toBeGreaterThan(0);
@@ -126,14 +133,14 @@ describe('Game', () => {
   });
   it('emote: índice inválido → null; moral sobe até o limite diário', () => {
     join('A');
-    g.start('A');
+    begin();
     expect(g.emote('A', 9)).toBeNull();
     for (let i = 0; i < 10; i++) g.emote('A', 0);
     expect(g.snapshot().moral).toBe(MORAL_START + 5);
   });
   it('plantar pelo Game manda toast ao jogador', () => {
     join('A');
-    g.start('A');
+    begin();
     const pl = g.snapshot().plots[0];
     g.move('A', { x: pl.x, y: pl.y + 20, dir: 'up', moving: false });
     g.interact('A', { kind: 'plot', id: 0 });
@@ -145,12 +152,100 @@ describe('Game', () => {
   });
 });
 
+describe('Daily no Game', () => {
+  const ids = () => [...g.state.players.values()].map((p) => p.socketId!);
+  it('start com regras: snapshot.rules e daily no dia 1 com todos sentados na sala', () => {
+    join('A'); join('B');
+    g.start('A', { groupAreas: ['pantano'], individualTasks: 1, days: 2, dayMinutes: 3 });
+    const s = g.snapshot();
+    expect(s.phase).toBe('daily');
+    expect(s.rules).toEqual({ groupAreas: ['pantano'], individualTasks: 1, days: 2, dayMinutes: 3 });
+    expect(s.daily).toBeNull();
+    expect(s.dailyRemainingMs).toBe(DAILY_MS);
+    expect(s.missions.map((m) => m.type)).toEqual(['process']);
+    for (const p of g.state.players.values()) {
+      expect(p.frozen).toBe(true);
+      expect(isInside(MAP.meetingRoom, p.x, p.y)).toBe(true);
+    }
+    const [a, b] = [...g.state.players.values()];
+    expect(a.x !== b.x || a.y !== b.y).toBe(true);
+  });
+  it('start com regras inválidas usa os padrões', () => {
+    join('A');
+    g.start('A', { days: 'x' } as never);
+    expect(g.snapshot().rules.days).toBe(5);
+  });
+  it('move ignorado na daily', () => {
+    join('A');
+    g.start('A');
+    const p = [...g.state.players.values()][0];
+    const x0 = p.x;
+    g.move('A', { x: x0 + 10, y: p.y, dir: 'right', moving: true });
+    expect(p.x).toBe(x0);
+  });
+  it('todos conectados clicam Bora: expediente começa e todos levantam', () => {
+    join('A'); join('B');
+    g.start('A');
+    g.dailyReady('A');
+    expect(g.snapshot().phase).toBe('daily');
+    expect(g.snapshot().dailyReady).toHaveLength(1);
+    g.dailyReady('A');
+    expect(g.snapshot().dailyReady).toHaveLength(1);
+    g.dailyReady('B');
+    expect(g.snapshot().phase).toBe('day');
+    for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
+  });
+  it('quem caiu não trava a daily', () => {
+    join('A'); join('B');
+    g.start('A');
+    g.dailyReady('A');
+    g.disconnect('B');
+    g.tick(100);
+    expect(g.snapshot().phase).toBe('day');
+  });
+  it('quem entra na daily senta na sala', () => {
+    join('A');
+    g.start('A');
+    join('B');
+    const b = [...g.state.players.values()].find((p) => p.name === 'B')!;
+    expect(b.frozen).toBe(true);
+    expect(isInside(MAP.meetingRoom, b.x, b.y)).toBe(true);
+  });
+  it('dailyReady fora da daily é ignorado', () => {
+    join('A');
+    begin();
+    g.dailyReady('A');
+    expect(g.snapshot().dailyReady).toEqual([]);
+    expect(g.snapshot().phase).toBe('day');
+  });
+  it('sprint de 1 dia: daily → dia → cerimônia', () => {
+    join('A');
+    g.start('A', { groupAreas: ['plantacao'], individualTasks: 0, days: 1, dayMinutes: 3 });
+    run(DAILY_MS);
+    expect(g.snapshot().phase).toBe('day');
+    run(180_000 + 1000);
+    expect(g.snapshot().phase).toBe('ceremony');
+    expect(ids()).toHaveLength(1);
+  });
+  it('resumo de ontem aparece na daily do dia 2', () => {
+    join('A');
+    begin();
+    g.host('A', 'skip-day');
+    const s = g.snapshot();
+    expect(s.phase).toBe('daily');
+    expect(s.day).toBe(2);
+    expect(s.daily!.day).toBe(1);
+    g.host('A', 'skip-day');
+    expect(g.snapshot().daily).toBeNull();
+  });
+});
+
 describe('pontos e tokens nas ações', () => {
   const plot0 = () => g.snapshot().plots[0];
   const nearPlot = (name: string) => g.move(name, { x: plot0().x, y: plot0().y + 20, dir: 'up', moving: false });
   const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
   // Teleporta sem cobrar (salto > TELEPORT_PX) para perto do canteiro 0.
-  beforeEach(() => { join('A'); join('B'); g.start('A'); nearPlot('A'); nearPlot('B'); });
+  beforeEach(() => { join('A'); join('B'); begin(); nearPlot('A'); nearPlot('B'); });
 
   it('colher rápido dá 20 ⭐ (10 + bônus cheio)', () => {
     g.interact('A', { kind: 'plot', id: 0 });
@@ -224,7 +319,7 @@ describe('pontos e tokens nas ações', () => {
 });
 
 describe('convocação no Game', () => {
-  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+  beforeEach(() => { join('A'); join('B'); begin(); });
   it('pausa: Game.tick com paused não avança chamado nem palestra', () => {
     g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
@@ -248,12 +343,13 @@ describe('convocação no Game', () => {
     g.tick(100);
     g.host('A', 'skip-day');
     expect(g.state.summon).toBeNull();
+    g.host('A', 'skip-day');
     for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
   });
 });
 
 describe('alinhamento no Game', () => {
-  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+  beforeEach(() => { join('A'); join('B'); begin(); });
   const toAlign = () => {
     g.state.summonPlan = [{ minute: 0, kind: 'alignment' }];
     g.tick(100);
@@ -285,6 +381,7 @@ describe('alinhamento no Game', () => {
     const pts = [...g.state.players.values()].find((p) => p.name === 'A')!.points;
     g.host('A', 'skip-day');
     expect(g.state.summon).toBeNull();
+    g.host('A', 'skip-day');
     for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
     expect([...g.state.players.values()].find((p) => p.name === 'A')!.points).toBe(pts);
   });
@@ -301,7 +398,7 @@ describe('pódio', () => {
   };
   it('pódio tem top 3 ordenado por pontos', () => {
     ['A', 'B', 'C', 'D'].forEach(join);
-    g.start('A');
+    begin();
     setPts({ A: 10, B: 40, C: 25, D: 25 });
     toCeremony();
     expect(g.state.ceremony!.podium.map((e) => [e.playerName, e.points])).toEqual([['B', 40], ['C', 25], ['D', 25]]);
@@ -309,7 +406,7 @@ describe('pódio', () => {
   });
   it('com 2 jogadores, o pódio tem 2', () => {
     join('A'); join('B');
-    g.start('A');
+    begin();
     toCeremony();
     expect(g.state.ceremony!.podium).toHaveLength(2);
   });
@@ -323,7 +420,7 @@ describe('mina no Game', () => {
   const toPlot = (name: string) => tp(name, g.state.plots[0].x, g.state.plots[0].y + 20);
   const file = (kind: 'raw' | 'clean' | 'dubious') => ({ kind, name: 'f.csv', defectId: content.defects[0].id });
   const openClean = (name: string) => { me(name).bag = [file('raw')]; toStation(name); g.interact(name, { kind: 'station' }); };
-  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+  beforeEach(() => { join('A'); join('B'); begin(); });
 
   it('minerar gasta 5 tokens e dá 1 ⭐', () => {
     toBlock('A');
@@ -452,7 +549,7 @@ describe('pântano no Game', () => {
   const real = (o: number) => pts().find((p) => p.order === o)!;
   const fake = () => pts().find((p) => p.order === -1)!;
   const handTo = (name: string) => { for (const p of pts()) p.at = { kind: 'hand', playerId: me(name).id }; };
-  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+  beforeEach(() => { join('A'); join('B'); begin(); });
 
   it('dia começa com processo e o snapshot mostra quadro vazio', () => {
     const p = g.snapshot().process!;
@@ -582,7 +679,8 @@ describe('pântano no Game', () => {
     g.boardAction('A', { type: 'validate' });
     expect(emit.toast).toHaveBeenCalledWith(null, expect.stringContaining('3 de 5'));
   });
-  it('mapear dá 5 ⭐ por post-it a cada um, +10 de Moral e banner', () => {
+  it('mapear sem a missão do Pântano dá 5 ⭐ por post-it a cada um, +10 de Moral e banner', () => {
+    g.state.missions = [];
     toBoard('A'); toBoard('B');
     handTo('A');
     [0, 1, 2].forEach((o) => g.boardAction('A', { type: 'place', postitId: real(o).id, slot: o }));
@@ -595,6 +693,20 @@ describe('pântano no Game', () => {
     expect(g.state.moral).toBe(moral + 10);
     expect(emit.banner).toHaveBeenCalledWith(expect.stringContaining('mapeado'), expect.any(String));
     expect(g.snapshot().process!.mapped).toBe(true);
+  });
+  it('com a missão do Pântano o processo mapeado conta na missão (+10 uma vez só)', () => {
+    g.state.missions = [{ id: 'x', templateId: 'mapear-auditoria', type: 'process', title: 'P', description: '', target: 1, progress: 0, deadlineMin: 1080, status: 'active', mudancinha: false }];
+    toBoard('A');
+    handTo('A');
+    [0, 1, 2, 3, 4].forEach((o) => g.boardAction('A', { type: 'place', postitId: real(o).id, slot: o }));
+    const moral = g.state.moral;
+    const ent = g.state.entregas;
+    g.boardAction('A', { type: 'validate' });
+    expect(g.state.moral).toBe(moral);
+    g.tick(100);
+    expect(g.state.missions[0].status).toBe('done');
+    expect(g.state.moral).toBe(moral + 10);
+    expect(g.state.entregas).toBe(ent + 1);
   });
   it('quem caiu recebe os pontos do que colocou', () => {
     toBoard('A'); toBoard('B');
@@ -657,7 +769,7 @@ describe('Laboratório no Game', () => {
     const run = g.state.lab.runs.get(me(name).id)!;
     run.cards.filter((c) => c.order >= 0).forEach((c) => g.labAction(name, { type: 'place', cardId: c.id, slot: c.order }));
   };
-  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+  beforeEach(() => { join('A'); join('B'); begin(); });
 
   it('terminal cobra LAB_RACE_COST e emite labRaceStart', () => {
     toTerminal('A', 0);

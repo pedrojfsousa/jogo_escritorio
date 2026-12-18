@@ -5,13 +5,14 @@ import {
   EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
-import type { BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, LabAction, LabBox, Snapshot } from '../shared/types';
+import type { SprintRules, BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, LabAction, LabBox, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
-import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
+import { advanceClock, endDailyNow, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
+import { sanitizeRules } from './rules';
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
-import { addMoral, dealMissions, onClean, onCleanHarvest, onHarvest, tickMissions, type MissionEmit } from './missions';
+import { addMoral, dealMissions, hasMission, onClean, onCleanHarvest, onHarvest, onProcessMapped, tickMissions, type MissionEmit } from './missions';
 import {
   beginLabDay, canSend, endLabDay, finishRace, labAction, labBox, labPublic, leaveTerminal, openTerminal, tickLab,
 } from './lab';
@@ -21,7 +22,7 @@ import {
   startInterview, tickInterviews, tickProcess,
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
-import { alignTap, cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
+import { alignTap, cancelSummon, lectureTap, planSummons, seatAll, sit, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
 
@@ -78,7 +79,6 @@ export class Game {
       this.cancelCleaning();
       this.cancelInterviewing();
       for (const id of endLabDay(s)) { this.emit.labRaceEnd(id); this.emit.toast(id, LAB_DRAFT); }
-      for (const p of s.players.values()) { p.frozen = false; }
       const headlines = this.content.headlines;
       s.daily = {
         day: s.day,
@@ -88,7 +88,12 @@ export class Game {
         headline: s.process?.mapped ? PROCESS_HEADLINE : headlines[Math.floor(this.rng() * headlines.length)],
       };
     },
-    onDailyEnd: (s) => this.beginDay(s),
+    onDailyStart: (s) => this.beginDay(s),
+    onDayStart: (s) => {
+      s.daily = null;
+      s.dailyReady = [];
+      for (const p of s.players.values()) p.frozen = false;
+    },
     onCeremony: (s) => {
       s.ceremony = {
         entregas: s.entregas, moral: s.moral,
@@ -99,15 +104,17 @@ export class Game {
     },
   };
 
+  /** Começo da Daily de cada dia: tudo do dia é sorteado e o time senta na sala. */
   private beginDay(s: ServerState): void {
     s.harvestsToday = 0;
-    s.daily = null;
+    s.dailyReady = [];
     for (const p of s.players.values()) p.emotesToday = 0;
     refillAll(s);
     dealMissions(s, this.content.missions, this.rng);
     planSummons(s, this.rng);
     dealProcess(s, this.content.processes, this.rng);
     beginLabDay(s);
+    seatAll(s);
   }
 
   private readonly missionEmit: MissionEmit = ({ kind, mission }) => {
@@ -145,6 +152,8 @@ export class Game {
     if (r.ok) this.state.autoPaused = false;
     // F5 rápido: o socket antigo foi assumido antes do servidor ver a queda; a corrida dele não tem mais tela.
     if (r.ok && r.replaced) this.leaveLab(r.playerId);
+    const me = r.ok ? this.state.players.get(r.playerId) : undefined;
+    if (me && this.state.phase === 'daily' && !me.frozen) sit(this.state, me);
     return r;
   }
 
@@ -274,12 +283,28 @@ export class Game {
     p.moving = !!m.moving;
   }
 
-  start(socketId: string): void {
+  start(socketId: string, rules?: SprintRules): void {
     const p = this.bySocket(socketId);
     if (!p || this.state.phase !== 'lobby') return;
-    startSession(this.state);
+    startSession(this.state, sanitizeRules(rules));
     claimHost(this.state, p.id);
     this.beginDay(this.state);
+  }
+
+  /** "Bora!" na Daily: quando todos os conectados clicam, o expediente começa. */
+  dailyReady(socketId: string): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p || s.phase !== 'daily') return;
+    if (!s.dailyReady.includes(p.id)) s.dailyReady.push(p.id);
+    this.checkDailyReady();
+  }
+
+  private checkDailyReady(): void {
+    const s = this.state;
+    if (s.phase !== 'daily' || s.paused || s.autoPaused) return;
+    const on = [...s.players.values()].filter((p) => p.connected);
+    if (on.length > 0 && on.every((p) => s.dailyReady.includes(p.id))) endDailyNow(s, this.hooks);
   }
 
   interact(socketId: string, i: InteractPayload): void {
@@ -372,7 +397,8 @@ export class Game {
     if (!v) return;
     if (!v.mapped) { this.emit.toast(null, `🗂️ Fluxo validado: ${v.correct} de 5 certas`); return; }
     for (const [id, n] of Object.entries(v.credits)) this.award(id, PTS_PROCESS_PER_POSTIT * n);
-    addMoral(s, MORAL_PROCESS_DONE);
+    if (hasMission(s, 'process')) onProcessMapped(s);
+    else addMoral(s, MORAL_PROCESS_DONE);
     this.emit.banner('🗂️ Processo mapeado!', PROCESS_HEADLINE);
   }
 
@@ -427,6 +453,7 @@ export class Game {
       tickProcess(s, dtMs, this.rng);
       for (const id of tickInterviews(s, dtMs)) this.emit.interviewEnd(id, { won: false, message: INTERVIEW_LOST });
     }
+    this.checkDailyReady();
     advanceClock(s, dtMs, this.hooks);
   }
 
@@ -465,7 +492,10 @@ export class Game {
       blocks: s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y, ready: b.respawnMs <= 0 })),
       station: { busyBy: s.cleaning?.playerId ?? null },
       process: processPublic(s, this.content.npcs),
-      daily: s.daily && s.phase === 'daily' ? { ...s.daily, remainingMs: Math.max(0, s.dailyRemainingMs) } : null,
+      daily: s.daily && s.phase === 'daily' ? { ...s.daily } : null,
+      rules: { ...s.rules, groupAreas: [...s.rules.groupAreas] },
+      dailyRemainingMs: s.phase === 'daily' ? Math.max(0, s.dailyRemainingMs) : 0,
+      dailyReady: [...s.dailyReady],
       ceremony: s.ceremony,
       labTerminals: [...s.lab.terminals],
     };
