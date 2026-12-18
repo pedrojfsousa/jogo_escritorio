@@ -1,7 +1,7 @@
 import { INTERVIEW_GRID_H, INTERVIEW_GRID_W, INTERVIEW_TICK_MS } from '../../shared/constants';
 import type { InterviewEnd, InterviewStart } from '../../shared/types';
 import { createSnake, step, turn, type Dir4, type SnakeState } from '../interview/snake';
-import { socket } from '../net';
+import { latestSnapshot, socket } from '../net';
 import { el, esc, uiRoot } from './dom';
 import { toast } from './hud';
 import { uiState } from './state';
@@ -69,6 +69,8 @@ function open(i: InterviewStart): void {
 
 function tick(): void {
   if (!st) return;
+  // Jogo pausado: a cobrinha e o tempo param (o servidor também congela o relógio).
+  if (latestSnapshot()?.paused) { t0 += INTERVIEW_TICK_MS; return; }
   step(st, Math.random);
   if (st.lastPhrase) showPhrase(st.lastPhrase);
   const left = Math.max(0, 1 - (performance.now() - t0) / timeMs);

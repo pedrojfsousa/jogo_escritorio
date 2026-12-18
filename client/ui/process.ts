@@ -2,7 +2,7 @@ import { PROCESS_STEPS } from '../../shared/constants';
 import type { ProcessPublic, Snapshot } from '../../shared/types';
 import { myId, onSnapshot, socket } from '../net';
 import { dropAction, type DragEnd } from '../process/drag';
-import { el, esc, uiRoot } from './dom';
+import { el, esc, patchHtml, uiRoot } from './dom';
 import { uiState } from './state';
 
 let panel: HTMLDivElement | null = null;
@@ -54,7 +54,7 @@ function fill(): void {
   const hintsHtml = hints.length
     ? `<ul class="phints">${hints.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>`
     : '<p class="m-desc">Nenhuma dica ainda: entreviste para descobrir.</p>';
-  panel.innerHTML = `
+  const html = `
     <h2>🗂️ Processo do dia: ${esc(pr.name)}</h2>
     <div class="pflow">${arrows}</div>
     ${pr.mapped
@@ -68,6 +68,7 @@ function fill(): void {
          <p class="hint">Arraste da mão para o quadro; entre espaços para trocar; de volta para a mão para devolver; para a lixeira para descartar.</p>`}
     <div class="phints-box"><div class="phand-label">🔎 Minhas dicas <span class="m-desc">(só você vê: conte para o time!)</span></div>${hintsHtml}</div>
     <button class="btn secondary" data-act="close">Fechar</button>`;
+  if (!patchHtml(panel, html)) return;
   panel.querySelectorAll<HTMLElement>('[data-drag-hand]').forEach((d) => {
     d.addEventListener('pointerdown', (e) => startDrag(e, d, { kind: 'hand', postitId: Number(d.dataset.dragHand) }));
   });

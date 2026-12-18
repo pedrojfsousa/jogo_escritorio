@@ -4,6 +4,8 @@
   font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
+/* "hidden" sempre esconde, mesmo em painéis com display: flex/grid (senão o atributo é ignorado). */
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1f3320; }
 #game { position: fixed; inset: 0; }
 #ui { position: fixed; inset: 0; pointer-events: none; color: var(--ink); }
@@ -83,11 +85,19 @@ input.field {
 .hint { font-size: 12px; opacity: .7; }
 
 /* Chat */
-.chat { position: absolute; left: 12px; bottom: 80px; width: min(420px, 60vw); }
+.chat { position: absolute; left: 12px; bottom: 140px; width: min(360px, 30vw); }
 .chat-log { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
 .chat-line { background: rgba(43,33,24,.7); color: #fff; padding: 3px 8px; border-radius: 6px; width: fit-content;
   max-width: 100%; word-break: break-word; font-size: 14px; }
-.chat-help { color: #fff; font-size: 12px; opacity: .8; margin-top: 4px; text-shadow: 0 1px 2px #000; }
+/* Atalhos e dicas (canto inferior esquerdo) */
+.kbd { position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  max-width: min(340px, 30vw); }
+.kbd-list { padding: 6px 10px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.kbd-item { white-space: nowrap; }
+.kbd-list kbd { font-family: monospace; font-weight: 700; background: #e9dcc0; border: 1px solid var(--wood); border-radius: 4px; padding: 0 4px; }
+.kbd-toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+.kbd-btn { font-size: 12px; padding: 4px 8px; box-shadow: 0 2px 0 var(--wood-dark); }
+.host-btn { font-size: 13px; padding: 5px 10px; }
 
 /* Lobby */
 .lobby { position: absolute; right: 12px; top: 12px; width: min(380px, 40vw); }
@@ -97,7 +107,7 @@ input.field {
 
 /* Daily e cerimônia */
 .fullscreen { position: absolute; inset: 0; background: rgba(20, 30, 20, .75); }
-.daily-card { position: absolute; left: 12px; top: 12px; width: min(460px, 46vw); max-height: calc(100vh - 110px); overflow: auto;
+.daily-card { position: absolute; left: 12px; top: 12px; width: min(460px, 46vw); max-height: calc(100vh - 260px); overflow: auto;
   font-size: 14px; }
 .daily-card h3 { margin: 10px 0 4px; color: var(--wood-dark); font-size: 15px; }
 .daily-list { padding-left: 18px; margin: 0 0 6px; }

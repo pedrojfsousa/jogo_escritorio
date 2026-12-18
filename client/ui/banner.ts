@@ -1,6 +1,6 @@
 import type { Snapshot } from '../../shared/types';
 import { myId, onSnapshot, socket } from '../net';
-import { el, esc, rightCol, uiRoot } from './dom';
+import { el, esc, patchHtml, rightCol, uiRoot } from './dom';
 
 let banner: HTMLDivElement;
 let summonBox: HTMLDivElement;
@@ -57,5 +57,5 @@ function renderSummon(s: Snapshot): void {
            <div class="hint">Aperte E (cada aperto gasta 1 token)</div>`
         : '<div class="hint">Você não foi convocado(a). Aproveite para colher!</div>'}`;
   }
-  if (summonBox.innerHTML !== html) summonBox.innerHTML = html;
+  patchHtml(summonBox, html);
 }
