@@ -77,7 +77,7 @@ export class Game {
   private readonly hooks: ClockHooks = {
     onDayEnd: (s) => {
       // Negociação em curso: resolve com o medidor atual antes de contar as demandas.
-      if (s.summon?.kind === 'change') resolveChange(s, this.summonEmit);
+      if (s.summon?.kind === 'change') resolveChange(s, this.rng, this.summonEmit);
       for (const m of s.missions) {
         if (m.status !== 'active') continue;
         if (m.progress >= m.target && !m.negotiating) finishMission(s, m, this.missionEmit); // pronta que esperava a vez

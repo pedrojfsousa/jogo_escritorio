@@ -32,8 +32,9 @@ DEBUG_SPEED=60 npm run dev
 
 - 🔁 Quando o time está prestes a fechar uma demanda do Jira, há uma chance (25%, ou 10% com o Pântano mapeado) de o cliente mudar o pedido. Acontece no máximo uma vez por demanda, e nunca nas demandas do Pântano e da Reunião.
 - 📣 A mudança vira uma **convocação para a Sala da Diretoria** (a porta no sul do Escritório Central): um banner mostra o que mudou e quanto cresce ("+2"). Quem chega em 15 s ganha +5 ⭐; quem não vai não é punido e continua trabalhando.
-- 🗣️ Na sala, o time tem 20 s para **negociar o escopo**: **E** (ou o botão **Negociar!**) enche um medidor compartilhado, sem gastar tokens (máx. 12 toques por segundo por pessoa). Meta: 60 toques por pessoa que chegou.
+- 🗣️ Na sala, o time tem 20 s para **negociar o escopo**: **E** (ou o botão **Negociar!**) enche um medidor compartilhado e **cada toque gasta 1 token** (máx. 12 toques por segundo por pessoa; quem zera trava até recarregar). Meta: 60 toques por pessoa que chegou, então chegar com poucos tokens deixa pouca margem.
 - Resultado: medidor **cheio** cancela a mudança; **na marca da metade** o extra cai pela metade (+1); **abaixo**, a mudança vem inteira (+2; no Laboratório o extra é +1, então a metade já cancela). Ninguém na sala: a mudança vem inteira.
+- 🧱 **Diretor irredutível:** quando a negociação teria adiantado (medidor na metade ou cheio), há **25% de chance** de o Diretor não ceder: o extra vem inteiro mesmo assim. O sorteio é no fim, e a carta 🧊 Escopo congelado evita a mudancinha toda.
 - Durante a negociação a demanda aparece como "🗣️ em negociação" no quadro e as outras convocações esperam.
 
 
@@ -85,7 +86,7 @@ DEBUG_SPEED=60 npm run dev
 ## Pontos e Tokens
 
 - ⭐ **Pontos individuais**: colher dá 10 (+ até 10 de bônus se for rápido), regar o canteiro de outra pessoa dá 3, limpar dá 2, alinhar a reunião dá 10 para cada peça.
-- 🪙 **Tokens do Claude**: andar e agir gastam tokens; parado por 1 s, eles recarregam (mais rápido com a Moral do time alta). Zerou? Fica travado até encher de novo.
+- 🪙 **Tokens do Claude**: andar e agir gastam tokens; parado por 1 s, eles recarregam devagar (3 tokens por segundo com Moral 50; mais rápido com a Moral do time alta). Zerou? Fica travado até encher de novo.
 - 🚀 **Upgrade de plano**: a cada 50 ⭐ a barra máxima cresce 20 tokens (de 100 até 200). Os tokens renovam toda manhã.
 - 📣 **Convocação surpresa**: 1 ou 2 vezes por dia o Diretor chama todos ou 2 a 3 sorteados. 15 s para chegar à sala: +10, o primeiro ganha +5, quem atrasa perde 5. Convocado anda de graça até chegar.
 - 🎤 **Palestra**: apertar E (1 token cada) dá 1 ⭐ a cada 5 apertos, e a cada 30 apertos do time a palestra encurta 2 s.

@@ -38,7 +38,7 @@ export const TOKENS_UPGRADE_EVERY = 50, TOKENS_UPGRADE_STEP = 20;
 export const TOKEN_PX_PER_TOKEN = 40;
 export const TOKEN_ACTION_COST = 5;
 export const TOKEN_TAP_COST = 1;
-export const TOKEN_RECHARGE_PER_S = 6;
+export const TOKEN_RECHARGE_PER_S = 3;
 export const TOKEN_IDLE_MS = 1_000;
 export const TELEPORT_PX = 160;
 // Pontos
@@ -63,6 +63,8 @@ export const CARD_WEIGHTS = { cafe: 25, recarga: 25, email: 20, escopo: 15, brin
 /** Mudancinha na Diretoria: janela de negociação e metas do medidor (por pessoa que chegou). */
 export const NEGOTIATE_MS = 20_000;
 export const NEGOTIATE_TAPS_FULL = 60, NEGOTIATE_TAPS_HALF = 30;
+/** Chance de o Diretor não ceder, mesmo com o medidor na metade ou cheio. */
+export const NEGOTIATE_STUBBORN_CHANCE = 0.25;
 export const PTS_CHANGE_ARRIVE = 5;
 export const ALIGN_TIME_MS = 30_000;
 /** Tempo somado com todas as peças na faixa para alinhar. */

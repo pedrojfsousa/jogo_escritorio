@@ -97,7 +97,7 @@ export function renderTutorial(id: TutorialId): TutorialCard {
           ${key('E', 'mash', 'left:200px;top:4px')}
         </div>`,
         lines: ['O cliente mudou o pedido! Corram para a <b>Sala da Diretoria</b> (siga a seta): chegar dá ⭐.',
-          '<b>Aperte E</b> (ou clique em Negociar) para encher o medidor: cheio cancela a mudança, pela metade ela cai. Não gasta tokens.'],
+          '<b>Aperte E</b> (ou clique em Negociar) para encher o medidor: cheio cancela a mudança, pela metade ela cai. Cada toque gasta 1 🪙 (chegue com tokens!) e há 25% de chance de o Diretor ser irredutível.'],
       };
     case 'loja':
       return {
