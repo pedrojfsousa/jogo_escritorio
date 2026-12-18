@@ -142,3 +142,6 @@ export const CHAIRS_MIN = 3, CHAIRS_MAX = 5, CHAIRS_MUSIC_MIN_MS = 5000, CHAIRS_
 export const ARCADE_MS = 60000, ARCADE_GRACE_MS = 3000, ARCADE_MIN_MS = 2000, ARCADE_TARGET = 25, ARCADE_INBOX_MAX = 10;
 export const ARCADE_FIRST_GAP_MS = 1100, ARCADE_GAP_DECAY = 0.97, ARCADE_MIN_GAP_MS = 350, ARCADE_RE_EVERY = 10, ARCADE_RE_VALUE = 3, MORAL_ARCADE = 1;
 export const POTATO_MIN = 3, POTATO_MAX = 5, POTATO_MIN_MS = 10000, POTATO_MAX_MS = 25000, POTATO_FLY_MS = 300, MORAL_POTATO = 2;
+
+/** Head de Dados (Data lake em obras): custo por pergunta, intervalo entre perguntas e distância em que ele "aparece". */
+export const LAKE_ASK_COST = 2, LAKE_COOLDOWN_MS = 3000, LAKE_APPEAR_TILES = 4;

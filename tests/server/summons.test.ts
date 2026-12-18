@@ -32,7 +32,7 @@ function join(name: string, socketId = name): ServerPlayer {
 }
 const players = (n: number) => Array.from({ length: n }, (_, i) => join(`P${i}`));
 const inRoom = (p: ServerPlayer) => Object.assign(p, { x: room.x + room.w / 2, y: room.y + room.h / 2 });
-const away = (p: ServerPlayer) => Object.assign(p, { x: MAP.spawn.x, y: MAP.spawn.y + 200 });
+const away = (p: ServerPlayer) => Object.assign(p, { x: MAP.spawn.x, y: MAP.spawn.y - 100 });
 const tick = (dt: number, rng: () => number = ALL) => tickSummons(s, dt, T, A, rng, emit);
 function fire(rng: () => number = ALL) {
   s.summonPlan = [{ minute: 600, kind: 'lecture' }];
