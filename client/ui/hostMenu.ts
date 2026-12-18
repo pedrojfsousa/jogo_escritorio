@@ -31,7 +31,7 @@ function act(a: HostAction) { socket.emit('host', a); }
 
 function fill(): void {
   if (!panel) return;
-  const html = hostMenuHtml({ paused: !!last?.paused, ceremony: last?.phase === 'ceremony', confirmReset });
+  const html = hostMenuHtml({ paused: !!last?.paused, ceremony: last?.phase === 'ceremony', confirmReset, surprises: last?.surprises ?? true });
   if (!patchHtml(panel, html)) return;
   panel.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
     b.onclick = () => {

@@ -30,6 +30,8 @@ import { initLakeBubble, lakeAsked } from '../ui/lakeBubble';
 import { headAlpha, lakePrompt } from '../ui/lakeLogic';
 import { ballAt } from '../../shared/pong';
 import { inputBlocked, uiState } from '../ui/state';
+import { mishapPose } from '../ui/mishapLogic';
+import type { MishapAnim } from '../../shared/constants';
 
 type Target =
   | { kind: 'plot'; id: number; state: PlotState }
@@ -81,6 +83,8 @@ export class WorldScene extends Phaser.Scene {
   private holdTarget: string | null = null;
   private holdBar!: Phaser.GameObjects.Graphics;
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>();
+  /** Surpresas em cena: uma cópia do boneco faz a animação enquanto o de verdade fica escondido. */
+  private actors = new Map<string, { img: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics | null; start: number; ms: number; anim: MishapAnim }>();
   private speaker!: Phaser.GameObjects.Image;
   private speakerText!: Phaser.GameObjects.Text;
   private arrow!: Phaser.GameObjects.Graphics;
@@ -168,6 +172,8 @@ export class WorldScene extends Phaser.Scene {
     initTutorials();
     initHelp();
     initChat((id, text, ms, big) => this.showBubble(id, text, ms, big));
+    socket.off('mishap');
+    socket.on('mishap', (m) => this.playMishap(m));
     initLobby();
     initDaily();
     initBanner();
@@ -392,6 +398,48 @@ export class WorldScene extends Phaser.Scene {
       wordWrap: { width: 140 }, align: 'center', resolution: 4,
     }).setOrigin(0.5, 1).setDepth(8000);
     this.bubbles.set(playerId, { text: t, until: this.time.now + ms });
+  }
+
+  /** O boneco de verdade (o meu ou o de um colega) e como escondê-lo/mostrá-lo. */
+  private setBodyShown(id: string, shown: boolean) {
+    const a = shown ? 1 : 0;
+    if (id === myId()) { this.me?.setAlpha(a); this.meLabel?.setAlpha(a); return; }
+    this.avatars.get(id)?.container.setAlpha(a);
+  }
+
+  private endMishap(id: string) {
+    const a = this.actors.get(id);
+    if (!a) return;
+    a.img.destroy(); a.bar?.destroy();
+    this.actors.delete(id);
+    this.setBodyShown(id, true);
+  }
+
+  /** Surpresa: copia o boneco, esconde o de verdade e solta o emoji grande em cima. */
+  playMishap(m: { playerId: string; anim: MishapAnim; emoji: string; ms: number }) {
+    this.endMishap(m.playerId);
+    const pos = this.positionOf(m.playerId);
+    const src = m.playerId === myId() ? this.me : this.avatars.get(m.playerId)?.sprite;
+    if (!pos || !src) return;
+    const img = this.add.image(pos.x, pos.y, src.texture.key).setOrigin(0.5, 0.75).setDepth(pos.y);
+    const bar = m.anim === 'progress' ? this.add.graphics().setDepth(7000) : null;
+    this.setBodyShown(m.playerId, false);
+    this.actors.set(m.playerId, { img, bar, start: this.time.now, ms: m.ms, anim: m.anim });
+    this.showBubble(m.playerId, m.emoji, m.ms, true);
+  }
+
+  private updateMishaps(time: number) {
+    for (const [id, a] of this.actors) {
+      const pos = this.positionOf(id);
+      const t = (time - a.start) / a.ms;
+      if (!pos || t >= 1) { this.endMishap(id); continue; }
+      const p = mishapPose(a.anim, t);
+      a.img.setPosition(pos.x + p.dx, pos.y + p.dy).setRotation(p.rot).setScale(p.sx, p.sy).setAlpha(p.alpha).setDepth(pos.y + 1);
+      if (p.gray) a.img.setTint(0x8a8a8a); else a.img.clearTint();
+      if (a.bar) {
+        a.bar.clear().fillStyle(0x2b2118, 1).fillRect(pos.x - 15, pos.y - 44, 30, 6).fillStyle(0x5ec26a, 1).fillRect(pos.x - 14, pos.y - 43, 28 * Math.min(1, t), 4);
+      }
+    }
   }
 
   private positionOf(id: string): { x: number; y: number } | null {
@@ -690,6 +738,7 @@ export class WorldScene extends Phaser.Scene {
       this.lastTutorialCheck = time;
       checkTutorials(this.me ? { x: this.me.x, y: this.me.y } : null);
     }
+    this.updateMishaps(time);
     this.updateBubbles(time);
     this.updateArrow(time);
     const me = this.me;
