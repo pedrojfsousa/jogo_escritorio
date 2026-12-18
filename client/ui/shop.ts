@@ -1,7 +1,8 @@
 import { CARD_CHOICES, CARD_PRICE, INTERACT_RADIUS } from '../../shared/constants';
 import { MAP } from '../../shared/map';
 import type { CardInfo, Snapshot } from '../../shared/types';
-import { myId, onSnapshot, socket } from '../net';
+import { latestSnapshot, myId, onSnapshot, socket } from '../net';
+import { toast } from './hud';
 import { el, uiRoot } from './dom';
 import { shopHtml, shopNeed } from './shopView';
 import { uiState } from './state';
@@ -43,6 +44,7 @@ export function initShop(): void {
 
 export function openShop(): void {
   if (shopPanelOpen()) return;
+  if (latestSnapshot()?.summon) { toast('A Diretoria está em reunião'); return; }
   stage = 'idle'; reveal = null; busy = false;
   uiState.modal = true;
   panel.hidden = false;

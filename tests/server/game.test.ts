@@ -1199,3 +1199,19 @@ describe('Orçamento da Diretoria (loja de cartas)', () => {
     expect(p.id).toBe(again.id);
   });
 });
+
+describe('loja: carta paga no último dia', () => {
+  it('carta ainda pendente quando a sessão acaba é estornada antes da cerimônia', () => {
+    join('A'); join('B'); begin();
+    const p = [...g.state.players.values()].find((x) => x.name === 'A')!;
+    Object.assign(p, { x: MAP.shop.x, y: MAP.shop.y, points: 50 });
+    g.shopBuy('A');
+    expect(p.pendingCard).not.toBeNull();
+    for (const q of g.state.players.values()) q.connected = true;
+    run(DAYS * (DAY_REAL_MS + DAILY_MS) + 5000);
+    expect(g.snapshot().phase).toBe('ceremony');
+    expect(p.pendingCard).toBeNull();
+    expect(p.stats.spent).toBe(0);
+    expect(emit.toast).toHaveBeenCalledWith(p.id, expect.stringMatching(/estornada/));
+  });
+});

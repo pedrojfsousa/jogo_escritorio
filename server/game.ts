@@ -108,6 +108,14 @@ export class Game {
       for (const p of s.players.values()) p.frozen = false;
     },
     onCeremony: (s) => {
+      // Carta paga e não escolhida até o fim da sessão: devolve as ⭐ (e o gasto) antes do ranking e dos prêmios.
+      for (const p of s.players.values()) {
+        if (!p.pendingCard) continue;
+        p.pendingCard = null;
+        p.stats.spent = Math.max(0, p.stats.spent - CARD_PRICE);
+        this.award(p.id, CARD_PRICE);
+        this.emit.toast(p.id, `🃏 A carta que você não escolheu foi estornada: +${CARD_PRICE} ⭐`);
+      }
       s.ceremony = {
         entregas: s.entregas, moral: s.moral,
         awards: computeAwards([...s.players.values()], this.content.awards, this.content.fallbackAwards),
