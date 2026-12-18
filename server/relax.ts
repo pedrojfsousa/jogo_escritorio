@@ -184,7 +184,7 @@ function leavePotato(s: ServerState, m: PotatoMatch, playerId: string, emit: Rel
   m.players.splice(i, 1);
   release(s, playerId);
   if (m.players.length < 2) { endPotato(s, emit, null); return; }
-  if (m.holder === playerId || m.flying?.to === playerId) { m.holder = next; m.flying = null; }
+  if (m.holder === playerId || m.flying?.to === playerId) { m.holder = next; m.flying = null; m.lastFrom = null; }
   if (m.lastFrom === playerId) m.lastFrom = null;
 }
 
@@ -194,6 +194,8 @@ function startArcade(s: ServerState, p: ServerPlayer): void {
   Object.assign(s.relax.arcade, { player: p.id, startedMs: s.relax.clockMs, worth: relaxWorth(s) });
   Object.assign(p, { frozen: true, moving: false });
 }
+
+const ARCADE_VOID = '🕹️ Partida não contou: o fliperama perdeu a conta (a aba ficou parada?).';
 
 function stopArcade(s: ServerState): void {
   const id = s.relax.arcade.player;
@@ -209,7 +211,7 @@ export function arcadeEnd(s: ServerState, playerId: string, score: unknown, emit
   const ok = typeof score === 'number' && Number.isInteger(score) && score >= 0
     && elapsed >= ARCADE_MIN_MS && elapsed <= ARCADE_MS + ARCADE_GRACE_MS && score <= arcadeMaxScore(elapsed);
   stopArcade(s);
-  if (!ok) return false;
+  if (!ok) { emit.toast(playerId, ARCADE_VOID); return false; }
   const pts = score as number;
   const best = !a.record || pts > a.record.score;
   if (best) a.record = { name: nameOf(s, playerId), score: pts };
@@ -218,11 +220,12 @@ export function arcadeEnd(s: ServerState, playerId: string, score: unknown, emit
   return true;
 }
 
-function tickArcade(s: ServerState): void {
+function tickArcade(s: ServerState, emit: RelaxEmit): void {
   const a = s.relax.arcade;
   if (!a.player) return;
-  const p = s.players.get(a.player);
-  if (!p?.connected || s.relax.clockMs - a.startedMs > ARCADE_MS + ARCADE_GRACE_MS) stopArcade(s);
+  const id = a.player;
+  if (!s.players.get(id)?.connected) { stopArcade(s); return; }
+  if (s.relax.clockMs - a.startedMs > ARCADE_MS + ARCADE_GRACE_MS) { stopArcade(s); emit.toast(id, ARCADE_VOID); }
 }
 
 // ---------- ping-pong ----------
@@ -437,7 +440,7 @@ export function tickRelax(s: ServerState, dtMs: number, rng: () => number, emit:
   }
   tickPong(s, rng, emit);
   tickChairs(s, rng, emit);
-  tickArcade(s);
+  tickArcade(s, emit);
   tickPotato(s, emit);
   holdFlags(s);
 }

@@ -3,12 +3,13 @@
 import { ARCADE_INBOX_MAX, ARCADE_MS } from '../../shared/constants';
 import type { Snapshot } from '../../shared/types';
 import { myId, onSnapshot, socket } from '../net';
-import { BIN_HALF, BIN_Y, MAIL_HALF, createArcade, stepArcade, type ArcadeRun } from './arcadeLogic';
+import { BIN_HALF, BIN_Y, MAIL_HALF, arcadeShouldEnd, createArcade, stepArcade, type ArcadeRun } from './arcadeLogic';
 import { uiRoot } from './dom';
 import { inRelax } from './relax';
 import { NEON, drawBits, drawFooter, drawHeader, playerColor, retroGeom, type RetroGeom } from './retroKit';
 import { inputBlocked } from './state';
 
+let snapAt = 0;
 let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
 let snap: Snapshot | null = null;
@@ -30,7 +31,7 @@ export function initArcadeScreen(): void {
   canvas.hidden = true;
   uiRoot().appendChild(canvas);
   ctx = canvas.getContext('2d')!;
-  onSnapshot((s) => { snap = s; });
+  onSnapshot((s) => { snap = s; snapAt = performance.now(); });
   window.addEventListener('keydown', (e) => {
     if (!active || inputBlocked()) return;
     if (LEFT.has(e.key)) { dirL = true; e.preventDefault(); }
@@ -80,7 +81,8 @@ function frame(now: number): void {
     binX = Math.max(BIN_HALF, Math.min(1 - BIN_HALF, binX + dir * BIN_SPEED * (dt / 1000)));
     stepArcade(run, dt, binX);
   }
-  if (run.over && !sent) { socket.emit('arcadeEnd', run.score); sent = true; }
+  const serverElapsed = snap.relax.arcade.elapsedMs + (snap.paused ? 0 : now - snapAt);
+  if (!sent && arcadeShouldEnd(run, serverElapsed)) { run.over = true; socket.emit('arcadeEnd', run.score); sent = true; }
   draw(run, snap.relax.arcade.worth, snap.relax.arcade.record);
 }
 

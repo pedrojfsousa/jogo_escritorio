@@ -61,3 +61,9 @@ function step(run: ArcadeRun, dt: number, binX: number): void {
   run.mails = keep;
   if (run.inbox >= ARCADE_INBOX_MAX || run.elapsedMs >= ARCADE_MS) run.over = true;
 }
+
+/** A partida acaba quando a simulação acaba ou quando o relógio do servidor chega ao fim
+ *  (aba parada ou máquina lenta atrasam a simulação; o servidor não espera). */
+export function arcadeShouldEnd(run: ArcadeRun, serverElapsedMs: number): boolean {
+  return run.over || serverElapsedMs >= ARCADE_MS;
+}

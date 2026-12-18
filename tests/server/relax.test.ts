@@ -427,6 +427,20 @@ describe('saídas e limites', () => {
 });
 
 describe('fliperama', () => {
+  it('tempo esgotado no servidor (aba parada): solta e avisa que a partida não contou', () => {
+    const A = play();
+    tick(ARCADE_MS + ARCADE_GRACE_MS + 100);
+    expect(s.relax.arcade.player).toBeNull();
+    expect(A.frozen).toBe(false);
+    expect(emit.toast).toHaveBeenCalledWith(A.id, expect.stringContaining('não contou'));
+  });
+  it('resultado recusado avisa que a partida não contou', () => {
+    const A = play();
+    tick(10000);
+    expect(arcadeEnd(s, A.id, arcadeMaxScore(10000) + 1, emit)).toBe(false);
+    expect(emit.toast).toHaveBeenCalledWith(A.id, expect.stringContaining('não contou'));
+  });
+
   const play = (worth = true) => {
     if (!worth) s.missions = [mission('active')];
     const A = at(join('A'), MAP.relax.arcade);
@@ -549,6 +563,16 @@ describe('batata quente', () => {
     expect(potatoPass(s, B.id, 'next', emit)).toBe(true); land();
     expect(m().holder).toBe(C.id);
     for (const junk of ['x', 3, null, undefined, {}]) expect(potatoPass(s, C.id, junk, emit)).toBe(false);
+  });
+  it('quem herda o chamado de quem saiu não fica preso ao remetente antigo', () => {
+    const [A, B, C] = potato(4);
+    potatoPass(s, A.id, 'next', emit); land();
+    expect(m()).toMatchObject({ holder: B.id, lastFrom: A.id });
+    leaveRelax(s, B.id, emit);
+    expect(m().holder).toBe(C.id);
+    expect(potatoPass(s, C.id, 'left', emit)).toBe(true);
+    land();
+    expect(m().holder).toBe(A.id);
   });
   it('E com o remetente à direita vai para o outro lado; seta para o remetente é recusada com aviso', () => {
     const [A, B, C] = potato();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createArcade, stepArcade, type ArcadeRun } from '../../client/ui/arcadeLogic';
+import { arcadeShouldEnd, createArcade, stepArcade, type ArcadeRun } from '../../client/ui/arcadeLogic';
 import { arcadeMaxScore } from '../../shared/arcade';
 import { ARCADE_FIRST_GAP_MS, ARCADE_INBOX_MAX, ARCADE_MS, ARCADE_RE_EVERY, ARCADE_RE_VALUE } from '../../shared/constants';
 
@@ -52,5 +52,21 @@ describe('fliperama: caixa de entrada', () => {
     play(r, ARCADE_MS + 1000, perfect, (x) => expect(x.score).toBeLessThanOrEqual(arcadeMaxScore(x.elapsedMs)));
     expect(r.over).toBe(true);
     expect(r.elapsedMs).toBeGreaterThanOrEqual(ARCADE_MS);
+  });
+});
+
+describe('fim pelo relógio do servidor', () => {
+  it('termina quando o relógio do servidor chega ao fim, mesmo com a simulação atrasada (aba parada, máquina lenta)', () => {
+    const run = createArcade(() => 0.5);
+    stepArcade(run, 20000, 0.5);
+    expect(arcadeShouldEnd(run, 30000)).toBe(false);
+    expect(arcadeShouldEnd(run, ARCADE_MS)).toBe(true);
+    // a pontuação mandada nunca passa do teto do tempo do servidor
+    expect(run.score).toBeLessThanOrEqual(arcadeMaxScore(ARCADE_MS));
+  });
+  it('termina quando a simulação acaba (caixa cheia ou tempo)', () => {
+    const run = createArcade(() => 0.5);
+    run.over = true;
+    expect(arcadeShouldEnd(run, 0)).toBe(true);
   });
 });
