@@ -57,7 +57,7 @@ Por quê: dia de descompressão do time; a sátira é sobre situações e papéi
   - ⏱ +`LAB_BOX_TIME_MS` (5 s) de corrida.
   - Quando todas as frases já foram reveladas, caixas de frase viram ⭐.
 - **Fim antecipado:** se todas as frases forem reveladas, a corrida termina na hora com bônus de `LAB_ALL_REVEALED_PTS` (5 ⭐).
-- **Frases não reveladas** (*escolha do assistente*, para cumprir a anti-meta): cada frase **verdadeira** não revelada entra na montagem como cartão "🔒 ████ (frase corrompida)". Ela vale como a frase certa, só que o texto fica escondido; a pessoa ainda deduz o lugar dela pelas cores. Intrusas não reveladas simplesmente não aparecem.
+- **Frases não reveladas** (*escolha do assistente*, para cumprir a anti-meta): cada frase **verdadeira** não revelada entra na montagem como cartão "🔒 ████ (frase corrompida)". Ela vale como a frase certa, só que o texto fica escondido; a pessoa ainda deduz o lugar dela pelas cores. Intrusas não reveladas simplesmente não aparecem. Os cartões corrompidos são iguais entre si; quando um deles recebe 🟩 num envio, **o texto dele é revelado** e ele passa a ser uma frase comum (*escolha do assistente*: evita adivinhação pura sem entregar o lugar de graça).
 - A corrida roda no navegador (como a cobrinha); o servidor abre a corrida, cobra os tokens e recebe o resultado (quantas caixas de cada tipo, quantas batidas), limitando os valores ao possível no tempo máximo. Queda, convocação, alinhamento, fim do dia ou reinício no meio da corrida: a corrida é encerrada com o que já tiver sido revelado (*escolha do assistente*: não devolve tokens, porque não dá para correr de novo no dia; o resultado parcial vale).
 
 ### 4.4 Montagem do prompt
@@ -66,6 +66,7 @@ Por quê: dia de descompressão do time; a sátira é sobre situações e papéi
 - **Enviar prompt** (com os 5 espaços cheios) custa `LAB_SEND_COST` tokens (5) e mostra as cores em cada espaço: 🟩 lugar certo, 🟨 frase verdadeira no lugar errado, ⬛ intrusa.
 - A IA responde com uma frase sorteada conforme o número de 🟩: 0–1, 2–3, 4 (ex.: "Você tem razão... devemos seguir por outro caminho", "Fiz um app de receitas em COBOL").
 - **Acertou (5 🟩):** "Deploy feito! Funciona na minha máquina." Ganha ⭐ conforme o número de envios: 30, 25, 20, 15, 10, 5 (`LAB_PTS_BY_TRY`). +1 na missão do Laboratório e na estatística `apps`.
+- **Fim do dia com a montagem pela metade** (*escolha do assistente*): a montagem é descartada, sem pontos e sem `chamados` (para não render prêmio abandonando). Aviso: "O expediente acabou e o prompt ficou no rascunho."
 - **6 envios sem acertar:** "A IA desistiu e abriu um chamado." Sem pontos; o desafio do dia termina (*escolha do assistente*, seguindo o "uma vez por dia"). Ganha estatística `chamados` para um prêmio.
 
 ### 4.5 Quadro de missões
