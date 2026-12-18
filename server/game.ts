@@ -158,9 +158,11 @@ export class Game {
   interviewResult(socketId: string, won: boolean): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p || s.phase !== 'day' || s.paused) return;
-    const r = finishInterview(s, p.id, won === true, this.rng, this.content.npcs);
-    if (!r) return;
+    // Pausa não descarta o resultado: o prazo da entrevista já fica parado enquanto o jogo está pausado.
+    if (!p) return;
+    const r = s.phase === 'day' ? finishInterview(s, p.id, won === true, this.rng, this.content.npcs) : null;
+    // Sem entrevista aberta (já cancelada, ex.: queda e reconexão): avisa para o cliente fechar o painel.
+    if (!r) { this.emit.interviewEnd(p.id, { won: false, cancelled: true, message: 'Entrevista interrompida' }); return; }
     if (r.won) this.award(p.id, PTS_INTERVIEW);
     this.emit.interviewEnd(p.id, { won: r.won, message: r.message });
   }

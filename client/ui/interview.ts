@@ -33,6 +33,8 @@ export function initInterview(): void {
   uiRoot().appendChild(panel);
   socket.on('interviewStart', open);
   socket.on('interviewEnd', end);
+  // Conexão caiu: o servidor já cancelou a entrevista; não deixar o painel preso.
+  socket.on('disconnect', () => { if (interviewOpen()) close(); });
   window.addEventListener('keydown', (e) => {
     if (!interviewOpen() || !st || uiState.typing) return;
     const d = KEYS[e.key];
@@ -130,6 +132,8 @@ function close(): void {
 }
 
 function end(e: InterviewEnd): void {
+  // Resposta atrasada para um painel já fechado: não mexer no uiState de outros painéis.
+  if (!interviewOpen()) return;
   clearInterval(loop);
   loop = undefined;
   if (e.cancelled) { close(); toast('Entrevista interrompida: tokens devolvidos'); return; }

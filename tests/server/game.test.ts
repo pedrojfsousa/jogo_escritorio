@@ -484,6 +484,21 @@ describe('pântano no Game', () => {
     g.tick(100);
     expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ cancelled: true }));
   });
+  it('resultado com o jogo pausado pelo host ainda vale', () => {
+    toNpc('A', 0);
+    g.interact('A', { kind: 'npc', id: 0 });
+    g.tick(INTERVIEW_MIN_MS);
+    g.host('A', 'pause');
+    g.interviewResult('A', true);
+    expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ won: true }));
+    expect(g.snapshot().players.find((p) => p.name === 'A')!.hints).toHaveLength(1);
+  });
+  it('resultado sem entrevista aberta (ex.: cancelada por queda) fecha o painel do cliente', () => {
+    g.interviewResult('A', true);
+    expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ cancelled: true }));
+    expect(me('A').points).toBe(0);
+    expect(g.snapshot().players.find((p) => p.name === 'A')!.hints).toHaveLength(0);
+  });
   it('prazo estourado: derrota avisada ao jogador', () => {
     toNpc('A', 0);
     g.interact('A', { kind: 'npc', id: 0 });
