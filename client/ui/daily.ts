@@ -1,10 +1,13 @@
 import type { Mission, Snapshot } from '../../shared/types';
-import { howItWorks, taskLabel, weekday } from '../daily/text';
+import { howItWorks, showHowItWorks, taskLabel, weekday } from '../daily/text';
 import { myId, onSnapshot, socket } from '../net';
 import { missionHowTo } from '../tutorial/logic';
 import { el, esc, hhmm, uiRoot } from './dom';
 
 let panel: HTMLDivElement;
+const SEEN_KEY = 'vale-howto-seen';
+/** Dia em que esta aba mostrou o "Como funciona" (continua aparecendo até o fim dessa Daily). */
+let howtoDay = 0;
 
 export function initDaily(): void {
   panel = el('div', 'panel daily-card');
@@ -27,19 +30,26 @@ function render(s: Snapshot): void {
   const key = JSON.stringify([s.day, ready, me?.tasks, s.missions.map((m) => m.id), d?.headline, s.rules]);
   if (panel.dataset.key !== key) {
     panel.dataset.key = key;
+    const seen = sessionStorage.getItem(SEEN_KEY) === '1' && howtoDay !== s.day;
+    const howto = showHowItWorks({ firstDay: !d, seen })
+      ? `<h3>📋 Como funciona</h3><ul class="howto">${howItWorks(s.rules).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
+      : '';
+    if (howto) { sessionStorage.setItem(SEEN_KEY, '1'); howtoDay = s.day; }
     const yesterday = d
       ? `<h3>📰 Ontem (dia ${d.day})</h3>
         <div class="daily-stats">
           <div><b>${d.done}</b><span>tarefas do time feitas</span></div>
           <div><b>${d.failed}</b><span>perdidas</span></div>
           <div><b>${d.harvests}</b><span>dashboards colhidos</span></div>
+          <div><b>${d.moralDelta > 0 ? '+' : d.moralDelta < 0 ? '−' : ''}${Math.abs(d.moralDelta)}</b><span>💪 Moral</span></div>
           ${mine ? `<div><b>${mine.done}/${mine.total}</b><span>suas tarefas</span></div>` : ''}
         </div>
         <p class="headline">“${esc(d.headline)}”</p>`
-      : `<h3>📋 Como funciona</h3><ul class="howto">${howItWorks(s.rules).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
+      : '';
     const tasks = me?.tasks ?? [];
     panel.innerHTML = `
       <h2>☕ Daily · Dia ${s.day} · ${weekday(s.day)}</h2>
+      ${howto}
       ${yesterday}
       <h3>👥 Tarefas do time hoje</h3>
       <ul class="daily-list">${s.missions.map(missionRow).join('') || '<li class="hint">Nenhuma tarefa do time hoje.</li>'}</ul>

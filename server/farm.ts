@@ -1,4 +1,4 @@
-import { BOOST_GROWTH_MULT, DUBIOUS_DASHBOARD_NAME, GROW_MS, INTERACT_RADIUS, WATER_DURATION_MS, WITHER_DRY_MS } from '../shared/constants';
+import { DAY_MINUTES_DEFAULT, BOOST_GROWTH_MULT, DUBIOUS_DASHBOARD_NAME, GROW_MS, INTERACT_RADIUS, WATER_DURATION_MS, WITHER_DRY_MS } from '../shared/constants';
 import type { Item, Plot, PlotState } from '../shared/types';
 import type { ServerState } from './state';
 
@@ -55,7 +55,7 @@ export function interactPlot(
       p.inventory.push(item);
       p.stats.harvests++;
       s.harvestsToday++;
-      const growMs = s.activeMs - plot.plantedAtMs;
+      const growMs = (s.activeMs - plot.plantedAtMs) * (DAY_MINUTES_DEFAULT / s.rules.dayMinutes);
       resetPlot(plot);
       return { ok: true, message: `Colheu: ${item.name}`, harvested: item, action: 'harvest', growMs, boost };
     }
@@ -72,7 +72,9 @@ function resetPlot(plot: Plot): void {
   Object.assign(plot, { state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0, boost: null });
 }
 
-export function tickFarm(s: ServerState, dtMs: number, onWithered: (plot: Plot) => void): void {
+export function tickFarm(s: ServerState, realDtMs: number, onWithered: (plot: Plot) => void): void {
+  // Dia mais curto, plantação mais rápida: crescer, secar e murchar ocupam a mesma fração do dia que num dia de 10 min.
+  const dtMs = realDtMs * (DAY_MINUTES_DEFAULT / s.rules.dayMinutes);
   for (const plot of s.plots) {
     if (plot.state !== 'growing') continue;
     const wet = Math.min(dtMs, plot.wetMs);

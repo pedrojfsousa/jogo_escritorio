@@ -35,3 +35,8 @@ export function taskLabel(t: IndividualTask): string {
     : t.type === 'clean' ? `💎 Acertar ${t.target} na Mina` : `💻 Entregar ${t.target} app no Laboratório`;
   return `${what} (${Math.min(t.progress, t.target)}/${t.target})`;
 }
+
+/** "Como funciona" na Daily: sempre no dia 1, e na primeira Daily de quem entrou depois. */
+export function showHowItWorks(o: { firstDay: boolean; seen: boolean }): boolean {
+  return o.firstDay || !o.seen;
+}

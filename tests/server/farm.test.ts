@@ -40,6 +40,14 @@ describe('interactPlot', () => {
     interactPlot(s, a.id, 0, rng, names);
     expect(a.stats).toMatchObject({ waterings: 1, wateredOthers: 0 });
   });
+  it('dia de 3 min: o tempo de crescimento para o bônus vem na escala do dia de 10 min', () => {
+    s.rules = { ...s.rules, dayMinutes: 3 };
+    const a = player('A');
+    s.plots[0].state = 'ready';
+    s.plots[0].plantedAtMs = 0;
+    s.activeMs = 30_000;
+    expect(interactPlot(s, a.id, 0, rng, names).growMs).toBeCloseTo(100_000);
+  });
   it('colher ready adiciona item, stats.harvests++, canteiro volta a empty', () => {
     const a = player('A');
     s.plots[0].state = 'ready';
@@ -89,6 +97,23 @@ describe('tickFarm', () => {
     s.plots[0].wetMs = GROW_MS;
     tickFarm(s, GROW_MS, vi.fn());
     expect(s.plots[0].state).toBe('ready');
+  });
+  it('dia de 3 min: a plantação anda 10/3 vezes mais rápido (pronto em 30% do tempo)', () => {
+    s.rules = { ...s.rules, dayMinutes: 3 };
+    const a = player('A');
+    interactPlot(s, a.id, 0, rng, names);
+    s.plots[0].wetMs = GROW_MS;
+    tickFarm(s, GROW_MS * 0.3 - 1000, vi.fn());
+    expect(s.plots[0].state).toBe('growing');
+    tickFarm(s, 1000, vi.fn());
+    expect(s.plots[0].state).toBe('ready');
+  });
+  it('dia de 3 min: a rega também acaba proporcionalmente mais rápido', () => {
+    s.rules = { ...s.rules, dayMinutes: 3 };
+    const a = player('A');
+    interactPlot(s, a.id, 0, rng, names);
+    tickFarm(s, WATER_DURATION_MS * 0.3, vi.fn());
+    expect(s.plots[0].wetMs).toBeCloseTo(0);
   });
   it('murcha após WITHER_DRY_MS seco, chamando onWithered uma vez', () => {
     const a = player('A');

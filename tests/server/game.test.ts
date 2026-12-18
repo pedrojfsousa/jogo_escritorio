@@ -212,6 +212,14 @@ describe('Daily no Game', () => {
     expect(b.frozen).toBe(true);
     expect(isInside(MAP.meetingRoom, b.x, b.y)).toBe(true);
   });
+  it('resumo de ontem traz a variação de Moral do dia', () => {
+    join('A');
+    g.start('A', { groupAreas: ['plantacao'], individualTasks: 0, days: 3, dayMinutes: 10 });
+    g.host('A', 'skip-day');
+    g.state.moral = 70;
+    g.host('A', 'skip-day');
+    expect(g.snapshot().daily!.moralDelta).toBe(70 - 50 - 10);
+  });
   it('quem recarrega na daily volta a sentar sem ocupar a cadeira de outro', () => {
     join('A'); join('B'); join('C');
     g.start('A');

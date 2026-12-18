@@ -63,6 +63,8 @@ export interface Mission {
 /** Resumo do dia anterior, mostrado na Daily seguinte. */
 export interface DailySummary {
   day: number; done: number; failed: number; harvests: number; headline: string;
+  /** Quanto a Moral do time mudou ao longo do dia (da Daily ao fim do expediente). */
+  moralDelta: number;
   /** Tarefas individuais de ontem, por pessoa. */
   tasks: Record<string, { done: number; total: number }>;
 }

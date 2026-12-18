@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { areaLabel, howItWorks, taskLabel, weekday } from '../../client/daily/text';
+import { areaLabel, howItWorks, showHowItWorks, taskLabel, weekday } from '../../client/daily/text';
 import type { SprintRules } from '../../shared/types';
 
 const rules: SprintRules = { groupAreas: ['plantacao', 'mina', 'lab', 'pantano', 'reuniao'], individualTasks: 2, days: 5, dayMinutes: 10 };
@@ -17,6 +17,11 @@ describe('textos da Daily', () => {
     const t = howItWorks({ ...rules, individualTasks: 0, days: 1 }).join('\n');
     expect(t).not.toContain('individua');
     expect(t).toContain('1 daily');
+  });
+  it('Como funciona aparece no dia 1 e na primeira Daily de quem entrou depois', () => {
+    expect(showHowItWorks({ firstDay: true, seen: true })).toBe(true);
+    expect(showHowItWorks({ firstDay: false, seen: false })).toBe(true);
+    expect(showHowItWorks({ firstDay: false, seen: true })).toBe(false);
   });
   it('weekday recomeça depois de sexta (dia 6 = Seg)', () => {
     expect(weekday(1)).toBe('Seg');

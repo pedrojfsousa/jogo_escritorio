@@ -89,6 +89,7 @@ export class Game {
         harvests: s.harvestsToday,
         headline: s.process?.mapped ? PROCESS_HEADLINE : headlines[Math.floor(this.rng() * headlines.length)],
         tasks,
+        moralDelta: s.moral - s.moralAtDayStart,
       };
     },
     onDailyStart: (s) => this.beginDay(s),
@@ -111,6 +112,7 @@ export class Game {
   private beginDay(s: ServerState): void {
     s.harvestsToday = 0;
     s.dailyReady = [];
+    s.moralAtDayStart = s.moral;
     for (const p of s.players.values()) p.emotesToday = 0;
     refillAll(s);
     dealMissions(s, this.content.missions, this.rng);

@@ -87,6 +87,8 @@ export interface ServerState {
   rules: SprintRules;
   /** Quem já clicou "Bora!" na Daily de hoje. */
   dailyReady: string[];
+  /** Moral no começo do dia (para o resumo da Daily seguinte). */
+  moralAtDayStart: number;
   /** Tarefas individuais de hoje, por jogador (ficam com quem cai e volta). */
   tasks: Map<string, IndividualTask[]>;
   ceremony: CeremonyResult | null;
@@ -125,7 +127,7 @@ export function createInitialState(): ServerState {
   return {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
-    summon: null, summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], tasks: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
+    summon: null, summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
     blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(), lab: emptyLab(),
   };
 }
