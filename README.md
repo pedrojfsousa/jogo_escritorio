@@ -28,6 +28,14 @@ DEBUG_SPEED=60 npm run dev
 - 📣 **Palestra do Diretor**: todo mundo a tempo dá +3 de Moral; cada atrasado tira 2.
 - 🏆 Depois do último dia, a cerimônia com o pódio e os prêmios.
 
+## Só uma mudancinha na Diretoria
+
+- 🔁 Quando o time está prestes a fechar uma demanda do Jira, há uma chance (25%, ou 10% com o Pântano mapeado) de o cliente mudar o pedido. Acontece no máximo uma vez por demanda, e nunca nas demandas do Pântano e da Reunião.
+- 📣 A mudança vira uma **convocação para a Sala da Diretoria** (a porta no sul do Escritório Central): um banner mostra o que mudou e quanto cresce ("+2"). Quem chega em 15 s ganha +5 ⭐; quem não vai não é punido e continua trabalhando.
+- 🗣️ Na sala, o time tem 20 s para **negociar o escopo**: **E** (ou o botão **Negociar!**) enche um medidor compartilhado, sem gastar tokens (máx. 12 toques por segundo por pessoa). Meta: 60 toques por pessoa que chegou.
+- Resultado: medidor **cheio** cancela a mudança; **na marca da metade** o extra cai pela metade (+1); **abaixo**, a mudança vem inteira (+2; no Laboratório o extra é +1, então a metade já cancela). Ninguém na sala: a mudança vem inteira.
+- Durante a negociação a demanda aparece como "🗣️ em negociação" no quadro e as outras convocações esperam.
+
 ## Mina de Dados
 
 - ⛏️ **Minerar**: segure E num bloco da Mina (5 tokens, +1 ⭐) para ganhar um arquivo bruto 📄. A mochila leva até 3 arquivos.
