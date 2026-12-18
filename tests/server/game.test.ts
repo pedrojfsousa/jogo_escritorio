@@ -135,7 +135,7 @@ describe('Game', () => {
     expect(emit.toast).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('plantada'));
   });
   it('socket desconhecido não quebra nada', () => {
-    expect(() => { g.move('x', { x: 1, y: 1, dir: 'up', moving: false }); g.interact('x', { kind: 'plot', id: 0 }); g.chat('x', 'oi'); g.host('x', 'pause'); g.meetingHold('x', true); }).not.toThrow();
+    expect(() => { g.move('x', { x: 1, y: 1, dir: 'up', moving: false }); g.interact('x', { kind: 'plot', id: 0 }); g.chat('x', 'oi'); g.host('x', 'pause'); }).not.toThrow();
   });
 });
 

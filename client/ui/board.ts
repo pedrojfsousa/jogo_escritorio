@@ -15,15 +15,13 @@ export function initBoard(): void {
 const STATUS: Record<Mission['status'], string> = { active: '⏳', done: '✅', failed: '❌' };
 
 function row(m: Mission): string {
-  const progress = m.type === 'meeting'
-    ? (m.status === 'done' ? 'Reunião feita' : 'Juntem o time na Sala de Reunião e segurem E')
-    : `${Math.min(m.progress, m.target)}/${m.target} ${missionHowTo(m.type).unit}`;
+  const progress = `${Math.min(m.progress, m.target)}/${m.target} ${missionHowTo(m.type).unit}`;
   const how = missionHowTo(m.type).howTo;
-  const pct = m.type === 'meeting' ? (m.status === 'done' ? 100 : 0) : Math.min(100, (m.progress / m.target) * 100);
+  const pct = Math.min(100, (m.progress / m.target) * 100);
   return `<li class="mission ${m.status}">
     <div class="m-title">${STATUS[m.status]} ${esc(m.title)} ${m.mudancinha ? '<span class="badge" title="O pedido mudou: a missão ficou maior.">🔁 só uma mudancinha</span>' : ''}</div>
     <div class="m-desc">${esc(m.description)}</div>
-    ${how && m.type !== 'meeting' && m.status === 'active' ? `<div class="m-how">👉 Como fazer: ${esc(how)}</div>` : ''}
+    ${how && m.status === 'active' ? `<div class="m-how">👉 Como fazer: ${esc(how)}</div>` : ''}
     <div class="m-meta"><span class="bar"><span style="width:${pct}%"></span></span> ${progress} · até ${hhmm(m.deadlineMin)}</div>
   </li>`;
 }

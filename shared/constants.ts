@@ -15,7 +15,6 @@ export const HOLD_ACTION_MS = 1_000; // barra de progresso no cliente
 export const GROW_MS = 90_000; // tempo molhado para ficar pronto
 export const WATER_DURATION_MS = 30_000; // quanto dura uma regada
 export const WITHER_DRY_MS = 60_000; // seco por isso → murcha
-export const MEETING_HOLD_MS = 5_000;
 export const MUDANCINHA_CHANCE = 0.25;
 export const MUDANCINHA_EXTRA = 2;
 export const MORAL_START = 50, MORAL_MIN = 0, MORAL_MAX = 100;
@@ -36,7 +35,7 @@ export const TELEPORT_PX = 160;
 // Pontos
 export const PTS_HARVEST = 10, PTS_SPEED_BONUS_MAX = 10;
 export const SPEED_BONUS_FULL_FACTOR = 1.2, SPEED_BONUS_ZERO_FACTOR = 3;
-export const PTS_WATER_OTHER = 3, PTS_CLEAR = 2, PTS_MEETING = 5;
+export const PTS_WATER_OTHER = 3, PTS_CLEAR = 2;
 export const PTS_SUMMON_ARRIVE = 10, PTS_SUMMON_FIRST = 5, PTS_SUMMON_LATE = -5;
 export const LECTURE_TAPS_PER_POINT = 5;
 // Convocação

@@ -63,7 +63,7 @@ function texts(data: unknown, file: string): string[] {
 }
 
 const STATS = Object.keys(emptyStats());
-const MISSION_TYPES: MissionType[] = ['harvest', 'meeting', 'clean', 'clean-harvest'];
+const MISSION_TYPES: MissionType[] = ['harvest', 'clean', 'clean-harvest'];
 
 function missions(data: unknown): MissionTemplate[] {
   const F = 'missions.json';
@@ -85,7 +85,7 @@ function missions(data: unknown): MissionTemplate[] {
       deadlineMin: d as number, perPlayer: o.perPlayer as number | undefined, fromDay: o.fromDay as number | undefined,
     };
   });
-  for (const kind of ['harvest', 'meeting', 'clean'] as const) {
+  for (const kind of ['harvest', 'clean'] as const) {
     if (!out.some((m) => m.type === kind && (m.fromDay ?? 1) === 1)) fail(F, null, `precisa de pelo menos uma missão do tipo "${kind}" disponível no dia 1`);
   }
   return out;

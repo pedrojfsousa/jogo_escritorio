@@ -16,7 +16,7 @@ function snap(over: Partial<Snapshot> = {}, me: Partial<PlayerPublic> = {}): Sna
       ...p, state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0, boost: null,
     })),
     missions: [], entregas: 0, moral: 50, summon: null, blocks: [], station: { busyBy: null }, process: null,
-    meeting: { present: 0, required: 1, heldMs: 0 }, daily: null, ceremony: null, ...over,
+    daily: null, ceremony: null, ...over,
   };
 }
 const FAR = { x: 19.5 * 32, y: 16.5 * 32 }; // spawn, longe de tudo
@@ -25,9 +25,6 @@ const center = (id: string) => {
   const r = MAP.zones.find((z) => z.id === id)!.rect;
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 };
-const meeting = (status: Mission['status']): Mission => ({
-  id: 'm', templateId: 'm', type: 'meeting', title: 'R', description: '', target: 1, progress: 0, deadlineMin: 900, status, mudancinha: false,
-});
 const summon = (called: string[]): SummonPublic => ({
   phase: 'calling', calledIds: called, arrivedIds: [], remainingMs: 1000, title: 't', text: 'x', teamTaps: 0, tapsPerCut: 30, taps: {},
 });
@@ -54,13 +51,6 @@ describe('dueTutorials', () => {
     expect(dueTutorials(snap({}, { tokens: 95 }), FAR, ME, ALL_BUT('tokens'))).toEqual(['tokens']);
     expect(dueTutorials(snap(), FAR, ME, ALL_BUT('tokens'))).toEqual([]);
   });
-  it('reunião ativa e dentro da sala dispara reuniao; sem missão ativa, não', () => {
-    const room = center('central');
-    const inRoom = { x: MAP.meetingRoom.x + MAP.meetingRoom.w / 2, y: MAP.meetingRoom.y + MAP.meetingRoom.h / 2 };
-    expect(dueTutorials(snap({ missions: [meeting('active')] }), inRoom, ME, ALL_BUT('reuniao'))).toEqual(['reuniao']);
-    expect(dueTutorials(snap({ missions: [meeting('done')] }), inRoom, ME, ALL_BUT('reuniao'))).toEqual([]);
-    expect(dueTutorials(snap({ missions: [meeting('active')] }), { x: room.x, y: MAP.meetingRoom.y + MAP.meetingRoom.h + 200 }, ME, ALL_BUT('reuniao'))).toEqual([]);
-  });
   it('convocação que chama o jogador dispara convocacao; que chama outro, não', () => {
     expect(dueTutorials(snap({ summon: summon([ME]) }), FAR, ME, ALL_BUT('convocacao'))).toEqual(['convocacao']);
     expect(dueTutorials(snap({ summon: summon(['outro']) }), FAR, ME, ALL_BUT('convocacao'))).toEqual([]);
@@ -77,8 +67,8 @@ describe('dueTutorials', () => {
 });
 
 describe('textos', () => {
-  it('missionHowTo cobre os 4 tipos e tipo desconhecido não quebra', () => {
-    for (const t of ['harvest', 'meeting', 'clean', 'clean-harvest']) {
+  it('missionHowTo cobre os 3 tipos e tipo desconhecido não quebra', () => {
+    for (const t of ['harvest', 'clean', 'clean-harvest']) {
       const h = missionHowTo(t);
       expect(h.howTo.length).toBeGreaterThan(0);
       expect(h.unit.length).toBeGreaterThan(0);

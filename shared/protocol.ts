@@ -15,7 +15,6 @@ export interface ClientToServer {
   move(p: MovePayload): void;
   start(): void;
   interact(p: InteractPayload): void;
-  meetingHold(holding: boolean): void;
   chat(text: string): void;
   emote(i: number): void;
   host(a: HostAction): void;

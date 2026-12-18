@@ -198,6 +198,10 @@ describe('validação do conteúdo', () => {
   });
   it('precisa existir ao menos uma missão de cada tipo', () => {
     const m = missions().filter((x: { type: string }) => x.type === 'harvest');
-    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*meeting/);
+    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*clean/);
+  });
+  it('missions.json com type "meeting" falha', () => {
+    const m = missions();
+    expect(() => loadContent(withBroken('missions.json', [...m, { ...m[0], id: 'x', type: 'meeting' }]))).toThrow(/missions\.json.*type/);
   });
 });

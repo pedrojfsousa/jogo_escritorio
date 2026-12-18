@@ -33,7 +33,7 @@ function seat(i: number): { x: number; y: number } {
 
 function sit(s: ServerState, p: ServerPlayer): void {
   const others = [...s.players.values()].filter((o) => o !== p && o.frozen).length;
-  Object.assign(p, seat(others), { frozen: true, freeWalk: false, holdingMeeting: false, moving: false, dir: 'up' });
+  Object.assign(p, seat(others), { frozen: true, freeWalk: false, moving: false, dir: 'up' });
 }
 
 function startSummon(s: ServerState, templates: EventTemplate[], rng: () => number, emit: SummonEmit): void {
@@ -56,7 +56,7 @@ function startSummon(s: ServerState, templates: EventTemplate[], rng: () => numb
   const k = Math.floor(rng() * t.texts.length);
   const texts = [...t.texts.slice(k), ...t.texts.slice(0, k)];
   const callText = t.callTexts[Math.floor(rng() * t.callTexts.length)] ?? '';
-  for (const p of called) Object.assign(p, { freeWalk: true, locked: false, holdingMeeting: false });
+  for (const p of called) Object.assign(p, { freeWalk: true, locked: false });
   s.summon = {
     phase: 'calling', calledIds: called.map((p) => p.id), arrivedIds: [], remainingMs: SUMMON_CALL_MS,
     title: t.title, teamTaps: 0, tapsPerCut: LECTURE_TAPS_PER_CUT, taps: {}, callText, texts, lectureElapsedMs: 0,

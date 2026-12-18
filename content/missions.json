@@ -28,22 +28,6 @@
     "fromDay": 3
   },
   {
-    "id": "alinhamento",
-    "type": "meeting",
-    "title": "Reunião de Alinhamento",
-    "description": "Juntem o time na Sala de Reunião e segurem E até todo mundo estar alinhado.",
-    "deadlineMin": 900,
-    "mudancinhaText": "Ficou alinhado que vamos marcar outra reunião."
-  },
-  {
-    "id": "kickoff",
-    "type": "meeting",
-    "title": "Kickoff do projeto que já começou",
-    "description": "O projeto começou semana passada, mas o kickoff é hoje. Todo mundo na Sala de Reunião.",
-    "deadlineMin": 840,
-    "mudancinhaText": "Faltou alguém importante. Vamos repetir o kickoff."
-  },
-  {
     "id": "base-pra-ontem",
     "type": "clean",
     "title": "Base pra ontem",

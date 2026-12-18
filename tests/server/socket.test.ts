@@ -54,7 +54,7 @@ describe('payloads malformados não derrubam o servidor', () => {
     a.emit('start');
     const junk: unknown[] = [null, 1, 'x', {}, [], { kind: 'plot', id: 'length' }, { kind: 'plot', id: 'constructor' },
       { x: 'a', y: null }, { code: 1, name: 2 }, { code: 'vale', name: { a: 1 } }];
-    const events = ['move', 'interact', 'meetingHold', 'chat', 'emote', 'host', 'start', 'lectureTap', 'cleanAnswer', 'passPostits', 'boardAction'];
+    const events = ['move', 'interact', 'chat', 'emote', 'host', 'start', 'lectureTap', 'cleanAnswer', 'passPostits', 'boardAction'];
     for (const j of junk) for (const ev of events) (a as unknown as { emit: (e: string, p: unknown) => void }).emit(ev, j);
     for (const j of junk) {
       const r = await (a as unknown as { emitWithAck: (e: string, p: unknown) => Promise<unknown> }).emitWithAck('join', j);

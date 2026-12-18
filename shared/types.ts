@@ -31,7 +31,7 @@ export interface Plot {
   id: number; x: number; y: number; state: PlotState; growthMs: number; wetMs: number; dryMs: number;
   plantedBy: string | null; name: string | null; plantedAtMs: number; boost: 'clean' | 'dubious' | null;
 }
-export type MissionType = 'harvest' | 'meeting' | 'clean' | 'clean-harvest';
+export type MissionType = 'harvest' | 'clean' | 'clean-harvest';
 export interface Mission {
   id: string; templateId: string; type: MissionType; title: string; description: string;
   target: number; progress: number; deadlineMin: number; status: 'active' | 'done' | 'failed'; mudancinha: boolean;
@@ -48,7 +48,6 @@ export interface Snapshot {
   phase: Phase; paused: boolean; day: number; minuteOfDay: number; players: PlayerPublic[]; plots: Plot[];
   missions: Mission[]; entregas: number; moral: number; summon: SummonPublic | null;
   blocks: MineBlock[]; station: { busyBy: string | null }; process: ProcessPublic | null;
-  meeting: { present: number; required: number; heldMs: number };
   daily: DailySummary | null; ceremony: CeremonyResult | null;
 }
 export type JoinError = 'codigo' | 'cheio' | 'nome-em-uso' | 'nome-invalido';
