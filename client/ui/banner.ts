@@ -1,10 +1,12 @@
 import type { Snapshot } from '../../shared/types';
 import { myId, onSnapshot, socket } from '../net';
 import { el, esc, patchHtml, rightCol, uiRoot } from './dom';
+import { negotiateHtml } from './negotiateView';
 
 let banner: HTMLDivElement;
 let summonBox: HTMLDivElement;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
+let latest: Snapshot | null = null;
 
 export function initBanner(): void {
   banner = el('div', 'panel banner');
@@ -14,6 +16,13 @@ export function initBanner(): void {
   uiRoot().append(banner);
   rightCol().append(summonBox);
   socket.on('banner', (m) => show(m.title, m.text));
+  // pointerdown delegado: o painel é reescrito a cada snapshot e um onclick num filho perderia o clique.
+  summonBox.addEventListener('pointerdown', (e) => {
+    if (!(e.target as HTMLElement).closest('[data-a="negotiate"]')) return;
+    const sm = latest?.summon;
+    const id = myId();
+    if (sm?.kind === 'change' && sm.phase === 'negotiate' && id && sm.arrivedIds.includes(id) && !latest?.paused) socket.emit('negotiateTap');
+  });
   onSnapshot(renderSummon);
 }
 
@@ -30,6 +39,7 @@ export function show(title: string, text: string): void {
 }
 
 function renderSummon(s: Snapshot): void {
+  latest = s;
   if (s.phase !== 'day') banner.hidden = true;
   const sm = s.phase === 'day' ? s.summon : null;
   // No alinhamento em andamento, o painel central assume.
@@ -43,8 +53,12 @@ function renderSummon(s: Snapshot): void {
       const p = s.players.find((pl) => pl.id === id);
       return `<li>${sm.arrivedIds.includes(id) ? '✅' : '🏃'} ${esc(p?.name ?? '?')}</li>`;
     }).join('');
-    const what = sm.kind === 'alignment' ? '🔔 Alinhamento' : '📣 Convocação';
-    html = `<div class="summon-title">${what}: ${secs}s para chegar à sala</div><ul class="summon-list">${list}</ul>`;
+    const what = sm.kind === 'alignment' ? '🔔 Alinhamento' : sm.kind === 'change' ? '🔁 Mudancinha' : '📣 Convocação';
+    const where = sm.kind === 'change' ? 'à Diretoria' : 'à sala';
+    html = `<div class="summon-title">${what}: ${secs}s para chegar ${where}</div><ul class="summon-list">${list}</ul>`;
+  } else if (sm.kind === 'change' && sm.negotiation) {
+    const me = myId();
+    html = negotiateHtml({ secs, negotiation: sm.negotiation, attendee: !!me && sm.arrivedIds.includes(me) });
   } else {
     const me = myId();
     const patience = (sm.teamTaps % sm.tapsPerCut) / sm.tapsPerCut;

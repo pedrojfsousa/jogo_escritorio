@@ -105,6 +105,7 @@ export class WorldScene extends Phaser.Scene {
       const sm = this.snap?.summon;
       const id = myId();
       if (sm?.phase === 'lecture' && id && sm.arrivedIds.includes(id) && !this.snap?.paused) socket.emit('lectureTap');
+      if (sm?.kind === 'change' && sm.phase === 'negotiate' && id && sm.arrivedIds.includes(id) && !this.snap?.paused) socket.emit('negotiateTap');
       if (sm?.phase === 'align' && id && sm.align?.pieces.some((x) => x.playerId === id) && !this.snap?.paused) socket.emit('alignTap');
     };
     const onBlur = () => { kb.resetKeys(); this.holdTarget = null; };
@@ -506,7 +507,7 @@ export class WorldScene extends Phaser.Scene {
     const id = myId();
     const me = this.me;
     if (!me || !id || this.snap?.phase !== 'day' || sm?.phase !== 'calling' || !sm.calledIds.includes(id) || sm.arrivedIds.includes(id)) return;
-    const r = MAP.meetingRoom;
+    const r = sm.kind === 'change' ? MAP.directorRoom : MAP.meetingRoom;
     const ang = Phaser.Math.Angle.Between(me.x, me.y, r.x + r.w / 2, r.y + r.h / 2);
     const dist = 28 + Math.sin(time / 120) * 4;
     const cx = me.x + Math.cos(ang) * dist, cy = me.y - 8 + Math.sin(ang) * dist;

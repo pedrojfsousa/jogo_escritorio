@@ -19,7 +19,7 @@ function row(m: Mission): string {
   const how = missionHowTo(m.type).howTo;
   const pct = Math.min(100, (m.progress / m.target) * 100);
   return `<li class="mission ${m.status}">
-    <div class="m-title">${STATUS[m.status]} ${esc(m.title)} ${m.mudancinha ? '<span class="badge" title="O pedido mudou: a missão ficou maior.">🔁 só uma mudancinha</span>' : ''}</div>
+    <div class="m-title">${STATUS[m.status]} ${esc(m.title)} ${m.negotiating ? '<span class="badge" title="O time está na Diretoria negociando o escopo.">🗣️ em negociação</span>' : m.mudancinha ? '<span class="badge" title="O pedido mudou e já foi negociado.">🔁 só uma mudancinha</span>' : ''}</div>
     <div class="m-desc">${esc(m.description)}</div>
     ${how && m.status === 'active' ? `<div class="m-how">👉 Como fazer: ${esc(how)}</div>` : ''}
     <div class="m-meta"><span class="bar"><span style="width:${pct}%"></span></span> ${progress} · até ${hhmm(m.deadlineMin)}</div>

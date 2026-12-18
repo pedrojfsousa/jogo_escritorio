@@ -87,6 +87,18 @@ export function renderTutorial(id: TutorialId): TutorialCard {
         lines: ['Corra até a <b>Sala de Reunião</b> (siga a seta): chegar a tempo dá ⭐, atrasar tira.',
           'Na palestra, <b>aperte E</b> várias vezes: dá ⭐ e encurta a palestra. Andar até lá é de graça.'],
       };
+    case 'mudanca':
+      return {
+        title: '🔁 Só uma mudancinha!',
+        html: `<div class="tstage">
+          ${img('avatar-0-right', 'run', 'left:20px;top:34px')}
+          <span class="tpoint" style="left:150px;top:40px">➜</span>
+          <span class="temoji" style="left:190px;top:34px">🏢</span>
+          ${key('E', 'mash', 'left:200px;top:4px')}
+        </div>`,
+        lines: ['O cliente mudou o pedido! Corram para a <b>Sala da Diretoria</b> (siga a seta): chegar dá ⭐.',
+          '<b>Aperte E</b> (ou clique em Negociar) para encher o medidor: cheio cancela a mudança, pela metade ela cai. Não gasta tokens.'],
+      };
     case 'mina':
       return {
         title: '⛏️ Mina de Dados',

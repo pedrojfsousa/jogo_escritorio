@@ -2,8 +2,8 @@ import { INTERACT_RADIUS } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
 import type { Snapshot } from '../../shared/types';
 
-export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mina' | 'pantano' | 'laboratorio';
-export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mina', 'pantano', 'laboratorio'];
+export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mudanca' | 'mina' | 'pantano' | 'laboratorio';
+export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mudanca', 'mina', 'pantano', 'laboratorio'];
 
 const zoneRect = (id: string) => MAP.zones.find((z) => z.id === id)!.rect;
 
@@ -19,6 +19,7 @@ export function dueTutorials(
     tokens: () => !!p && p.tokens < p.tokensMax,
     reuniao: () => s.summon?.kind === 'alignment' && s.summon.calledIds.includes(myId),
     convocacao: () => s.summon?.kind === 'lecture' && s.summon.calledIds.includes(myId),
+    mudanca: () => s.summon?.kind === 'change' && s.summon.calledIds.includes(myId),
     mina: () => isInside(zoneRect('mina'), me.x, me.y),
     pantano: () => isInside(zoneRect('processos'), me.x, me.y),
     laboratorio: () => isInside(zoneRect('vibecoding'), me.x, me.y),
@@ -57,5 +58,5 @@ export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
   { icon: '⬛', label: 'Intrusa', desc: 'A frase não pertence a este prompt.' },
   { icon: '⭐', label: 'Pontos', desc: 'Seus pontos. A cada 50, seu plano de tokens cresce.' },
   { icon: '🪙', label: 'Tokens', desc: 'Energia para andar e agir. Parado, recarrega. Zerou? Espere encher.' },
-  { icon: '🔁', label: 'Só uma mudancinha', desc: 'O pedido mudou: a missão ficou maior.' },
+  { icon: '🔁', label: 'Só uma mudancinha', desc: 'O pedido mudou: o time vai à Diretoria negociar o escopo.' },
 ];
