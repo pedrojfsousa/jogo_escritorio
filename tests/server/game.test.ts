@@ -1237,7 +1237,7 @@ describe('Sala de Descompressão no Game', () => {
     g.tick(f.startMs + f.durMs - g.state.relax.clockMs);
     g.relaxTap('B');
     expect(g.state.relax.pong.match?.rally).toBe(0);
-    g.pongHit('B', arriveY(f));
+    expect(g.pongHit('B', arriveY(f))).toBe(true);
     expect(g.state.relax.pong.match?.rally).toBe(1);
   });
   it('relaxJoin com lixo (null, 1, "x", {}) é ignorado', () => {

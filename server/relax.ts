@@ -125,25 +125,26 @@ function point(s: ServerState, m: PongMatch, scorer: 0 | 1, emit: RelaxEmit): vo
 
 const unit = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
 
-/** O navegador de quem recebe avisa que a bola encostou na raquete dele. Avisos fora da janela ou que não alcançam a bola são ignorados (o tick dá o ponto). */
-export function pongHit(s: ServerState, playerId: string, paddleY: unknown, emit: RelaxEmit): void {
+/** O navegador de quem recebe avisa que a bola encostou na raquete dele (true = rebatida aceita). Avisos fora da janela ou que não alcançam a bola são ignorados (o tick dá o ponto). */
+export function pongHit(s: ServerState, playerId: string, paddleY: unknown, emit: RelaxEmit): boolean {
   const m = s.relax.pong.match;
   const f = m?.flight;
-  if (!m || !f || !relaxOpen(s)) return;
-  if (typeof paddleY !== 'number' || !Number.isFinite(paddleY) || paddleY < 0 || paddleY > 1) return;
+  if (!m || !f || !relaxOpen(s)) return false;
+  if (typeof paddleY !== 'number' || !Number.isFinite(paddleY) || paddleY < 0 || paddleY > 1) return false;
   const side = m.players.indexOf(playerId);
-  if (side !== 1 - f.from) return; // só o recebedor rebate
+  if (side !== 1 - f.from) return false; // só o recebedor rebate
   const t = s.relax.clockMs;
   const arrive = f.startMs + f.durMs;
-  if (t < arrive - PONG_EARLY_MS || t > arrive + PONG_LATE_MS) return;
+  if (t < arrive - PONG_EARLY_MS || t > arrive + PONG_LATE_MS) return false;
   const y = arriveY(f);
-  if (!reaches(paddleY, y)) return;
+  if (!reaches(paddleY, y)) return false;
   m.rally++;
   m.bestRally = Math.max(m.bestRally, m.rally);
   m.paddles[side] = paddleY;
   // parte da chegada (não da hora do aviso): as duas telas continuam a bola sem salto
   m.flight = { from: side as 0 | 1, startMs: arrive, durMs: Math.max(PONG_MIN_MS, Math.round(f.durMs * PONG_SPEEDUP)), y0: y, dy: bounceDy(paddleY, y) };
   if (emit.pong && m.rally % 4 === 0) { const line = emit.pong(); for (const id of m.players) emit.toast(id, `🏓 "${line}"`); }
+  return true;
 }
 
 /** Posição da raquete (só para a outra tela desenhar). */

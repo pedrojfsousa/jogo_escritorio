@@ -175,9 +175,9 @@ export class Game {
     if (p) relaxTap(this.state, p.id, this.relaxEmit, this.rng);
   }
 
-  pongHit(socketId: string, paddleY: unknown): void {
+  pongHit(socketId: string, paddleY: unknown): boolean {
     const p = this.bySocket(socketId);
-    if (p) pongHit(this.state, p.id, paddleY, this.relaxEmit);
+    return !!p && pongHit(this.state, p.id, paddleY, this.relaxEmit);
   }
 
   pongPaddle(socketId: string, y: unknown): void {

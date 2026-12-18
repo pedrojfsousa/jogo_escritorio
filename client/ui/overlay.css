@@ -437,3 +437,5 @@ button.card.back:hover { transform: translateY(-6px); }
 .toasts { z-index: 55; }
 body.pong-on .toasts { top: auto; bottom: 70px; }
 body.pong-on .tcard { display: none; }
+/* Ajuda, menu do host e chat abrem por cima da tela cheia (senão travam a raquete escondidos) */
+.help, .host-menu, .chat { z-index: 60; }

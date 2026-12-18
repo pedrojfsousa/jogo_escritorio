@@ -124,7 +124,7 @@ describe('ping-pong', () => {
     serve();
     const { t: arrive, y } = arrival();
     tick(arrive - s.relax.clockMs);
-    pongHit(s, B.id, y - 0.05, emit);
+    expect(pongHit(s, B.id, y - 0.05, emit)).toBe(true);
     expect(pongOf()).toMatchObject({ rally: 1, score: [0, 0] });
     expect(pongOf().flight).toMatchObject({ from: 1, startMs: arrive, y0: y, durMs: Math.round(PONG_FIRST_MS * PONG_SPEEDUP) });
     expect(pongOf().flight!.dy).toBeCloseTo(bounceDy(y - 0.05, y));
@@ -150,7 +150,7 @@ describe('ping-pong', () => {
     serve();
     const { t: arrive, y } = arrival();
     tick(arrive - PONG_EARLY_MS - 1 - s.relax.clockMs);
-    pongHit(s, B.id, y, emit);
+    expect(pongHit(s, B.id, y, emit)).toBe(false);
     expect(pongOf()).toMatchObject({ rally: 0, score: [0, 0] });
     tick(PONG_EARLY_MS + 1);
     pongHit(s, B.id, y > 0.5 ? y - 0.4 : y + 0.4, emit);

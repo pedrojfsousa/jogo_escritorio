@@ -1,27 +1,24 @@
 // Ping-pong da copa (v2): tela cheia retrô, só para os dois jogadores da partida.
 // A bola sai da trajetória que o servidor fixou; a minha raquete é local e o contato é detectado aqui.
 import { PONG_BALL_HALF, PONG_PADDLE_HALF } from '../../shared/constants';
-import { arriveY, ballAt, reaches } from '../../shared/pong';
+import { ballAt } from '../../shared/pong';
 import type { Snapshot } from '../../shared/types';
 import { myId, onSnapshot, socket } from '../net';
 import { uiRoot } from './dom';
-import { digitSegments, paddleStep, shouldHit } from './pongLogic';
+import { BallTimeline, digitSegments, paddleStep } from './pongLogic';
 import { inRelax } from './relax';
 import { inputBlocked } from './state';
 
 let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
 let snap: Snapshot | null = null;
-let snapAt = 0;
 let active = false;
 let myY = 0.5;
 let otherY = 0.5;
 let dirUp = false, dirDown = false;
 let lastFrame = 0;
 let lastSentY = -1, lastSentAt = 0;
-let flightKey = '';
-let prevElapsed = -Infinity;
-let hitSent = false;
+let timeline = new BallTimeline();
 
 const UP = new Set(['ArrowUp', 'w', 'W']);
 const DOWN = new Set(['ArrowDown', 's', 'S']);
@@ -33,7 +30,7 @@ export function initPongScreen(): void {
   canvas.hidden = true;
   uiRoot().appendChild(canvas);
   ctx = canvas.getContext('2d')!;
-  onSnapshot((s) => { snap = s; snapAt = performance.now(); });
+  onSnapshot((s) => { snap = s; timeline.onSnapshot(s.relax.pong.match?.flight ?? null, performance.now(), !!s.paused); });
   window.addEventListener('keydown', (e) => {
     if (!active || inputBlocked()) return;
     if (UP.has(e.key)) { dirUp = true; e.preventDefault(); e.stopPropagation(); }
@@ -71,7 +68,7 @@ function frame(now: number): void {
     canvas.hidden = !on;
     document.body.classList.toggle('pong-on', on);
     dirUp = dirDown = false;
-    if (on) { myY = 0.5; otherY = 0.5; flightKey = ''; }
+    if (on) { myY = 0.5; otherY = 0.5; timeline = new BallTimeline(); timeline.onSnapshot(m!.flight, performance.now(), !!snap!.paused); }
   }
   const dt = Math.min(50, now - (lastFrame || now));
   lastFrame = now;
@@ -87,25 +84,14 @@ function frame(now: number): void {
   }
   otherY += (m.paddles[1 - side] - otherY) * Math.min(1, dt / 80);
 
-  const f = m.flight;
-  let ball: { x: number; y: number } | null = null;
-  if (f) {
-    const key = `${f.from}|${f.y0}|${f.dy}|${f.durMs}`;
-    if (key !== flightKey) { flightKey = key; prevElapsed = -Infinity; hitSent = false; }
-    const elapsed = f.elapsedMs + (paused ? 0 : now - snapAt);
-    ball = ballAt(f, elapsed);
-    // Sou quem recebe: a bola encostou na minha raquete neste frame?
-    if (f.from !== side && !hitSent && shouldHit(prevElapsed, elapsed, f.durMs) && reaches(myY, arriveY(f))) {
-      socket.emit('pongHit', myY);
-      hitSent = true;
-    }
-    prevElapsed = elapsed;
-  }
+  // Sou quem recebe e a bola está na minha raquete? O servidor confere; eu já desenho a volta.
+  if (!inputBlocked() && timeline.hit(side, myY, now)) socket.emit('pongHit', myY);
+  const view = timeline.view(now, side);
   const names = Object.fromEntries(snap!.players.map((p) => [p.id, p.name]));
-  draw(m.score, [names[m.players[0]] ?? '?', names[m.players[1]] ?? '?'], side, ball, m.worth, now);
+  draw(m.score, [names[m.players[0]] ?? '?', names[m.players[1]] ?? '?'], side, view, m.worth);
 }
 
-function draw(score: [number, number], names: [string, string], side: 0 | 1, ball: { x: number; y: number } | null, worth: boolean, now: number): void {
+function draw(score: [number, number], names: [string, string], side: 0 | 1, view: ReturnType<BallTimeline['view']>, worth: boolean): void {
   const g = geom();
   const c = ctx;
   c.fillStyle = '#000';
@@ -133,21 +119,19 @@ function draw(score: [number, number], names: [string, string], side: 0 | 1, bal
   c.fillRect(g.padX, g.top + ys[0] * g.h - ph / 2, g.padW, ph);
   c.fillRect(g.W - g.padX - g.padW, g.top + ys[1] * g.h - ph / 2, g.padW, ph);
   // bola com rastro
-  if (ball) {
+  if (view) {
     const s = Math.max(6, PONG_BALL_HALF * 2 * g.h);
     const span = g.right - g.left - s;
-    const px = (b: { x: number; y: number }) => ({ x: g.left + b.x * span, y: g.top + b.y * (g.h - s) });
-    const f = snap?.relax.pong.match?.flight;
-    if (f) {
-      for (let i = 3; i >= 1; i--) {
-        const p = px(ballAt(f, f.elapsedMs + (snap?.paused ? 0 : now - snapAt) - i * 22));
-        c.globalAlpha = 0.12 * (4 - i);
-        c.fillRect(p.x, p.y, s, s);
-      }
-      c.globalAlpha = 1;
+    // mesmo mapeamento de altura da raquete: o centro da bola fica onde a conta diz
+    const px = (b: { x: number; y: number }) => ({ x: g.left + b.x * span, y: Math.max(g.top, Math.min(g.top + g.h - s, g.top + b.y * g.h - s / 2)) });
+    for (let i = 3; i >= 1; i--) {
+      const q = px(ballAt(view.flight, view.elapsed - i * 22));
+      c.globalAlpha = 0.12 * (4 - i);
+      c.fillRect(q.x, q.y, s, s);
     }
-    const p = px(ball);
-    c.fillRect(p.x, p.y, s, s);
+    c.globalAlpha = 1;
+    const q = px(ballAt(view.flight, view.elapsed));
+    c.fillRect(q.x, q.y, s, s);
   }
   // rodapé
   c.font = `${Math.max(12, Math.round(g.h * 0.028))}px monospace`;
