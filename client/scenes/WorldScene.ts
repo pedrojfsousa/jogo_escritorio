@@ -232,6 +232,14 @@ export class WorldScene extends Phaser.Scene {
     this.add.text(relax.radio.x, relax.radio.y - 24, '🪑 Reestruturação', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
     }).setOrigin(0.5).setDepth(5000);
+    this.add.image(relax.arcade.x, relax.arcade.y - 4, 'arcade').setDepth(relax.arcade.y);
+    this.add.text(relax.arcade.x, relax.arcade.y - 30, '🕹️ Fliperama', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
+    this.add.image(relax.potato.x, relax.potato.y, 'potato-rug').setDepth(relax.potato.y - 20);
+    this.add.text(relax.potato.x, relax.potato.y - 22, '🔥 Batata quente', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
     this.chairImgs = relax.chairs.map((ch) => this.add.image(ch.x, ch.y, 'chair').setDepth(ch.y - 1));
     const pantano = MAP.zones.find((z) => z.id === 'processos')!;
     this.tiles(pantano.rect, 'swamp-floor', -7);

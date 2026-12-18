@@ -2,7 +2,7 @@
 import {
   CHAIRS_GRAB_MS, CHAIRS_MAX, CHAIRS_MIN, CHAIRS_MUSIC_MAX_MS, CHAIRS_MUSIC_MIN_MS, INTERACT_RADIUS, MORAL_CHAIRS, MORAL_PONG,
   MORAL_PONG_RALLY, PONG_EARLY_MS, PONG_FIRST_MS, PONG_LATE_MS, PONG_LONG_RALLY, PONG_MIN_MS, PONG_POINTS, PONG_SERVE_DY, PONG_SERVE_MS,
-  PONG_SPEEDUP, RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
+  PONG_SPEEDUP, POTATO_MAX, RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
 } from '../shared/constants';
 import { MAP, isInside } from '../shared/map';
 import type { RelaxGame, RelaxPublic } from '../shared/types';
@@ -21,8 +21,8 @@ export interface RelaxEmit {
 
 export type JoinResult = 'ok' | 'closed' | 'far' | 'busy' | 'locked' | 'full';
 
-const SPOT: Record<RelaxGame, { x: number; y: number }> = { pong: MAP.relax.pong, chairs: MAP.relax.radio };
-const MAX: Record<RelaxGame, number> = { pong: 2, chairs: CHAIRS_MAX };
+const SPOT: Record<RelaxGame, { x: number; y: number }> = { pong: MAP.relax.pong, chairs: MAP.relax.radio, arcade: MAP.relax.arcade, potato: MAP.relax.potato };
+const MAX: Record<RelaxGame, number> = { pong: 2, chairs: CHAIRS_MAX, arcade: 1, potato: POTATO_MAX };
 const dist = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
 const nameOf = (s: ServerState, id: string) => s.players.get(id)?.name ?? '?';
 
@@ -359,5 +359,7 @@ export function relaxPublic(s: ServerState): RelaxPublic {
         players: [...cm.players], out: [...cm.out], phase: cm.phase, chairs: cm.chairs, seated: [...cm.seated], round: cm.round, worth: cm.worth,
       },
     },
+    arcade: { player: null, elapsedMs: 0, worth: false, record: null },
+    potato: { queue: [], match: null },
   };
 }

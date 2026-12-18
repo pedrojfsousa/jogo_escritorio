@@ -38,7 +38,7 @@ export interface Content {
 }
 export interface AlignmentTexts { callTexts: string[]; doneTexts: string[] }
 /** phrases: 5 frases na ordem certa (Persona, Pedido, Detalhe, Exigência, Reclamação final); fakes: 2 intrusas. */
-export interface RelaxTexts { warnings: string[]; welcome: string; pongLines: string[]; rhLines: string[] }
+export interface RelaxTexts { warnings: string[]; welcome: string; pongLines: string[]; rhLines: string[]; potatoLines: string[] }
 export interface PromptRequest { id: string; title: string; phrases: string[]; fakes: string[] }
 export interface PromptReplies { low: string[]; mid: string[]; high: string[]; win: string[]; giveUp: string[] }
 export interface Prompts { requests: PromptRequest[]; replies: PromptReplies }
@@ -205,7 +205,7 @@ function relaxFile(data: unknown): RelaxTexts {
     return v as string[];
   };
   if (!isText(o.welcome)) fail(F, null, 'campo "welcome" precisa ser um texto não vazio');
-  return { warnings: many('warnings'), welcome: o.welcome as string, pongLines: many('pongLines'), rhLines: many('rhLines') };
+  return { warnings: many('warnings'), welcome: o.welcome as string, pongLines: many('pongLines'), rhLines: many('rhLines'), potatoLines: many('potatoLines') };
 }
 
 function cardsFile(data: unknown): CardInfo[] {

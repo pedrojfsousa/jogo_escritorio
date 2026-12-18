@@ -65,6 +65,8 @@ export const MAP = {
     pongSides: [c(29, 17), c(33, 17)] as [{ x: number; y: number }, { x: number; y: number }],
     radio: c(37, 16),
     chairs: [c(30, 20), c(32, 20), c(34, 20), c(36, 20)],
+    arcade: c(28, 15),
+    potato: c(35, 18),
   },
   board: c(19, 12),
   directorDoor: c(22, 20),

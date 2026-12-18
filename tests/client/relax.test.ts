@@ -4,7 +4,8 @@ import type { RelaxPublic } from '../../shared/types';
 
 const names = { a: 'Ana', b: 'Bia', c: 'Caio', d: '<b>Duda</b>' };
 const base = (over: Partial<RelaxPublic> = {}): RelaxPublic => ({
-  worth: false, moralLeft: 10, pong: { queue: [], match: null }, chairs: { queue: [], match: null }, ...over,
+  worth: false, moralLeft: 10, pong: { queue: [], match: null }, chairs: { queue: [], match: null },
+  arcade: { player: null, elapsedMs: 0, worth: false, record: null }, potato: { queue: [], match: null }, ...over,
 });
 
 describe('relaxHtml', () => {
