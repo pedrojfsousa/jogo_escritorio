@@ -2,12 +2,13 @@
 import {
   CHAIRS_GRAB_MS, CHAIRS_MAX, CHAIRS_MIN, CHAIRS_MUSIC_MAX_MS, CHAIRS_MUSIC_MIN_MS, INTERACT_RADIUS, MORAL_CHAIRS, MORAL_PONG,
   MORAL_PONG_RALLY, PONG_EARLY_MS, PONG_FIRST_MS, PONG_LATE_MS, PONG_LONG_RALLY, PONG_MIN_MS, PONG_POINTS, PONG_SERVE_DY, PONG_SERVE_MS,
-  PONG_SPEEDUP, POTATO_MAX, RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
+  PONG_SPEEDUP, POTATO_MAX, ARCADE_GRACE_MS, ARCADE_MIN_MS, ARCADE_MS, ARCADE_TARGET, MORAL_ARCADE, RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
 } from '../shared/constants';
 import { MAP, isInside } from '../shared/map';
 import type { RelaxGame, RelaxPublic } from '../shared/types';
 import { addMoral } from './missions';
 import { arriveY, bounceDy, reaches } from '../shared/pong';
+import { arcadeMaxScore } from '../shared/arcade';
 import type { ChairsMatch, PongMatch, ServerPlayer, ServerState } from './state';
 
 export interface RelaxEmit {
@@ -47,8 +48,9 @@ const activeChairs = (m: ChairsMatch) => m.players.filter((id) => !m.out.include
 
 function busy(s: ServerState, id: string): boolean {
   const r = s.relax;
-  return r.pong.queue.includes(id) || r.chairs.queue.includes(id)
-    || !!r.pong.match?.players.includes(id) || (!!r.chairs.match && activeChairs(r.chairs.match).includes(id));
+  return r.pong.queue.includes(id) || r.chairs.queue.includes(id) || r.potato.queue.includes(id) || r.arcade.player === id
+    || !!r.pong.match?.players.includes(id) || (!!r.chairs.match && activeChairs(r.chairs.match).includes(id))
+    || !!r.potato.match?.players.includes(id);
 }
 
 /** Moral da sala, respeitando o limite do dia. */
@@ -62,8 +64,13 @@ function award(s: ServerState, amount: number): number {
 
 export function joinQueue(s: ServerState, playerId: string, game: RelaxGame): JoinResult {
   const p = s.players.get(playerId);
-  if (!p || !p.connected || !relaxOpen(s) || (game !== 'pong' && game !== 'chairs')) return 'closed';
+  if (!p || !p.connected || !relaxOpen(s) || !(typeof game === 'string' && game in SPOT)) return 'closed';
   if (dist(p, SPOT[game]) > RELAX_QUEUE_RADIUS) return 'far';
+  if (game === 'arcade') {
+    if (busy(s, playerId) || s.relax.arcade.player) return 'busy';
+    startArcade(s, p);
+    return 'ok';
+  }
   if (busy(s, playerId) || s.relax[game].match) return 'busy';
   if (game === 'chairs' && p.locked) return 'locked';
   const q = s.relax[game].queue;
@@ -99,6 +106,43 @@ export function startChairs(s: ServerState, playerId: string, rng: () => number)
     seated: Array<string | null>(n).fill(null), round: 1, worth: relaxWorth(s),
   };
   return true;
+}
+
+// ---------- fliperama ----------
+
+function startArcade(s: ServerState, p: ServerPlayer): void {
+  Object.assign(s.relax.arcade, { player: p.id, startedMs: s.relax.clockMs, worth: relaxWorth(s) });
+  Object.assign(p, { frozen: true, moving: false });
+}
+
+function stopArcade(s: ServerState): void {
+  const id = s.relax.arcade.player;
+  s.relax.arcade.player = null;
+  if (id) release(s, id);
+}
+
+/** Fim da partida do fliperama: o navegador manda os pontos; o servidor confere tempo e teto. */
+export function arcadeEnd(s: ServerState, playerId: string, score: unknown, emit: RelaxEmit): boolean {
+  const a = s.relax.arcade;
+  if (!a.player || a.player !== playerId) return false;
+  const elapsed = s.relax.clockMs - a.startedMs;
+  const ok = typeof score === 'number' && Number.isInteger(score) && score >= 0
+    && elapsed >= ARCADE_MIN_MS && elapsed <= ARCADE_MS + ARCADE_GRACE_MS && score <= arcadeMaxScore(elapsed);
+  stopArcade(s);
+  if (!ok) return false;
+  const pts = score as number;
+  const best = !a.record || pts > a.record.score;
+  if (best) a.record = { name: nameOf(s, playerId), score: pts };
+  const moral = a.worth && pts >= ARCADE_TARGET ? award(s, MORAL_ARCADE) : 0;
+  emit.toast(playerId, `🕹️ Fim de jogo: ${pts} e-mails apagados${best ? ' · recorde do dia!' : ''}${moral > 0 ? ` · +${moral} de Moral para o time` : ''}`);
+  return true;
+}
+
+function tickArcade(s: ServerState): void {
+  const a = s.relax.arcade;
+  if (!a.player) return;
+  const p = s.players.get(a.player);
+  if (!p?.connected || s.relax.clockMs - a.startedMs > ARCADE_MS + ARCADE_GRACE_MS) stopArcade(s);
 }
 
 // ---------- ping-pong ----------
@@ -297,12 +341,13 @@ export function leaveRelax(s: ServerState, playerId: string, emit: RelaxEmit, rn
     eliminate(s, cm, playerId);
     afterLeave(s, cm, rng, emit);
   }
+  if (r.arcade.player === playerId) stopArcade(s);
 }
 
 export function tickRelax(s: ServerState, dtMs: number, rng: () => number, emit: RelaxEmit): void {
   if (!relaxOpen(s)) return;
   s.relax.clockMs += dtMs;
-  for (const game of ['pong', 'chairs'] as const) {
+  for (const game of ['pong', 'chairs', 'potato'] as const) {
     s.relax[game].queue = s.relax[game].queue.filter((id) => {
       const p = s.players.get(id);
       return !!p && p.connected && dist(p, SPOT[game]) <= RELAX_QUEUE_RADIUS;
@@ -310,12 +355,15 @@ export function tickRelax(s: ServerState, dtMs: number, rng: () => number, emit:
   }
   tickPong(s, rng, emit);
   tickChairs(s, rng, emit);
+  tickArcade(s);
   holdFlags(s);
 }
 
 /** Enquanto a partida roda, frozen/freeWalk de quem joga são da sala (o fim de uma convocação não os apaga). */
 function holdFlags(s: ServerState): void {
   for (const id of s.relax.pong.match?.players ?? []) { const p = s.players.get(id); if (p) p.frozen = true; }
+  const ap = s.relax.arcade.player && s.players.get(s.relax.arcade.player);
+  if (ap) ap.frozen = true;
   const m = s.relax.chairs.match;
   if (!m) return;
   for (const id of activeChairs(m)) {
@@ -333,10 +381,11 @@ export function cancelAllRelax(s: ServerState): void {
   if (r.chairs.match) for (const id of activeChairs(r.chairs.match)) release(s, id);
   r.pong = { queue: [], match: null };
   r.chairs = { queue: [], match: null };
+  stopArcade(s);
 }
 
 export const relaxBusy = (s: ServerState): boolean =>
-  !!(s.relax.pong.queue.length || s.relax.pong.match || s.relax.chairs.queue.length || s.relax.chairs.match);
+  !!(s.relax.pong.queue.length || s.relax.pong.match || s.relax.chairs.queue.length || s.relax.chairs.match || s.relax.arcade.player);
 
 export function relaxPublic(s: ServerState): RelaxPublic {
   const r = s.relax;
@@ -359,7 +408,10 @@ export function relaxPublic(s: ServerState): RelaxPublic {
         players: [...cm.players], out: [...cm.out], phase: cm.phase, chairs: cm.chairs, seated: [...cm.seated], round: cm.round, worth: cm.worth,
       },
     },
-    arcade: { player: null, elapsedMs: 0, worth: false, record: null },
+    arcade: {
+      player: r.arcade.player, elapsedMs: r.arcade.player ? r.clockMs - r.arcade.startedMs : 0, worth: r.arcade.worth,
+      record: r.arcade.record && { ...r.arcade.record },
+    },
     potato: { queue: [], match: null },
   };
 }

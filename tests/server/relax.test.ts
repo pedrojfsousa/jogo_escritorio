@@ -3,11 +3,13 @@ import { createInitialState, type ServerPlayer, type ServerState } from '../../s
 import { joinPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
 import {
-  cancelAllRelax, joinQueue, leaveRelax, pongHit, pongPaddle, relaxPublic, relaxTap, relaxWorth, startChairs, tickRelax,
+  arcadeEnd, cancelAllRelax, joinQueue, leaveRelax, pongHit, pongPaddle, relaxPublic, relaxTap, relaxWorth, startChairs, tickRelax,
 } from '../../server/relax';
 import { MAP, isInside } from '../../shared/map';
 import { cancelSummon } from '../../server/summons';
 import { arriveY, bounceDy } from '../../shared/pong';
+import { arcadeMaxScore } from '../../shared/arcade';
+import { ARCADE_GRACE_MS, ARCADE_MIN_MS, ARCADE_MS, ARCADE_TARGET, MORAL_ARCADE } from '../../shared/constants';
 import {
   CHAIRS_GRAB_MS, CHAIRS_MUSIC_MIN_MS, MORAL_CHAIRS, PONG_EARLY_MS, PONG_FIRST_MS, PONG_LATE_MS, PONG_MIN_MS, PONG_SERVE_DY, PONG_SERVE_MS, PONG_SPEEDUP,
   RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
@@ -420,5 +422,92 @@ describe('saídas e limites', () => {
     s.phase = 'daily';
     tick(500);
     expect(s.relax.clockMs).toBe(500);
+  });
+});
+
+describe('fliperama', () => {
+  const play = (worth = true) => {
+    if (!worth) s.missions = [mission('active')];
+    const A = at(join('A'), MAP.relax.arcade);
+    expect(joinQueue(s, A.id, 'arcade')).toBe('ok');
+    return A;
+  };
+  it('começa na hora, congela e grava se vale Moral; o segundo recebe busy', () => {
+    const A = play();
+    expect(s.relax.arcade).toMatchObject({ player: A.id, worth: true });
+    expect(A.frozen).toBe(true);
+    const B = at(join('B'), MAP.relax.arcade);
+    expect(joinQueue(s, B.id, 'arcade')).toBe('busy');
+    const C = at(join('C'), { x: MAP.relax.arcade.x + 300, y: MAP.relax.arcade.y });
+    expect(joinQueue(s, C.id, 'arcade')).toBe('far');
+  });
+  it('resultado válido: solta, grava recorde e dá Moral se passou do alvo', () => {
+    const A = play();
+    tick(40000);
+    expect(arcadeMaxScore(40000)).toBeGreaterThanOrEqual(ARCADE_TARGET + 1);
+    expect(arcadeEnd(s, A.id, ARCADE_TARGET + 1, emit)).toBe(true);
+    expect(s.relax.arcade.player).toBeNull();
+    expect(A.frozen).toBe(false);
+    expect(s.relax.arcade.record).toEqual({ name: 'A', score: ARCADE_TARGET + 1 });
+    expect(s.moral).toBe(50 + MORAL_ARCADE);
+    expect(emit.toast).toHaveBeenCalledWith(A.id, expect.stringContaining(String(ARCADE_TARGET + 1)));
+  });
+  it('abaixo do alvo ou sem worth não dá Moral; recorde só troca com pontuação maior', () => {
+    const A = play(false);
+    tick(40000);
+    expect(arcadeEnd(s, A.id, ARCADE_TARGET + 5, emit)).toBe(true);
+    expect(s.moral).toBe(50);
+    s.missions = [mission('done')];
+    at(A, MAP.relax.arcade); joinQueue(s, A.id, 'arcade');
+    tick(40000);
+    arcadeEnd(s, A.id, 10, emit);
+    expect(s.moral).toBe(50);
+    expect(s.relax.arcade.record).toEqual({ name: 'A', score: ARCADE_TARGET + 5 });
+  });
+  it('recusa cedo demais, acima do teto ou lixo: devolve false e solta sem resultado', () => {
+    for (const bad of [
+      () => { tick(ARCADE_MIN_MS - 1); return 1; },
+      () => { tick(10000); return arcadeMaxScore(s.relax.clockMs - s.relax.arcade.startedMs) + 1; },
+      () => { tick(10000); return 'x' as unknown as number; },
+      () => { tick(10000); return 2.5; },
+      () => { tick(10000); return -1; },
+      () => { tick(10000); return NaN; },
+    ]) {
+      const A = s.players.get([...s.players.keys()][0] ?? '') ?? play();
+      if (s.relax.arcade.player !== A.id) { at(A, MAP.relax.arcade); joinQueue(s, A.id, 'arcade'); }
+      const score = bad();
+      expect(arcadeEnd(s, A.id, score, emit)).toBe(false);
+      expect(s.relax.arcade.player).toBeNull();
+      expect(A.frozen).toBe(false);
+      expect(s.relax.arcade.record).toBeNull();
+    }
+  });
+  it('resultado de quem não está jogando é ignorado; o prazo estourado solta no tick', () => {
+    const A = play();
+    const B = join('B');
+    tick(10000);
+    expect(arcadeEnd(s, B.id, 1, emit)).toBe(false);
+    expect(s.relax.arcade.player).toBe(A.id);
+    tick(ARCADE_MS + ARCADE_GRACE_MS);
+    expect(s.relax.arcade.player).toBeNull();
+    expect(A.frozen).toBe(false);
+    expect(arcadeEnd(s, A.id, 1, emit)).toBe(false);
+  });
+  it('leaveRelax solta sem resultado; relaxPublic mostra quem joga, o tempo e o recorde', () => {
+    const A = play();
+    tick(1500);
+    expect(relaxPublic(s).arcade).toEqual({ player: A.id, elapsedMs: 1500, worth: true, record: null });
+    leaveRelax(s, A.id, emit);
+    expect(s.relax.arcade.player).toBeNull();
+    expect(A.frozen).toBe(false);
+  });
+  it('holdFlags mantém quem joga parado; cancelAllRelax solta', () => {
+    const A = play();
+    A.frozen = false;
+    tick(1);
+    expect(A.frozen).toBe(true);
+    cancelAllRelax(s);
+    expect(s.relax.arcade.player).toBeNull();
+    expect(A.frozen).toBe(false);
   });
 });
