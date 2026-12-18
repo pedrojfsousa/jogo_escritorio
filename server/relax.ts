@@ -70,6 +70,7 @@ function award(s: ServerState, amount: number): number {
 export function joinQueue(s: ServerState, playerId: string, game: RelaxGame, rng: () => number = Math.random): JoinResult {
   const p = s.players.get(playerId);
   if (!p || !p.connected || !relaxOpen(s) || !(typeof game === 'string' && game in SPOT)) return 'closed';
+  if (p.frozen) return 'busy'; // parado por surpresa, convocação ou outro jogo: não entra na fila
   if (dist(p, SPOT[game]) > RELAX_QUEUE_RADIUS) return 'far';
   if (game === 'arcade') {
     if (busy(s, playerId) || s.relax.arcade.player) return 'busy';

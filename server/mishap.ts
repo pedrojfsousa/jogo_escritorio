@@ -29,11 +29,15 @@ export function isEligible(s: ServerState, p: ServerPlayer): boolean {
   return !s.mishap.active.some((a) => a.id === p.id);
 }
 
-/** Só solta se nada mais (convocação, jogo da sala) segura a pessoa. */
+/**
+ * Só solta se a convocação já sentou a pessoa (fase depois de "calling", ou ela já chegou): enquanto a chamada corre
+ * ela precisa poder andar até a sala. Jogos da sala não entram aqui: o holdFlags da sala recongela, a cada tick, quem está em partida.
+ */
 function releaseSafe(s: ServerState, id: string): void {
   const p = s.players.get(id);
   if (!p) return;
-  if (s.summon?.calledIds.includes(id) || inRelax(s, id)) return;
+  const sm = s.summon;
+  if (sm?.calledIds.includes(id) && (sm.phase !== 'calling' || sm.arrivedIds.includes(id))) return;
   p.frozen = false;
 }
 

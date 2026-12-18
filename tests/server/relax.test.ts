@@ -18,6 +18,7 @@ import {
 import type { Mission } from '../../shared/types';
 
 let s: ServerState;
+// (a seção da fila congelada fica no fim do arquivo)
 const emit = { toast: vi.fn<(id: string | null, t: string) => void>(), banner: vi.fn<(a: string, b: string) => void>() };
 const ZERO = () => 0;
 const join = (name: string): ServerPlayer => {
@@ -646,5 +647,17 @@ describe('batata quente', () => {
     s.relax.moralToday = RELAX_MORAL_CAP_PER_DAY - 1;
     tick(POTATO_MIN_MS);
     expect(s.moral).toBe(51);
+  });
+});
+
+describe('fila com a pessoa parada (surpresa, convocação)', () => {
+  it('quem está congelado não entra na fila nem no fliperama', () => {
+    s = createInitialState(); startSession(s); s.phase = 'day';
+    const A = join('A');
+    Object.assign(A, { x: MAP.relax.pong.x, y: MAP.relax.pong.y, frozen: true });
+    expect(joinQueue(s, A.id, 'pong')).toBe('busy');
+    expect(s.relax.pong.queue).toEqual([]);
+    expect(joinQueue(s, A.id, 'arcade')).toBe('busy');
+    expect(s.relax.arcade.player).toBeNull();
   });
 });

@@ -46,7 +46,7 @@ describe('isEligible', () => {
     s.relax = emptyRelax(); s.relax.pong.queue.push(a.id); expect(isEligible(s, a)).toBe(false); s.relax = emptyRelax();
     s.relax.arcade.player = a.id; expect(isEligible(s, a)).toBe(false); s.relax = emptyRelax();
     expect(isEligible(s, a)).toBe(true);
-    s.summon = { calledIds: [a.id] } as never; expect(isEligible(s, a)).toBe(false);
+    s.summon = { calledIds: [a.id], arrivedIds: [], phase: 'calling' } as never; expect(isEligible(s, a)).toBe(false);
   });
   it('quem já está numa surpresa não é elegível de novo', () => {
     s.mishap.active.push({ id: a.id, leftMs: 1000 });
@@ -153,20 +153,31 @@ describe('tickMishap', () => {
 });
 
 describe('soltar com segurança', () => {
-  it('quem entrou numa convocação durante a surpresa continua parado ao terminar', () => {
+  it('convocação ainda chamando e a pessoa não chegou: solta no fim, para ela poder andar até a sala', () => {
     fire([T('x')]);
     const id = hooks.mishap.mock.calls[0][0].playerId;
-    s.summon = { calledIds: [id] } as never;
+    s.summon = { calledIds: [id], arrivedIds: [], phase: 'calling' } as never;
     tickMishap(s, 4000, [T('x')], () => 0, hooks);
-    expect(s.players.get(id)!.frozen).toBe(true);
+    expect(s.players.get(id)!.frozen).toBe(false);
     expect(s.mishap.active).toEqual([]);
   });
-  it('quem entrou num jogo da sala durante a surpresa continua parado ao terminar', () => {
+  it('convocação em andamento e a pessoa já sentada: continua parada ao terminar', () => {
     fire([T('x')]);
     const id = hooks.mishap.mock.calls[0][0].playerId;
-    s.relax.arcade.player = id;
+    s.summon = { calledIds: [id], arrivedIds: [id], phase: 'calling' } as never;
     tickMishap(s, 4000, [T('x')], () => 0, hooks);
     expect(s.players.get(id)!.frozen).toBe(true);
+    s.mishap.active.push({ id, leftMs: 1 });
+    s.summon = { calledIds: [id], arrivedIds: [], phase: 'lecture' } as never;
+    tickMishap(s, 100, [T('x')], () => 0, hooks);
+    expect(s.players.get(id)!.frozen).toBe(true);
+  });
+  it('quem entrou numa fila da sala durante a surpresa é solto no fim (sair da fila não deixa preso)', () => {
+    fire([T('x')]);
+    const id = hooks.mishap.mock.calls[0][0].playerId;
+    s.relax.pong.queue.push(id);
+    tickMishap(s, 4000, [T('x')], () => 0, hooks);
+    expect(s.players.get(id)!.frozen).toBe(false);
   });
   it('clearMishaps solta quem estava preso (release) ou só esvazia (sem release)', () => {
     fire([T('x')]);
