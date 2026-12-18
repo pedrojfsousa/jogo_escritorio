@@ -18,6 +18,9 @@ const pick = <T>(arr: T[], rng: () => number): T | undefined => arr[Math.floor(r
 /** Cada pessoa entrega no máximo 1 app por dia: o alvo da vibe fica entre 1 e o número de conectados. */
 const vibeCap = (s: ServerState) => Math.max(1, connectedCount(s));
 
+/** Alguém conectado ainda não fez o Laboratório hoje (pode entregar mais um app). */
+const someoneCanVibe = (s: ServerState) => [...s.players.values()].some((p) => p.connected && s.lab.runs.get(p.id)?.stage !== 'done');
+
 function toMission(s: ServerState, t: MissionTemplate): Mission {
   const target = t.type === 'vibe'
     ? Math.min(vibeCap(s), Math.max(1, Math.round((t.perPlayer ?? 1) * connectedCount(s))))
@@ -63,7 +66,7 @@ export function tickMissions(
 ): void {
   for (const m of s.missions) {
     if (m.status !== 'active' || m.progress < m.target) continue;
-    if (!m.mudancinha && !(m.type === 'vibe' && m.target >= vibeCap(s)) && rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
+    if (!m.mudancinha && !(m.type === 'vibe' && (m.target >= vibeCap(s) || !someoneCanVibe(s))) && rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
       m.mudancinha = true;
       m.target = m.type === 'vibe' ? Math.min(vibeCap(s), m.target + 1) : m.target + MUDANCINHA_EXTRA;
       emit({ kind: 'mudancinha', mission: m });

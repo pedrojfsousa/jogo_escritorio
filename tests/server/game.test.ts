@@ -738,6 +738,17 @@ describe('Laboratório no Game', () => {
     open('A');
     expect(emit.labRaceStart).not.toHaveBeenCalled();
   });
+  it('F5 rápido no meio da corrida (token assume o boneco) libera o terminal', () => {
+    g.join('A2', { code: 'vale', name: 'Z', avatar: 0, token: 'tok' });
+    g.move('A2', { x: MAP.labTerminals[1].x, y: MAP.labTerminals[1].y + 20, dir: 'up', moving: false });
+    g.interact('A2', { kind: 'terminal', id: 1 });
+    expect(g.state.lab.terminals[1]).not.toBeNull();
+    const r = g.join('A3', { code: 'vale', name: 'Z', avatar: 0, token: 'tok' });
+    expect(r.ok).toBe(true);
+    expect(g.state.lab.terminals[1]).toBeNull();
+    g.move('A3', { x: MAP.labTerminals[1].x + 30, y: MAP.labTerminals[1].y + 20, dir: 'up', moving: true });
+    expect([...g.state.players.values()].find((p) => p.name === 'Z')!.x).toBe(MAP.labTerminals[1].x + 30);
+  });
   it('queda libera o terminal', () => {
     open('A');
     g.disconnect('A');

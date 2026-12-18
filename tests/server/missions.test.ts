@@ -168,6 +168,25 @@ describe('missão do Laboratório (vibe)', () => {
     tickMissions(s, 100, YES, emit);
     expect(v.target).toBe(2);
   });
+  it('mudancinha da vibe não acontece quando todos os conectados já fizeram o Laboratório', () => {
+    const ps = players(5);
+    dealMissions(s, templates, () => 0);
+    const v = s.missions.find((m) => m.type === 'vibe')!;
+    v.progress = v.target;
+    for (const p of ps) s.lab.runs.set(p.id, { stage: 'done' } as never);
+    tickMissions(s, 100, YES, emit);
+    expect(v.target).toBe(3);
+    expect(v.status).toBe('done');
+  });
+  it('mudancinha da vibe acontece se alguém ainda pode entregar', () => {
+    const ps = players(5);
+    dealMissions(s, templates, () => 0);
+    const v = s.missions.find((m) => m.type === 'vibe')!;
+    v.progress = v.target;
+    for (const p of ps.slice(0, 4)) s.lab.runs.set(p.id, { stage: 'done' } as never);
+    tickMissions(s, 100, YES, emit);
+    expect(v.target).toBe(4);
+  });
   it('onVibe soma progresso só na missão vibe', () => {
     players(2);
     dealMissions(s, templates, () => 0);

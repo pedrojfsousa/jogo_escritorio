@@ -30,8 +30,9 @@ export interface LabRun {
   race: { elapsedMs: number; deadlineMs: number; boxes: number; timeBoxes: number; lastBoxAt: number } | null;
   slots: (number | null)[]; sends: number; colors: LabColor[] | null; reply: string | null; won: boolean | null;
 }
-export interface LabState { runs: Map<string, LabRun>; terminals: (string | null)[]; usedToday: string[] }
-export const emptyLab = (): LabState => ({ runs: new Map(), terminals: MAP.labTerminals.map(() => null), usedToday: [] });
+/** history: pedidos que cada pessoa já recebeu na sessão (não repetir enquanto houver inéditos para ela). */
+export interface LabState { runs: Map<string, LabRun>; terminals: (string | null)[]; usedToday: string[]; history: Record<string, string[]> }
+export const emptyLab = (): LabState => ({ runs: new Map(), terminals: MAP.labTerminals.map(() => null), usedToday: [], history: {} });
 export interface ServerBlock { id: number; x: number; y: number; respawnMs: number }
 
 export interface Stats {

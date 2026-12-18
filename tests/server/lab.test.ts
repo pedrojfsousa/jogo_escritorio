@@ -100,6 +100,19 @@ describe('abrir o terminal', () => {
     ps.forEach((p, i) => { at(p, i); openTerminal(s, p.id, i, PR, rng, true); });
     expect(new Set(ps.map((p) => run(p).requestId)).size).toBe(3);
   });
+  it('em outro dia, a pessoa recebe um pedido que ainda não teve', () => {
+    const a = join('Ana');
+    const had = new Set<string>();
+    for (let day = 0; day < 3; day++) {
+      at(a, 0);
+      openTerminal(s, a.id, 0, PR, rng, true);
+      expect(had.has(run(a).requestId)).toBe(false);
+      had.add(run(a).requestId);
+      leaveTerminal(s, a.id);
+      beginLabDay(s);
+    }
+    expect(had.size).toBe(3);
+  });
   it('quem já ocupa um terminal não abre outro', () => {
     const a = at(join('Ana'), 0);
     openTerminal(s, a.id, 0, PR, rng, true);

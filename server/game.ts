@@ -143,6 +143,8 @@ export class Game {
     if (!isObj(p)) return { ok: false, error: 'codigo' };
     const r = joinPlayer(this.state, { code: p.code, name: p.name, avatar: p.avatar, token: p.token, socketId }, this.roomCode);
     if (r.ok) this.state.autoPaused = false;
+    // F5 rápido: o socket antigo foi assumido antes do servidor ver a queda; a corrida dele não tem mais tela.
+    if (r.ok && r.replaced) this.leaveLab(r.playerId);
     return r;
   }
 

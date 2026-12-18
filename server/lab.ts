@@ -52,9 +52,14 @@ export function openTerminal(
     return { kind: 'build' };
   }
   if (!canPay) return { kind: 'noTokens' };
-  const fresh = prompts.requests.filter((r) => !s.lab.usedToday.includes(r.id));
-  const req = pick(fresh.length > 0 ? fresh : prompts.requests, rng);
+  // Preferência: inédito para a pessoa e para o dia → inédito para a pessoa → inédito no dia → qualquer um.
+  const had = s.lab.history[playerId] ?? [];
+  const all = prompts.requests;
+  const newToMe = all.filter((r) => !had.includes(r.id));
+  const pools = [newToMe.filter((r) => !s.lab.usedToday.includes(r.id)), newToMe, all.filter((r) => !s.lab.usedToday.includes(r.id)), all];
+  const req = pick(pools.find((p) => p.length > 0)!, rng);
   s.lab.usedToday.push(req.id);
+  s.lab.history[playerId] = [...had, req.id];
   // ids embaralhados: o id de uma carta não denuncia a posição dela.
   const texts = shuffle([...req.phrases.map((text, order) => ({ text, order })), ...req.fakes.map((text) => ({ text, order: -1 }))], rng);
   const cards = texts.map((c, id) => ({ id, text: c.text, order: c.order, revealed: false }));
@@ -185,7 +190,7 @@ export function endLabDay(s: ServerState): string[] {
 }
 
 export function beginLabDay(s: ServerState): void {
-  s.lab = emptyLab();
+  s.lab = { ...emptyLab(), history: s.lab.history };
 }
 
 export function labPublic(s: ServerState, playerId: string): LabPublic | null {
