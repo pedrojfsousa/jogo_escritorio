@@ -262,3 +262,13 @@ input.field {
 .iv-msg { min-height: 1.4em; margin-top: 8px; font-weight: 700; }
 .iv-msg.ok { color: var(--good); }
 .iv-msg.bad { color: var(--bad); }
+
+/* Quadro: arrastar e soltar */
+.postit, .pslot[data-drag-slot] { cursor: grab; touch-action: none; user-select: none; }
+.pdragging { opacity: .35; }
+.pghost { position: fixed; z-index: 1000; pointer-events: none; transform: translate(-50%, -50%) rotate(-3deg); box-shadow: 0 6px 14px rgba(0,0,0,.3); cursor: grabbing; }
+.pover { outline: 3px dashed var(--sky); outline-offset: 2px; }
+.ptrash { padding: 8px 12px; border: 2px dashed var(--bad); border-radius: 8px; color: var(--bad); font-weight: 700; background: #fff5f6; }
+.phints-box { margin: 8px 0; text-align: left; }
+.phints { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+.phints li { margin: 2px 0; }

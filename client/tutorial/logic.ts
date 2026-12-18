@@ -46,6 +46,7 @@ export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
   { icon: '⚠️', label: 'Dado duvidoso', desc: 'Limpeza errada. Dá para limpar de novo (ou arriscar…).' },
   { icon: '🗂️', label: 'Processo do dia', desc: 'O fluxo a mapear no Pântano e quantas etapas já estão no quadro.' },
   { icon: '📝', label: 'Post-its', desc: 'Etapas que você coletou entrevistando. Algumas são falsas!' },
+  { icon: '🔎', label: 'Dicas', desc: 'Suas dicas de ordem: só você vê. Conte para o time!' },
   { icon: '⭐', label: 'Pontos', desc: 'Seus pontos. A cada 50, seu plano de tokens cresce.' },
   { icon: '🪙', label: 'Tokens', desc: 'Energia para andar e agir. Parado, recarrega. Zerou? Espere encher.' },
   { icon: '🔁', label: 'Só uma mudancinha', desc: 'O pedido mudou: a missão ficou maior.' },

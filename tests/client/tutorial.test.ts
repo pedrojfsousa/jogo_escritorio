@@ -86,9 +86,10 @@ describe('textos', () => {
     expect(missionHowTo('clean').unit).toContain('dados limpos');
     expect(missionHowTo('xyz')).toEqual({ howTo: '', unit: 'feitos' });
   });
-  it('ICON_LEGEND tem os 12 ícones sem repetir', () => {
-    expect(ICON_LEGEND).toHaveLength(12);
-    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(12);
+  it('ICON_LEGEND tem os 13 ícones sem repetir, incluindo 🔎', () => {
+    expect(ICON_LEGEND).toHaveLength(13);
+    expect(ICON_LEGEND.map((i) => i.icon)).toContain('🔎');
+    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(13);
     for (const i of ICON_LEGEND) expect(i.desc.length).toBeGreaterThan(0);
   });
 });
