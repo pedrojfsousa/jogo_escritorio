@@ -19,6 +19,8 @@ export function initClean(): void {
   uiRoot().appendChild(panel);
   socket.on('cleanCase', open);
   socket.on('cleanResult', result);
+  // Queda de rede: o servidor já cancelou a limpeza; o aviso foi para o socket antigo.
+  socket.on('disconnect', () => { if (cleanOpen()) close(); });
   window.addEventListener('keydown', (e) => {
     if (!cleanOpen() || answered || !/^[1-3]$/.test(e.key)) return;
     answer(Number(e.key) - 1);

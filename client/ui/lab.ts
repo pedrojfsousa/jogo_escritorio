@@ -28,6 +28,8 @@ const RIGHT = new Set(['ArrowRight', 'd', 'D']);
 export const labOpen = () => !!panel && !panel.hidden;
 const myLab = (): LabPublic | null => last?.players.find((p) => p.id === myId())?.lab ?? null;
 
+let leftWaiting = false;
+
 export function initLab(): void {
   if (panel) return;
   panel = el('div', 'panel center lab');
@@ -46,6 +48,8 @@ export function initLab(): void {
       return;
     }
     // Voltou a um terminal com a montagem guardada: o servidor só muda o snapshot.
+    // Depois de "Sair", espera um snapshot sem terminal (um atrasado não pode reabrir o painel).
+    if (leftWaiting) { if (!lab || lab.terminal === null) leftWaiting = false; return; }
     if (s.phase === 'day' && lab && lab.terminal !== null && lab.stage !== 'race') openBuild();
   });
   window.addEventListener('keydown', (e) => {
@@ -78,6 +82,7 @@ function close(): void {
 }
 
 function leave(): void {
+  leftWaiting = true;
   socket.emit('labLeave');
   close();
 }

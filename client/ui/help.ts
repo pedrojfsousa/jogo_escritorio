@@ -13,6 +13,8 @@ export const helpOpen = () => panel !== null;
 export function initHelp(): void {
   window.addEventListener('keydown', (e) => {
     if (uiState.typing) return;
+    const tag = (document.activeElement as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.key.toLowerCase() === 'h' && !e.repeat) {
       if (panel) closeHelp();
       else if (!uiState.modal) openHelp();

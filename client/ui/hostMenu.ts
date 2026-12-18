@@ -48,7 +48,7 @@ function fill(): void {
 
 /** Abre o menu (tecla P ou botão 👑 no canto). Só para o host, fora do lobby. */
 export function openHostMenu(): void {
-  if (panel || !isHost() || !last || last.phase === 'lobby') return;
+  if (panel || uiState.modal || !isHost() || !last || last.phase === 'lobby') return;
   confirmReset = false;
   panel = el('div', 'panel host-menu center');
   uiRoot().appendChild(panel);

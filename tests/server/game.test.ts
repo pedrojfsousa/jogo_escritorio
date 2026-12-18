@@ -570,6 +570,14 @@ describe('mina no Game', () => {
     expect(me('A').tokens).toBeGreaterThanOrEqual(TOKENS_BASE - 0.001);
     expect(emit.cleanResult).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ cancelled: true }));
   });
+  it('F5 rápido (mesma aba assume o boneco) cancela a limpeza do socket antigo', () => {
+    openClean('A');
+    const id = me('A').id;
+    g.state.players.get(id)!.token = 'tk';
+    g.join('A-novo', { code: 'vale', name: 'A', avatar: 0, token: 'tk' });
+    expect(g.state.cleaning).toBeNull();
+    expect(g.state.players.get(id)!.tokens).toBe(TOKENS_BASE);
+  });
   it('desconectar durante a limpeza cancela igual', () => {
     openClean('A');
     g.disconnect('A');

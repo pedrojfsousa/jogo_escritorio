@@ -8,7 +8,7 @@ let panel: HTMLDivElement | null = null;
 let last: Snapshot | null = null;
 
 export function initBoard(): void {
-  onSnapshot((s) => { last = s; if (panel) fill(); });
+  onSnapshot((s) => { last = s; if (panel && s.phase !== 'day') { closeBoard(); return; } if (panel) fill(); });
   window.addEventListener('keydown', (e) => { if (panel && e.key === 'Escape') closeBoard(); });
 }
 

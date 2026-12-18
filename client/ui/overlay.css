@@ -4,6 +4,8 @@
   font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
+/* "hidden" sempre esconde, mesmo em painéis com display: flex/grid (senão o atributo é ignorado). */
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1f3320; }
 #game { position: fixed; inset: 0; }
 #ui { position: fixed; inset: 0; pointer-events: none; color: var(--ink); }
