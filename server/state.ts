@@ -27,10 +27,11 @@ export interface Stats {
   lectureTaps: number; lockouts: number; summonsFirst: number; summonsLate: number;
   blocksMined: number; cleansOk: number; dubiousUsed: number;
   interviews: number; fakesDiscarded: number; realsDiscarded: number;
+  apps: number; chamados: number;
 }
 
 /** A mão de post-its não fica no jogador: vem de ServerState.process (handOf). */
-export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints'> {
+export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints' | 'lab'> {
   socketId: string | null;
   token: string | null;
   stats: Stats;
@@ -83,7 +84,7 @@ export interface ServerState {
 export const emptyStats = (): Stats => ({
   plants: 0, waterings: 0, wateredOthers: 0, harvests: 0, withered: 0, cleared: 0, alignments: 0, emotes: 0, chats: 0,
   lectureTaps: 0, lockouts: 0, summonsFirst: 0, summonsLate: 0, blocksMined: 0, cleansOk: 0, dubiousUsed: 0,
-  interviews: 0, fakesDiscarded: 0, realsDiscarded: 0,
+  interviews: 0, fakesDiscarded: 0, realsDiscarded: 0, apps: 0, chamados: 0,
 });
 
 /** Campos de pontos e tokens de um jogador zerado. */

@@ -15,8 +15,13 @@ export function addMoral(s: ServerState, delta: number): void {
 
 const pick = <T>(arr: T[], rng: () => number): T | undefined => arr[Math.floor(rng() * arr.length)];
 
+/** Cada pessoa entrega no máximo 1 app por dia: o alvo da vibe fica entre 1 e o número de conectados. */
+const vibeCap = (s: ServerState) => Math.max(1, connectedCount(s));
+
 function toMission(s: ServerState, t: MissionTemplate): Mission {
-  const target = Math.max(2, (t.perPlayer ?? 1) * connectedCount(s));
+  const target = t.type === 'vibe'
+    ? Math.min(vibeCap(s), Math.max(1, Math.round((t.perPlayer ?? 1) * connectedCount(s))))
+    : Math.max(2, (t.perPlayer ?? 1) * connectedCount(s));
   return {
     id: `${s.day}-${t.id}`, templateId: t.id, type: t.type, title: t.title, description: t.description,
     target, progress: 0, deadlineMin: t.deadlineMin, status: 'active', mudancinha: false,
@@ -32,6 +37,8 @@ export function dealMissions(s: ServerState, templates: MissionTemplate[], rng: 
   const mine = available.filter((t) => (s.day === 1 ? t.type === 'clean' : t.type === 'clean' || t.type === 'clean-harvest'));
   const c = pick(mine, rng);
   if (c) chosen.push(c);
+  const v = pick(available.filter((t) => t.type === 'vibe'), rng);
+  if (v) chosen.push(v);
   s.missions = chosen.map((t) => toMission(s, t));
 }
 
@@ -43,6 +50,10 @@ export function onCleanHarvest(s: ServerState): void {
   for (const m of s.missions) if (m.type === 'clean-harvest' && m.status === 'active') m.progress++;
 }
 
+export function onVibe(s: ServerState): void {
+  for (const m of s.missions) if (m.type === 'vibe' && m.status === 'active') m.progress++;
+}
+
 export function onHarvest(s: ServerState): void {
   for (const m of s.missions) if (m.type === 'harvest' && m.status === 'active') m.progress++;
 }
@@ -52,9 +63,9 @@ export function tickMissions(
 ): void {
   for (const m of s.missions) {
     if (m.status !== 'active' || m.progress < m.target) continue;
-    if (!m.mudancinha && rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
+    if (!m.mudancinha && !(m.type === 'vibe' && m.target >= vibeCap(s)) && rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
       m.mudancinha = true;
-      m.target += MUDANCINHA_EXTRA;
+      m.target = m.type === 'vibe' ? Math.min(vibeCap(s), m.target + 1) : m.target + MUDANCINHA_EXTRA;
       emit({ kind: 'mudancinha', mission: m });
       continue;
     }

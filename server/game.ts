@@ -359,6 +359,7 @@ export class Game {
         bag: p.bag.map((f) => ({ kind: f.kind, name: f.name })),
         hand: handOf(s, p.id),
         hints: hintsOf(s, p.id),
+        lab: null,
       })),
       plots: s.plots.map((pl) => ({ ...pl })),
       missions: s.missions.map((m) => ({ ...m })),

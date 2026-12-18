@@ -107,6 +107,18 @@
       "title": "Visionário(a) de Roadmap",
       "description": "Plantou mais ideias do que conseguiu colher.",
       "stat": "plants"
+    },
+    {
+      "id": "prompt-engineer",
+      "title": "Prompt Engineer Sênior",
+      "description": "Escreveu prompts tão bons que a IA quase entendeu.",
+      "stat": "apps"
+    },
+    {
+      "id": "chamado-ia",
+      "title": "Abriu Chamado pra IA",
+      "description": "Fez a IA desistir e pedir ajuda para a TI.",
+      "stat": "chamados"
     }
   ],
   "fallback": [

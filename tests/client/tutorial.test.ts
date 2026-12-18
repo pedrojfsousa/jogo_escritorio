@@ -7,7 +7,7 @@ const ME = 'me';
 function player(over: Partial<PlayerPublic> = {}): PlayerPublic {
   return {
     id: ME, name: 'Eu', avatar: 0, x: 0, y: 0, dir: 'down', moving: false, connected: true, isHost: false, frozen: false,
-    inventory: [], points: 0, tokens: 100, tokensMax: 100, locked: false, bag: [], hand: [], hints: [], ...over,
+    inventory: [], points: 0, tokens: 100, tokensMax: 100, locked: false, bag: [], hand: [], hints: [], lab: null, ...over,
   };
 }
 function snap(over: Partial<Snapshot> = {}, me: Partial<PlayerPublic> = {}): Snapshot {
