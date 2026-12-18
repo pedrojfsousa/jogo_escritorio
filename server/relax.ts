@@ -55,6 +55,9 @@ function busy(s: ServerState, id: string): boolean {
     || !!r.potato.match?.players.includes(id);
 }
 
+/** A pessoa está em fila ou partida da Sala de Descompressão? */
+export const inRelax = busy;
+
 /** Moral da sala, respeitando o limite do dia. */
 function award(s: ServerState, amount: number): number {
   const delta = Math.min(amount, RELAX_MORAL_CAP_PER_DAY - s.relax.moralToday);

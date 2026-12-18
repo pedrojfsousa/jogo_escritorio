@@ -34,6 +34,7 @@ export function createApp(opts: AppOptions = {}) {
       banner: (title, text) => io.emit('banner', { title, text }),
       cleanCase: (playerId, c) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('cleanCase', c); },
       cleanResult: (playerId, r) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('cleanResult', r); },
+      mishap: (m) => io.emit('mishap', m),
       lakeSay: (playerId, m) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('lakeSay', m); },
       interviewStart: (playerId, i) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('interviewStart', i); },
       interviewEnd: (playerId, e) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('interviewEnd', e); },

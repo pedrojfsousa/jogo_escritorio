@@ -12,7 +12,7 @@ function player(over: Partial<PlayerPublic> = {}): PlayerPublic {
 }
 function snap(over: Partial<Snapshot> = {}, me: Partial<PlayerPublic> = {}): Snapshot {
   return {
-    phase: 'day', paused: false, labTerminals: [null, null, null], day: 1, minuteOfDay: 600, players: [player(me)], plots: MAP.plots.map((p) => ({
+    phase: 'day', paused: false, surprises: true, labTerminals: [null, null, null], day: 1, minuteOfDay: 600, players: [player(me)], plots: MAP.plots.map((p) => ({
       ...p, state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0, boost: null,
     })),
     missions: [], entregas: 0, moral: 50, summon: null, blocks: [], station: { busyBy: null }, process: null,

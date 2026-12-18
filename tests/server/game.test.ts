@@ -8,7 +8,7 @@ import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox, Card
 import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { MORAL_TASK_DONE, MORAL_TASK_FAILED, PTS_TASK_DONE } from '../../shared/constants';
-import { LAKE_ASK_COST, LAKE_COOLDOWN_MS } from '../../shared/constants';
+import { LAKE_ASK_COST, LAKE_COOLDOWN_MS, MISHAP_FIRST_MAX_MS, MISHAP_FIRST_MIN_MS } from '../../shared/constants';
 import { NEGOTIATE_MS, CARD_PRICE, PONG_FIRST_MS, PONG_LATE_MS, PONG_SERVE_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
@@ -21,6 +21,7 @@ let emit: {
   labRaceStart: ReturnType<typeof vi.fn<(id: string, r: { timeMs: number }) => void>>; labBoxResult: ReturnType<typeof vi.fn<(id: string, b: LabBox) => void>>;
   labRaceEnd: ReturnType<typeof vi.fn<(id: string) => void>>;
   lakeSay: ReturnType<typeof vi.fn<(id: string, m: { question: string; answer: string }) => void>>;
+  mishap: ReturnType<typeof vi.fn<(m: { playerId: string; anim: string; emoji: string; ms: number }) => void>>;
   shopDeal: ReturnType<typeof vi.fn<(id: string) => void>>; shopReveal: ReturnType<typeof vi.fn<(id: string, r: { slot: number; card: CardInfo }) => void>>;
 };
 const join = (name: string) => g.join(name, { code: 'vale', name, avatar: 0 });
@@ -37,7 +38,7 @@ function run(ms: number, step = 1000) {
 beforeEach(() => {
   emit = {
     toast: vi.fn(), banner: vi.fn(), cleanCase: vi.fn(), cleanResult: vi.fn(), interviewStart: vi.fn(), interviewEnd: vi.fn(),
-    labRaceStart: vi.fn(), labBoxResult: vi.fn(), labRaceEnd: vi.fn(), lakeSay: vi.fn(), shopDeal: vi.fn(), shopReveal: vi.fn(),
+    labRaceStart: vi.fn(), labBoxResult: vi.fn(), labRaceEnd: vi.fn(), lakeSay: vi.fn(), mishap: vi.fn(), shopDeal: vi.fn(), shopReveal: vi.fn(),
   };
   g = new Game({ content, roomCode: 'vale', rng: () => 0.99, emit });
 });
@@ -1462,5 +1463,72 @@ describe('Head de Dados (Data lake em obras)', () => {
   });
   it('lakeAsk de quem não existe não derruba', () => {
     expect(() => g.lakeAsk('ninguem')).not.toThrow();
+  });
+});
+
+describe('Surpresas no escritório', () => {
+  const shoot = () => { g.state.mishap.nextMs = 0; g.tick(100); };
+  beforeEach(() => { join('A'); join('B'); begin(); });
+  it('o dia arma o relógio entre 30 e 60 s e o botão começa ligado', () => {
+    expect(g.snapshot().surprises).toBe(true);
+    expect(g.state.mishap.nextMs).toBeGreaterThan(MISHAP_FIRST_MIN_MS - 1);
+    expect(g.state.mishap.nextMs).toBeLessThanOrEqual(MISHAP_FIRST_MAX_MS);
+  });
+  it('só o host liga e desliga; some do lobby; lixo não derruba', () => {
+    g.host('B', 'toggle-surprises');
+    expect(g.snapshot().surprises).toBe(true);
+    g.host('A', 'toggle-surprises');
+    expect(g.snapshot().surprises).toBe(false);
+    g.host('A', 'toggle-surprises');
+    expect(g.snapshot().surprises).toBe(true);
+    expect(() => g.host('A', { x: 1 } as never)).not.toThrow();
+    expect(() => g.host('nao-existe', 'toggle-surprises')).not.toThrow();
+  });
+  it('dispara no expediente: evento para todos, toast com o nome, a pessoa fica parada e depois solta', () => {
+    shoot();
+    expect(emit.mishap).toHaveBeenCalledTimes(1);
+    const m = emit.mishap.mock.calls[0][0];
+    const victim = g.state.players.get(m.playerId)!;
+    expect(victim.frozen).toBe(true);
+    expect(emit.toast.mock.calls.some((c) => c[0] === null && String(c[1]).includes(victim.name))).toBe(true);
+    run(m.ms + 500, 100);
+    expect(victim.frozen).toBe(false);
+  });
+  it('desligado no meio: a atual termina e nada novo dispara', () => {
+    shoot();
+    const m = emit.mishap.mock.calls[0][0];
+    g.host('A', 'toggle-surprises');
+    g.state.mishap.nextMs = 0;
+    run(m.ms + 500, 100);
+    expect(emit.mishap).toHaveBeenCalledTimes(1);
+    expect(g.state.players.get(m.playerId)!.frozen).toBe(false);
+  });
+  it('pausado não dispara', () => {
+    g.host('A', 'pause');
+    g.state.mishap.nextMs = 0;
+    g.tick(1000);
+    expect(emit.mishap).not.toHaveBeenCalled();
+  });
+  it('Reiniciar solta todo mundo, esvazia e volta a ligar', () => {
+    shoot();
+    g.host('A', 'toggle-surprises');
+    g.host('A', 'reset');
+    expect([...g.state.players.values()].every((p) => !p.frozen)).toBe(true);
+    expect(g.state.mishap.active).toEqual([]);
+    expect(g.snapshot().surprises).toBe(true);
+  });
+  it('fim do dia no meio da surpresa não deixa nada preso', () => {
+    shoot();
+    g.host('A', 'skip-day');
+    g.tick(100);
+    expect(g.state.mishap.active).toEqual([]);
+  });
+  it('quem cai no meio da surpresa é solto no fim', () => {
+    shoot();
+    const m = emit.mishap.mock.calls[0][0];
+    const p = g.state.players.get(m.playerId)!;
+    g.disconnect(p.socketId!);
+    run(m.ms + 500, 100);
+    expect(p.frozen).toBe(false);
   });
 });

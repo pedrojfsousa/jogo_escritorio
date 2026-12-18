@@ -1,4 +1,5 @@
 import type { CardInfo, RelaxGame, SprintRules, BoardAction, CleanCase, CleanResult, InterviewEnd, InterviewStart, LabAction, LabBox, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
+import type { MishapAnim } from './constants';
 
 /** token: identifica a aba (sessionStorage) para retomar o próprio boneco mesmo antes do servidor notar a queda. */
 export interface JoinPayload { code: string; name: string; avatar: number; token?: string }
@@ -67,4 +68,6 @@ export interface ServerToClient {
   shopReveal(r: { slot: number; card: CardInfo }): void;
   /** Resposta do Head de Dados (só para quem perguntou). */
   lakeSay(m: { question: string; answer: string }): void;
+  /** Algo engraçado aconteceu com o personagem de alguém (só a animação; o texto vai como toast). */
+  mishap(m: { playerId: string; anim: MishapAnim; emoji: string; ms: number }): void;
 }

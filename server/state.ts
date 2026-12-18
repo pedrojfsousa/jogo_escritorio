@@ -73,6 +73,10 @@ export type ActiveSummon = Omit<SummonPublic, 'text'> & {
 };
 export interface PlannedSummon { minute: number; kind: SummonKind }
 
+/** Surpresas no escritório: relógio do próximo disparo e quem está no meio de uma. */
+export interface MishapState { enabled: boolean; nextMs: number; active: { id: string; leftMs: number }[]; lastPlayer: string | null; lastKind: string | null }
+export const emptyMishap = (): MishapState => ({ enabled: true, nextMs: 0, active: [], lastPlayer: null, lastKind: null });
+
 export interface ServerState {
   phase: Phase;
   paused: boolean;
@@ -103,6 +107,7 @@ export interface ServerState {
   tasks: Map<string, IndividualTask[]>;
   /** O que o Head de Dados já respondeu a cada pessoa hoje (frases e intervalo). */
   lake: Map<string, LakeMemory>;
+  mishap: MishapState;
   ceremony: CeremonyResult | null;
   harvestsToday: number;
   /** Relógio ativo da sessão: só anda na fase day, despausado. */
@@ -167,7 +172,7 @@ export function createInitialState(): ServerState {
   return {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
-    summon: null, scopeFrozen: 0, relax: emptyRelax(), summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), lake: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
+    summon: null, scopeFrozen: 0, relax: emptyRelax(), summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), lake: new Map(), mishap: emptyMishap(), ceremony: null, harvestsToday: 0, activeMs: 0,
     blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(), lab: emptyLab(),
   };
 }

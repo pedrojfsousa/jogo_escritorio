@@ -35,6 +35,20 @@ describe('socket', () => {
     expect(sa.players.map((p) => p.name).sort()).toEqual(['A', 'B']);
     expect(sb.players).toHaveLength(2);
   });
+  it('o host liga e desliga as surpresas pelo socket e o snapshot mostra', async () => {
+    const url = await setup();
+    const a = client(url);
+    expect((await a.emitWithAck('join', { code: 'vale', name: 'A', avatar: 0 })).ok).toBe(true);
+    a.emit('start');
+    const snapWith = (want: boolean) => new Promise<Snapshot>((r) => {
+      const h = (s: Snapshot) => { if (s.phase !== 'lobby' && s.surprises === want) { a.off('snapshot', h); r(s); } };
+      a.on('snapshot', h);
+    });
+    expect((await snapWith(true)).surprises).toBe(true);
+    const off = snapWith(false);
+    a.emit('host', 'toggle-surprises');
+    expect((await off).surprises).toBe(false);
+  });
   it('chat é repassado a todos', async () => {
     const url = await setup();
     const a = client(url), b = client(url);

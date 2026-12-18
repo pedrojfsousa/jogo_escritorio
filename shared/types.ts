@@ -103,9 +103,11 @@ export interface Snapshot {
   relax: RelaxPublic;
   /** Quem ocupa cada terminal do Laboratório. */
   labTerminals: (string | null)[];
+  /** 🎲 Surpresas no escritório ligadas? */
+  surprises: boolean;
 }
 export type JoinError = 'codigo' | 'cheio' | 'nome-em-uso' | 'nome-invalido';
-export type HostAction = 'pause' | 'resume' | 'skip-day' | 'reset';
+export type HostAction = 'pause' | 'resume' | 'skip-day' | 'reset' | 'toggle-surprises';
 
 export type RelaxGame = 'pong' | 'chairs' | 'arcade' | 'potato';
 export interface PongPublic {
