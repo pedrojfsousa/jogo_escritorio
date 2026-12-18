@@ -61,12 +61,13 @@ Valores são iniciais, para ajustar jogando. Todos os textos são provisórios.
 
 ### Parte 1 (primeira entrega)
 
-**🏓 Ping-pong da copa (2 pessoas).**
-- A bolinha vai de um lado ao outro; cada travessia dura `d` (começa em ~1,2 s e encurta ~8% a cada rebatida, com piso ~0,45 s).
-- Quem está do lado de chegada aperta E quando a bolinha chega à sua raquete; o servidor aceita se o toque cair numa janela em torno do momento de chegada (valor inicial: −250 ms a +200 ms, generosa por causa da latência). Toque cedo demais fora da janela = errou.
-- Errou ou não apertou: ponto para o outro. Partida até 5 pontos.
-- Meta é a troca de bolas: Moral do time = +1 por partida completa, +1 extra se houve uma sequência de 10+ rebatidas (máx. +2 por partida).
-- Sátira (provisória): a bolinha é uma "📎 demanda" quicando; narrador com frases tipo "Isso não é escopo meu!" a cada rebatida.
+**🏓 Ping-pong da copa (2 pessoas) — v2, raquete retrô (decisão do usuário, 18/12).**
+- Ao começar a partida, os dois jogadores veem o jogo em **tela cheia**, visual retrô preto e branco: faixas brancas em cima e embaixo, linha tracejada no meio, placar grande em blocos, uma raquete branca de cada lado, bola quadrada com rastro curto. Os nomes ficam sob o placar e o selo "💪 vale Moral"/"😌 só diversão" no rodapé.
+- **Não tem E.** Cada um move a sua raquete para onde a bola vai (↑/↓, W/S ou mouse). A bola rebate sozinha quando encosta na raquete; no meio volta reta, na ponta volta inclinada. Quica no teto e no chão. A cada rebatida a travessia fica ~7% mais rápida (com piso).
+- Errou: ponto para o outro; quem perdeu saca. Partida até 5 pontos. Esc sai.
+- Moral, falas e regras gerais não mudam (+1 por partida completa, +1 com 10+ rebatidas seguidas).
+- Rede (decisão do projetista): a cada rebatida o servidor fixa a trajetória inteira (lado de saída, altura de saída, inclinação, hora de saída, duração); as duas telas desenham a bola sozinhas a partir disso. O navegador de quem recebe detecta o contato com a própria raquete e avisa o servidor com a altura da raquete; o servidor aceita se o aviso chega na janela em torno da chegada e a altura alcança a bola (pequena folga). Sem aviso até o fim da janela: ponto para o outro. Custo aceito: um jogador poderia trapacear pelo console; entre colegas, vale pela bola lisa. A raquete do adversário aparece com um pequeno atraso (só visual).
+- Valores iniciais (ajustar jogando): travessia 1,6 s, ×0,93 por rebatida, piso 0,65 s; raquete com 18% da altura; janela −300/+600 ms.
 
 **🪑 Reestruturação (dança das cadeiras, 3 a 5 pessoas; pensada para 5).**
 - Rodadas. Cadeiras = participantes − 1. A música toca por um tempo sorteado (5–12 s) e para; aí cada um corre e aperta E numa cadeira livre (o primeiro a sentar ocupa; quem ficou de pé é "desligado"). Na próxima rodada sai uma cadeira.
