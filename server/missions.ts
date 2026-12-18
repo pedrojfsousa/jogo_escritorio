@@ -104,6 +104,8 @@ export function tickMissions(
     if (eligible) {
       // Uma convocação por vez: a demanda espera pronta até ela acabar (e a palestra/alinhamento já vencidos passam na frente).
       if (s.summon || (s.summonPlan[0] && s.summonPlan[0].minute <= minuteOfDay(s))) continue;
+      // Escopo congelado (carta da loja): a primeira demanda pronta fecha sem rolar mudancinha.
+      if (s.scopeFrozen > 0) { s.scopeFrozen--; m.frozen = true; finishMission(s, m, emit); continue; }
       if (rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
         // A meta só muda depois da negociação na Diretoria (ver server/summons.ts).
         m.negotiating = true;
