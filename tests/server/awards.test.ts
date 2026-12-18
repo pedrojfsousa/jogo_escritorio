@@ -60,3 +60,15 @@ describe('prêmios do pântano', () => {
     expect(aw.find((a) => a.title === 'Caçador(a) de Etapa Fantasma')!.playerName).toBe('A');
   });
 });
+
+describe('prêmio do maior cliente da Diretoria', () => {
+  it('vai para quem mais gastou na loja', () => {
+    const aw = computeAwards([mk('A', { harvests: 9 }), mk('B', { spent: 60 }), mk('C', { spent: 20 })], content.awards, content.fallbackAwards);
+    expect(aw.find((a) => a.playerId === 'B')!.title).toBe('Maior Cliente da Diretoria');
+    expect(aw.find((a) => a.playerId === 'C')!.title).not.toBe('Maior Cliente da Diretoria');
+  });
+  it('ninguém gastou: ninguém leva', () => {
+    const aw = computeAwards([mk('A', { harvests: 3 }), mk('B')], content.awards, content.fallbackAwards);
+    expect(aw.some((a) => a.title === 'Maior Cliente da Diretoria')).toBe(false);
+  });
+});

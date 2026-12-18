@@ -522,6 +522,7 @@ export class Game {
         : null,
       blocks: s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y, ready: b.respawnMs <= 0 })),
       station: { busyBy: s.cleaning?.playerId ?? null },
+      topSpenderId: null,
       process: processPublic(s, this.content.npcs),
       daily: s.daily && s.phase === 'daily' ? { ...s.daily } : null,
       rules: { ...s.rules, groupAreas: [...s.rules.groupAreas] },

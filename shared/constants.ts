@@ -57,6 +57,9 @@ export const LECTURE_TAPS_PER_CUT = 30, LECTURE_CUT_MS = 2_000;
 export const LECTURE_MAX_TAPS_PER_S = 12;
 
 // Reunião de Alinhamento (evento surpresa em grupo)
+/** Orçamento da Diretoria (loja de cartas). */
+export const CARD_PRICE = 20, CARD_BONUS_PTS = 30, CARD_MORAL_CAFE = 5, CARD_CHOICES = 3;
+export const CARD_WEIGHTS = { cafe: 25, recarga: 25, email: 20, escopo: 15, brinde: 10, bonus: 5 } as const;
 /** Mudancinha na Diretoria: janela de negociação e metas do medidor (por pessoa que chegou). */
 export const NEGOTIATE_MS = 20_000;
 export const NEGOTIATE_TAPS_FULL = 60, NEGOTIATE_TAPS_HALF = 30;

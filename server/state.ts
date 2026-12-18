@@ -1,7 +1,7 @@
 import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
 import { DEFAULT_RULES } from './rules';
-import type { IndividualTask, SprintRules, LabColor, CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
+import type { CardId, IndividualTask, SprintRules, LabColor, CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
@@ -43,6 +43,8 @@ export interface Stats {
   blocksMined: number; cleansOk: number; dubiousUsed: number;
   interviews: number; fakesDiscarded: number; realsDiscarded: number;
   apps: number; chamados: number; tasksDone: number;
+  /** ⭐ gastas na loja da Diretoria. */
+  spent: number;
 }
 
 /** A mão de post-its não fica no jogador: vem de ServerState.process (handOf). */
@@ -58,6 +60,8 @@ export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints' | 'lab
   bag: ServerDataFile[];
   /** Tempo de jogo desconectado com post-its na mão. */
   offlineMs: number;
+  /** Carta da loja já paga e ainda não escolhida. */
+  pendingCard: CardId | null;
 }
 
 export type ActiveSummon = Omit<SummonPublic, 'text'> & {
@@ -80,6 +84,8 @@ export interface ServerState {
   entregas: number;
   moral: number;
   summon: ActiveSummon | null;
+  /** Cartas de Escopo congeladas ainda não usadas (zeram no fim do dia). */
+  scopeFrozen: number;
   /** Minutos do dia das convocações ainda por vir, em ordem crescente. */
   summonPlan: PlannedSummon[];
   daily: DailySummary | null;
@@ -109,13 +115,13 @@ export interface ServerState {
 export const emptyStats = (): Stats => ({
   plants: 0, waterings: 0, wateredOthers: 0, harvests: 0, withered: 0, cleared: 0, alignments: 0, emotes: 0, chats: 0,
   lectureTaps: 0, lockouts: 0, summonsFirst: 0, summonsLate: 0, blocksMined: 0, cleansOk: 0, dubiousUsed: 0,
-  interviews: 0, fakesDiscarded: 0, realsDiscarded: 0, apps: 0, chamados: 0, tasksDone: 0,
+  interviews: 0, fakesDiscarded: 0, realsDiscarded: 0, apps: 0, chamados: 0, tasksDone: 0, spent: 0,
 });
 
 /** Campos de pontos e tokens de um jogador zerado. */
 export const freshPlayerScore = () => ({
   points: 0, tokens: TOKENS_BASE, tokensMax: TOKENS_BASE, locked: false, idleMs: 0, freeWalk: false, tapTimes: [] as number[],
-  bag: [] as ServerDataFile[], offlineMs: 0,
+  bag: [] as ServerDataFile[], offlineMs: 0, pendingCard: null as CardId | null,
 });
 
 export const initialBlocks = (): ServerBlock[] => MAP.mineBlocks.map((b) => ({ ...b, respawnMs: 0 }));
@@ -127,7 +133,7 @@ export function createInitialState(): ServerState {
   return {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
-    summon: null, summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
+    summon: null, scopeFrozen: 0, summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
     blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(), lab: emptyLab(),
   };
 }

@@ -117,3 +117,9 @@ it('a placa do Data lake fica fora da Sala da Diretoria, dentro do Escritório C
   expect(isInside(MAP.directorRoom, sign.x, sign.y)).toBe(false);
   expect(isInside(MAP.zones.find((z) => z.id === 'central')!.rect, sign.x, sign.y)).toBe(true);
 });
+
+it('balcão da loja: dentro da Sala da Diretoria, sem colidir e longe da porta', () => {
+  expect(isInside(MAP.directorRoom, MAP.shop.x, MAP.shop.y)).toBe(true);
+  expect(collides(MAP.shop.x, MAP.shop.y, 10)).toBe(false);
+  expect(Math.hypot(MAP.shop.x - MAP.directorDoor.x, MAP.shop.y - MAP.directorDoor.y)).toBeGreaterThan(1.5 * TILE);
+});

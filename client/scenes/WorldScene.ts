@@ -227,6 +227,10 @@ export class WorldScene extends Phaser.Scene {
     this.add.text(MAP.directorRoom.x + MAP.directorRoom.w / 2, MAP.directorRoom.y + 10, 'Sala da Diretoria', {
       fontFamily: 'monospace', fontSize: '9px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
     }).setOrigin(0.5).setDepth(-4);
+    this.add.image(MAP.shop.x, MAP.shop.y, 'table').setDepth(MAP.shop.y);
+    this.add.text(MAP.shop.x, MAP.shop.y - 26, '🃏 Orçamento da Diretoria', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
     this.add.image(MAP.directorDoor.x, MAP.directorDoor.y, 'door').setDepth(MAP.directorDoor.y);
     this.add.text(MAP.directorDoor.x, MAP.directorDoor.y - 22, 'Diretoria', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,

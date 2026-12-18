@@ -61,6 +61,8 @@ export interface Mission {
   target: number; progress: number; deadlineMin: number; status: 'active' | 'done' | 'failed'; mudancinha: boolean;
   /** O time está na Diretoria negociando uma mudança de escopo desta demanda. */
   negotiating?: boolean;
+  /** Fechou protegida por uma carta de Escopo congelado. */
+  frozen?: boolean;
 }
 /** Resumo do dia anterior, mostrado na Daily seguinte. */
 export interface DailySummary {
@@ -74,6 +76,9 @@ export interface Award { playerId: string; playerName: string; title: string; de
 export interface PodiumEntry { playerId: string; playerName: string; avatar: number; points: number }
 export interface CeremonyResult { entregas: number; moral: number; awards: Award[]; podium: PodiumEntry[] }
 export interface AlignPiece { playerId: string; y: number; center: number }
+/** Cartas da loja da Diretoria. */
+export type CardId = 'cafe' | 'recarga' | 'email' | 'escopo' | 'brinde' | 'bonus';
+export interface CardInfo { id: CardId; emoji: string; title: string; text: string }
 export type SummonKind = 'lecture' | 'alignment' | 'change';
 /** Negociação da mudancinha: medidor compartilhado; full/half são toques absolutos (0 até a chamada acabar). */
 export interface Negotiation { missionId: string; missionTitle: string; extra: number; meter: number; full: number; half: number }
@@ -93,6 +98,8 @@ export interface Snapshot {
   blocks: MineBlock[]; station: { busyBy: string | null }; process: ProcessPublic | null;
   daily: DailySummary | null; ceremony: CeremonyResult | null;
   rules: SprintRules; dailyRemainingMs: number; dailyReady: string[];
+  /** Quem mais gastou na loja da Diretoria (destaque 💸), ou ninguém. */
+  topSpenderId: string | null;
   /** Quem ocupa cada terminal do Laboratório. */
   labTerminals: (string | null)[];
 }

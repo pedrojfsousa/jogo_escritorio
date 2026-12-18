@@ -89,6 +89,7 @@ Todos os textos ficam em `content/`:
 | Arquivo | O que tem |
 |---|---|
 | `missions.json` | demandas do Jira (colheita, Mina e Laboratório) e o texto da "mudancinha" |
+| `cards.json` | as 6 cartas da loja do Orçamento da Diretoria (emoji, título e texto de cada uma) |
 | `prompts.json` | Laboratório: pedidos (5 frases na ordem certa + 2 intrusas) e respostas da IA |
 | `alignment.json` | Reunião de Alinhamento: falas da chamada (`callTexts`) e frases de quando alinha (`doneTexts`) |
 | `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |

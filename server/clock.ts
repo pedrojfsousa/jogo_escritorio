@@ -82,7 +82,7 @@ export function resetToLobby(s: ServerState): void {
   }
   Object.assign(s, {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
-    plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, summon: null,
+    plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, summon: null, scopeFrozen: 0,
     summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0, blocks: initialBlocks(), cleaning: null,
     process: null, usedProcesses: [], lab: emptyLab(), dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(),
     rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] },
