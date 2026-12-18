@@ -2,8 +2,8 @@ import { INTERACT_RADIUS } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
 import type { Snapshot } from '../../shared/types';
 
-export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mudanca' | 'mina' | 'pantano' | 'laboratorio';
-export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mudanca', 'mina', 'pantano', 'laboratorio'];
+export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mudanca' | 'loja' | 'mina' | 'pantano' | 'laboratorio';
+export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mudanca', 'loja', 'mina', 'pantano', 'laboratorio'];
 
 const zoneRect = (id: string) => MAP.zones.find((z) => z.id === id)!.rect;
 
@@ -20,6 +20,7 @@ export function dueTutorials(
     reuniao: () => s.summon?.kind === 'alignment' && s.summon.calledIds.includes(myId),
     convocacao: () => s.summon?.kind === 'lecture' && s.summon.calledIds.includes(myId),
     mudanca: () => s.summon?.kind === 'change' && s.summon.calledIds.includes(myId),
+    loja: () => Math.hypot(me.x - MAP.shop.x, me.y - MAP.shop.y) <= 2 * INTERACT_RADIUS,
     mina: () => isInside(zoneRect('mina'), me.x, me.y),
     pantano: () => isInside(zoneRect('processos'), me.x, me.y),
     laboratorio: () => isInside(zoneRect('vibecoding'), me.x, me.y),
@@ -59,4 +60,6 @@ export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
   { icon: '⭐', label: 'Pontos', desc: 'Seus pontos. A cada 50, seu plano de tokens cresce.' },
   { icon: '🪙', label: 'Tokens', desc: 'Energia para andar e agir. Parado, recarrega. Zerou? Espere encher.' },
   { icon: '🔁', label: 'Só uma mudancinha', desc: 'O pedido mudou: o time vai à Diretoria negociar o escopo.' },
+  { icon: '🃏', label: 'Orçamento da Diretoria', desc: 'Balcão da Sala da Diretoria: 20 ⭐ por uma carta surpresa. Escolha 1 de 3.' },
+  { icon: '💸', label: 'Maior cliente', desc: 'Quem mais gastou ⭐ no Orçamento da Diretoria.' },
 ];

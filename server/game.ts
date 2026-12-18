@@ -183,7 +183,7 @@ export class Game {
     const p = this.bySocket(socketId);
     const s = this.state;
     if (!p || !shopOpen(s)) { if (p) this.emit.toast(p.id, 'A Diretoria está em reunião'); return; }
-    if (Math.hypot(p.x - MAP.shop.x, p.y - MAP.shop.y) > INTERACT_RADIUS) return;
+    if (Math.hypot(p.x - MAP.shop.x, p.y - MAP.shop.y) > INTERACT_RADIUS) { this.emit.toast(p.id, 'Chegue mais perto do balcão'); return; }
     const r = buyCard(s, p.id, this.rng);
     if (r === 'noStars') this.emit.toast(p.id, `Faltam ⭐ para uma carta (${CARD_PRICE})`);
     else if (r === 'closed') this.emit.toast(p.id, 'A Diretoria está em reunião');

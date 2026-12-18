@@ -406,3 +406,21 @@ input.field {
 .lab-reply.bad { color: #ff8a80; }
 .lab-fail { font-weight: 700; color: var(--bad); }
 @media (max-width: 560px) { .lab-race { flex-direction: column; } .lcd { margin: 0 auto; } .lab-label { width: 80px; } }
+
+/* Orçamento da Diretoria */
+.shop { width: min(440px, 94vw); text-align: center; }
+.shop-head { display: flex; justify-content: space-between; align-items: center; font-size: 18px; margin-bottom: 6px; }
+.shop-x { padding: 2px 8px; }
+.shop-bal { margin-bottom: 6px; }
+.cards { display: flex; justify-content: center; gap: 10px; margin: 10px 0; }
+.card { position: relative; width: 112px; min-height: 140px; border: 3px solid var(--wood-dark); border-radius: 10px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; font: inherit; }
+.card.back { background: repeating-linear-gradient(45deg, #5b7fa6, #5b7fa6 8px, #4a6a8e 8px, #4a6a8e 16px); color: #fff; font-size: 40px; font-weight: 700; }
+button.card.back { cursor: pointer; transition: transform .12s; }
+button.card.back:hover { transform: translateY(-6px); }
+.card-n { position: absolute; top: 4px; left: 8px; font-size: 14px; }
+.card.front { background: #fff8e1; color: var(--ink); animation: card-flip .35s ease-out; }
+.card-emoji { font-size: 36px; }
+.card-text { font-size: 12px; opacity: .85; }
+@keyframes card-flip { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
+.shop .btn { width: 100%; }
