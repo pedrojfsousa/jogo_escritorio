@@ -2,49 +2,121 @@
   {
     "id": "acesso",
     "name": "Pedir acesso a uma pasta da rede",
-    "steps": ["Abrir chamado no portal que ninguém acha", "Chamado cai na fila errada", "Explicar de novo para outra equipe", "Gestor aprova sem ler", "Acesso liberado no dia em que você não precisa mais"],
-    "fakes": ["Imprimir, assinar e escanear o pedido", "Pedir a senha emprestada pro colega"]
+    "steps": [
+      "Abrir chamado no portal que ninguém acha",
+      "Chamado cai na fila errada",
+      "Explicar de novo para outra equipe",
+      "Gestor aprova sem ler",
+      "Acesso liberado no dia em que você não precisa mais"
+    ],
+    "fakes": [
+      "Imprimir, assinar e escanear o pedido",
+      "Pedir a senha emprestada pro colega"
+    ]
   },
   {
     "id": "reembolso",
     "name": "Pedir reembolso de um café de R$ 8",
-    "steps": ["Achar a nota amassada no bolso", "Preencher a planilha de 14 abas", "Anexar no sistema que só aceita PDF", "Financeiro devolve pedindo centro de custo", "Desistir e considerar o café um investimento"],
-    "fakes": ["Aguardar o sistema voltar", "Reenviar porque a foto da nota estava torta"]
+    "steps": [
+      "Achar a nota amassada no bolso",
+      "Preencher a planilha de 14 abas",
+      "Anexar no sistema que só aceita PDF",
+      "Financeiro devolve pedindo centro de custo",
+      "Desistir e considerar o café um investimento"
+    ],
+    "fakes": [
+      "Aguardar o sistema voltar",
+      "Reenviar porque a foto da nota estava torta"
+    ]
   },
   {
     "id": "dashboard-novo",
     "name": "Aprovar um dashboard novo",
-    "steps": ["Perguntar qual é a dor", "Fazer um protótipo lindo", "Diretoria pede para trocar as cores", "Validar os números com três planilhas diferentes", "Publicar e ninguém abrir"],
-    "fakes": ["Exportar para Excel antes de abrir", "Pedir um gráfico de pizza com 40 fatias"]
+    "steps": [
+      "Perguntar qual é a dor",
+      "Fazer um protótipo lindo",
+      "Diretoria pede para trocar as cores",
+      "Validar os números com três planilhas diferentes",
+      "Publicar e ninguém abrir"
+    ],
+    "fakes": [
+      "Exportar para Excel antes de abrir",
+      "Pedir um gráfico de pizza com 40 fatias"
+    ]
   },
   {
     "id": "ferramenta",
     "name": "Contratar uma ferramenta nova",
-    "steps": ["Usar a versão gratuita até acabar o teste", "Escrever uma justificativa de 9 páginas", "Pedir três orçamentos", "Jurídico revisa o contrato por dois meses", "Ferramenta chega quando o time já migrou para outra"],
-    "fakes": ["Pagar no cartão pessoal e torcer", "Esperar o próximo ano fiscal"]
+    "steps": [
+      "Usar a versão gratuita até acabar o teste",
+      "Escrever uma justificativa de 9 páginas",
+      "Pedir três orçamentos",
+      "Jurídico revisa o contrato por dois meses",
+      "Ferramenta chega quando o time já migrou para outra"
+    ],
+    "fakes": [
+      "Pagar no cartão pessoal e torcer",
+      "Esperar o próximo ano fiscal"
+    ]
   },
   {
     "id": "coluna",
     "name": "Mudar uma coluna no relatório",
-    "steps": ["Receber o pedido por áudio de 4 minutos", "Descobrir quem é o dono do relatório", "Descobrir que o dono saiu da empresa em 2020", "Alterar a consulta sem quebrar 12 outras", "Avisar todo mundo e ninguém perceber a mudança"],
-    "fakes": ["Fazer uma reunião de alinhamento sobre a coluna", "Criar um relatório novo só com essa coluna"]
+    "steps": [
+      "Receber o pedido por áudio de 4 minutos",
+      "Descobrir quem é o dono do relatório",
+      "Descobrir que o dono saiu da empresa em 2020",
+      "Alterar a consulta sem quebrar 12 outras",
+      "Avisar todo mundo e ninguém perceber a mudança"
+    ],
+    "fakes": [
+      "Fazer uma reunião de alinhamento sobre a coluna",
+      "Criar um relatório novo só com essa coluna"
+    ]
   },
   {
     "id": "reuniao",
     "name": "Marcar uma reunião com 8 pessoas",
-    "steps": ["Abrir a agenda de todo mundo", "Achar um único horário livre às 18h de sexta", "Mandar o convite", "Metade aceita, metade fica como talvez", "Remarcar porque o diretor tem outro compromisso"],
-    "fakes": ["Resolver tudo por e-mail mesmo", "Mandar o convite sem pauta e torcer"]
+    "steps": [
+      "Abrir a agenda de todo mundo",
+      "Achar um único horário livre às 18h de sexta",
+      "Mandar o convite",
+      "Metade aceita, metade fica como talvez",
+      "Remarcar porque o diretor tem outro compromisso"
+    ],
+    "fakes": [
+      "Resolver tudo por e-mail mesmo",
+      "Mandar o convite sem pauta e torcer"
+    ]
   },
   {
     "id": "planilha",
     "name": "Atualizar a planilha oficial",
-    "steps": ["Achar a versão final_final_v3_agora_vai", "Descobrir que alguém editou ontem", "Copiar e colar os dados do sistema", "Arrumar as fórmulas que quebraram", "Mandar por e-mail com o assunto URGENTE"],
-    "fakes": ["Esperar o único que sabe a senha voltar de férias", "Converter tudo para PDF antes de editar"]
+    "steps": [
+      "Achar a versão final_final_v3_agora_vai",
+      "Descobrir que alguém editou ontem",
+      "Copiar e colar os dados do sistema",
+      "Arrumar as fórmulas que quebraram",
+      "Mandar por e-mail com o assunto URGENTE"
+    ],
+    "fakes": [
+      "Esperar o único que sabe a senha voltar de férias",
+      "Converter tudo para PDF antes de editar"
+    ]
   },
   {
-    "id": "onboarding",
-    "name": "Receber uma pessoa nova no time",
-    "steps": ["Pedir notebook com um mês de antecedência", "Notebook chega na terceira semana", "Mandar 47 links de documentação desatualizada", "Apresentar o processo que ninguém segue", "Pessoa nova acaba ensinando o atalho para o time"],
-    "fakes": ["Dar acesso a tudo com a senha do estagiário", "Pular o treinamento porque está corrido"]
+    "id": "roubo",
+    "name": "Roubar uma pessoa de outro time",
+    "steps": [
+      "Elogiar o trabalho dela na reunião geral",
+      "Chamar para um café despretensioso",
+      "Mostrar o roadmap mais bonito que o do time dela",
+      "Pedir só uma ajudinha num projeto seu",
+      "Formalizar a transferência e fingir surpresa"
+    ],
+    "fakes": [
+      "Oferecer vale-pizza vitalício",
+      "Esperar ela pedir para sair sozinha"
+    ]
   }
 ]
