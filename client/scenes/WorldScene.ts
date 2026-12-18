@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAG_DATA_MAX, BOARD_RADIUS, GROW_MS, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS, MOVE_SEND_HZ, TILE } from '../../shared/constants';
+import { BAG_DATA_MAX, BOARD_RADIUS, GROW_MS, HINTS_PER_PLAYER, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS, MOVE_SEND_HZ, TILE } from '../../shared/constants';
 import { MAP, isInside, type Rect } from '../../shared/map';
 import type { Dir, Plot, PlotState, PlayerPublic, Snapshot } from '../../shared/types';
 import { latestSnapshot, myId, onSnapshot, socket } from '../net';
@@ -13,6 +13,7 @@ import { initChat } from '../ui/chat';
 import { currentPrompt, initHud, setPrompt, toast } from '../ui/hud';
 import { initRanking } from '../ui/ranking';
 import { cleanOpen, initClean } from '../ui/clean';
+import { initInterview, interviewOpen } from '../ui/interview';
 import { closeProcess, initProcess, openProcess, processOpen } from '../ui/process';
 import { checkTutorials, initTutorials } from '../ui/tutorial';
 import { initTutorialArt } from '../ui/tutorialScenes';
@@ -122,6 +123,7 @@ export class WorldScene extends Phaser.Scene {
     initHud();
     initRanking();
     initClean();
+    initInterview();
     initBoard();
     initProcess();
     initTutorialArt((k) => this.textures.getBase64(k));
@@ -363,7 +365,7 @@ export class WorldScene extends Phaser.Scene {
     const eJust = this.ePressed;
     this.ePressed = false;
 
-    if (cleanOpen()) { setPrompt(null); return; }
+    if (cleanOpen() || interviewOpen()) { setPrompt(null); return; }
 
     // Ajuda aberta: o mundo não reage ao E.
     if (helpOpen()) { setPrompt(null); this.holdTarget = null; this.setMeetingHold(false); return; }
@@ -411,7 +413,10 @@ export class WorldScene extends Phaser.Scene {
       setPrompt('E: Ver missões');
     } else if (target?.kind === 'npc') {
       const n = this.snap?.process?.npcs[target.id];
-      setPrompt(`E: Entrevistar ${n?.name ?? 'personagem'}`);
+      const pr = this.snap?.process;
+      const hints = this.myPublic()?.hints.length ?? 0;
+      const worth = !!pr && !pr.mapped && ((n?.left ?? 0) > 0 || hints < HINTS_PER_PLAYER);
+      setPrompt(worth ? `E: Entrevistar ${n?.name ?? 'personagem'} (5 🪙)` : `E: Conversar com ${n?.name ?? 'personagem'}`);
     } else if (target?.kind === 'process') {
       setPrompt('E: Abrir o Quadro');
     } else if (target?.kind === 'sign') {

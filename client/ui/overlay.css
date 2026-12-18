@@ -244,3 +244,21 @@ input.field {
 .tseq { gap: 1px; transform: scale(.88); }
 .tarrow { font-size: 12px; }
 .lobby [data-a="help"] { margin: 6px 0 10px; }
+
+/* Entrevista (cobrinha) */
+.interview { width: min(520px, 96vw); text-align: center; }
+.iv-head { font-size: 18px; }
+.iv-sub { font-size: 13px; opacity: .8; margin: 2px 0 6px; }
+.iv-score { font-weight: 800; font-size: 16px; margin-bottom: 6px; }
+.iv-grid { display: grid; gap: 1px; background: #c9b88f; border: 2px solid var(--ink); border-radius: 6px; padding: 1px; aspect-ratio: 16 / 10; }
+.iv-cell { background: #f4ecd8; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; }
+.iv-cell.body { background: #2bb673; border-radius: 4px; }
+.iv-cell.head { background: #1e8c57; border-radius: 6px; }
+.iv-cell.useful { background: #fff6c8; }
+.iv-cell.fluff { background: #fde2e6; }
+.iv-phrase { min-height: 2.6em; margin: 6px 0; font-weight: 800; font-size: 17px; color: var(--bad); opacity: 0; transition: opacity .15s; }
+.iv-phrase.on { opacity: 1; }
+.iv-time { width: 100%; }
+.iv-msg { min-height: 1.4em; margin-top: 8px; font-weight: 700; }
+.iv-msg.ok { color: var(--good); }
+.iv-msg.bad { color: var(--bad); }
