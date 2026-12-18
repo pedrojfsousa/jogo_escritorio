@@ -64,13 +64,16 @@ export function renderTutorial(id: TutorialId): TutorialCard {
       return {
         title: '🤝 Reunião de Alinhamento',
         html: `<div class="tstage">
-          ${img('table', '', 'left:80px;top:40px')}
-          ${img('avatar-1-down', '', 'left:84px;top:12px')}${img('avatar-2-down', '', 'left:118px;top:12px')}${img('avatar-3-down', '', 'left:152px;top:12px')}
-          ${key('E', 'hold', 'left:210px;top:30px')}
-          ${bar('fill purple', 'left:96px;top:86px')}
+          <div class="talign">
+            <span class="tcol"><span class="tband" style="bottom:52%"></span><span class="tpiece p0"></span></span>
+            <span class="tcol"><span class="tband" style="bottom:30%"></span><span class="tpiece p1"></span></span>
+            <span class="tcol"><span class="tband" style="bottom:66%"></span><span class="tpiece p2"></span></span>
+          </div>
+          ${key('E', 'press', 'left:200px;top:30px')}
+          ${bar('fill purple', 'left:30px;top:96px')}
         </div>`,
-        lines: ['Quando o quadro marcar reunião, <b>todo mundo</b> vai para a Sala de Reunião.',
-          'Dentro da sala, <b>segurem E</b> juntos até a barra encher.'],
+        lines: ['🔔 Chamou, todo mundo corre para a <b>Sala de Reunião</b>.',
+          'Aperte <b>E</b> para segurar a sua peça na faixa. Com todas na faixa, a barra enche e o desenho se forma. Não gasta tokens!'],
       };
     case 'convocacao':
       return {

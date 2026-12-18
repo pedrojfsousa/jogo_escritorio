@@ -14,6 +14,7 @@ import { currentPrompt, initHud, setPrompt, toast } from '../ui/hud';
 import { initRanking } from '../ui/ranking';
 import { cleanOpen, initClean } from '../ui/clean';
 import { initInterview, interviewOpen } from '../ui/interview';
+import { initAlign } from '../ui/align';
 import { closeProcess, initProcess, openProcess, processOpen } from '../ui/process';
 import { checkTutorials, initTutorials } from '../ui/tutorial';
 import { initTutorialArt } from '../ui/tutorialScenes';
@@ -101,6 +102,7 @@ export class WorldScene extends Phaser.Scene {
       const sm = this.snap?.summon;
       const id = myId();
       if (sm?.phase === 'lecture' && id && sm.arrivedIds.includes(id) && !this.snap?.paused) socket.emit('lectureTap');
+      if (sm?.phase === 'align' && id && sm.align?.pieces.some((x) => x.playerId === id) && !this.snap?.paused) socket.emit('alignTap');
     };
     const onBlur = () => { kb.resetKeys(); this.holdTarget = null; };
     window.addEventListener('keydown', onKey);
@@ -122,6 +124,7 @@ export class WorldScene extends Phaser.Scene {
     initRanking();
     initClean();
     initInterview();
+    initAlign();
     initBoard();
     initProcess();
     initTutorialArt((k) => this.textures.getBase64(k));

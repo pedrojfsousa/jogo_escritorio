@@ -25,8 +25,8 @@ const center = (id: string) => {
   const r = MAP.zones.find((z) => z.id === id)!.rect;
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 };
-const summon = (called: string[]): SummonPublic => ({
-  kind: 'lecture', align: null, phase: 'calling', calledIds: called, arrivedIds: [], remainingMs: 1000, title: 't', text: 'x', teamTaps: 0, tapsPerCut: 30, taps: {},
+const summon = (called: string[], kind: SummonPublic['kind'] = 'lecture'): SummonPublic => ({
+  kind, align: null, phase: 'calling', calledIds: called, arrivedIds: [], remainingMs: 1000, title: 't', text: 'x', teamTaps: 0, tapsPerCut: 30, taps: {},
 });
 
 describe('dueTutorials', () => {
@@ -54,6 +54,14 @@ describe('dueTutorials', () => {
   it('convocação que chama o jogador dispara convocacao; que chama outro, não', () => {
     expect(dueTutorials(snap({ summon: summon([ME]) }), FAR, ME, ALL_BUT('convocacao'))).toEqual(['convocacao']);
     expect(dueTutorials(snap({ summon: summon(['outro']) }), FAR, ME, ALL_BUT('convocacao'))).toEqual([]);
+  });
+  it('chamado para alinhamento dispara reuniao, não convocacao', () => {
+    const sn = snap({ summon: summon([ME], 'alignment') });
+    expect(dueTutorials(sn, FAR, ME, ALL_BUT('reuniao', 'convocacao'))).toEqual(['reuniao']);
+    expect(dueTutorials(snap({ summon: summon(['outro'], 'alignment') }), FAR, ME, ALL_BUT('reuniao'))).toEqual([]);
+  });
+  it('chamado para palestra dispara convocacao, não reuniao', () => {
+    expect(dueTutorials(snap({ summon: summon([ME]) }), FAR, ME, ALL_BUT('reuniao', 'convocacao'))).toEqual(['convocacao']);
   });
   it('dentro da Mina dispara mina; dentro do Pântano dispara pantano', () => {
     expect(dueTutorials(snap(), center('mina'), ME, ALL_BUT('mina'))).toEqual(['mina']);

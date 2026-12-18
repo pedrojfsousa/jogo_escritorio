@@ -17,8 +17,8 @@ export function dueTutorials(
     inicio: () => true,
     plantacao: () => s.plots.some((pl) => Math.hypot(pl.x - me.x, pl.y - me.y) <= INTERACT_RADIUS),
     tokens: () => !!p && p.tokens < p.tokensMax,
-    reuniao: () => false, // volta com o alinhamento
-    convocacao: () => !!s.summon?.calledIds.includes(myId),
+    reuniao: () => s.summon?.kind === 'alignment' && s.summon.calledIds.includes(myId),
+    convocacao: () => s.summon?.kind === 'lecture' && s.summon.calledIds.includes(myId),
     mina: () => isInside(zoneRect('mina'), me.x, me.y),
     pantano: () => isInside(zoneRect('processos'), me.x, me.y),
   };
