@@ -63,6 +63,7 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('cleanAnswer', guard('cleanAnswer', (c) => game.cleanAnswer(socket.id, c)));
     socket.on('passPostits', guard('passPostits', () => game.passPostits(socket.id)));
     socket.on('alignTap', guard('alignTap', () => game.alignTap(socket.id)));
+    socket.on('negotiateTap', guard('negotiateTap', () => game.negotiateTap(socket.id)));
     socket.on('boardAction', guard('boardAction', (a) => game.boardAction(socket.id, a)));
     socket.on('interviewResult', guard('interviewResult', (w) => game.interviewResult(socket.id, w === true)));
     socket.on('labBox', guard('labBox', () => game.labBox(socket.id)));

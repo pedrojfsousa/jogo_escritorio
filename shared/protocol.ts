@@ -22,6 +22,7 @@ export interface ClientToServer {
   host(a: HostAction): void;
   lectureTap(): void;
   alignTap(): void;
+  negotiateTap(): void;
   cleanAnswer(choice: number): void;
   passPostits(): void;
   boardAction(a: BoardAction): void;

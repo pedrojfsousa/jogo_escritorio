@@ -57,6 +57,10 @@ export const LECTURE_TAPS_PER_CUT = 30, LECTURE_CUT_MS = 2_000;
 export const LECTURE_MAX_TAPS_PER_S = 12;
 
 // Reunião de Alinhamento (evento surpresa em grupo)
+/** Mudancinha na Diretoria: janela de negociação e metas do medidor (por pessoa que chegou). */
+export const NEGOTIATE_MS = 20_000;
+export const NEGOTIATE_TAPS_FULL = 60, NEGOTIATE_TAPS_HALF = 30;
+export const PTS_CHANGE_ARRIVE = 5;
 export const ALIGN_TIME_MS = 30_000;
 /** Tempo somado com todas as peças na faixa para alinhar. */
 export const ALIGN_HOLD_MS = 4_000;

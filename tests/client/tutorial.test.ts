@@ -56,6 +56,11 @@ describe('dueTutorials', () => {
     expect(dueTutorials(snap({ summon: summon([ME]) }), FAR, ME, ALL_BUT('convocacao'))).toEqual(['convocacao']);
     expect(dueTutorials(snap({ summon: summon(['outro']) }), FAR, ME, ALL_BUT('convocacao'))).toEqual([]);
   });
+  it('chamado para a mudancinha dispara mudanca; chamado para outro, não', () => {
+    expect(dueTutorials(snap({ summon: summon([ME], 'change') }), FAR, ME, ALL_BUT('mudanca'))).toEqual(['mudanca']);
+    expect(dueTutorials(snap({ summon: summon(['outro'], 'change') }), FAR, ME, ALL_BUT('mudanca'))).toEqual([]);
+    expect(dueTutorials(snap({ summon: summon([ME], 'change') }), FAR, ME, ALL_BUT('mudanca', 'convocacao', 'reuniao'))).toEqual(['mudanca']);
+  });
   it('chamado para alinhamento dispara reuniao, não convocacao', () => {
     const sn = snap({ summon: summon([ME], 'alignment') });
     expect(dueTutorials(sn, FAR, ME, ALL_BUT('reuniao', 'convocacao'))).toEqual(['reuniao']);

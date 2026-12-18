@@ -28,12 +28,20 @@ DEBUG_SPEED=60 npm run dev
 - 📣 **Palestra do Diretor**: todo mundo a tempo dá +3 de Moral; cada atrasado tira 2.
 - 🏆 Depois do último dia, a cerimônia com o pódio e os prêmios.
 
+## Só uma mudancinha na Diretoria
+
+- 🔁 Quando o time está prestes a fechar uma demanda do Jira, há uma chance (25%, ou 10% com o Pântano mapeado) de o cliente mudar o pedido. Acontece no máximo uma vez por demanda, e nunca nas demandas do Pântano e da Reunião.
+- 📣 A mudança vira uma **convocação para a Sala da Diretoria** (a porta no sul do Escritório Central): um banner mostra o que mudou e quanto cresce ("+2"). Quem chega em 15 s ganha +5 ⭐; quem não vai não é punido e continua trabalhando.
+- 🗣️ Na sala, o time tem 20 s para **negociar o escopo**: **E** (ou o botão **Negociar!**) enche um medidor compartilhado, sem gastar tokens (máx. 12 toques por segundo por pessoa). Meta: 60 toques por pessoa que chegou.
+- Resultado: medidor **cheio** cancela a mudança; **na marca da metade** o extra cai pela metade (+1); **abaixo**, a mudança vem inteira (+2; no Laboratório o extra é +1, então a metade já cancela). Ninguém na sala: a mudança vem inteira.
+- Durante a negociação a demanda aparece como "🗣️ em negociação" no quadro e as outras convocações esperam.
+
 ## Mina de Dados
 
 - ⛏️ **Minerar**: segure E num bloco da Mina (5 tokens, +1 ⭐) para ganhar um arquivo bruto 📄. A mochila leva até 3 arquivos.
 - 🧹 **Limpar**: na Estação de Limpeza, aperte E e descubra o defeito em 5 s (teclas 1–3). Acertou: 💎 dados limpos e +5 ⭐. Errou: ⚠️ dados duvidosos (dá para tentar de novo).
 - 💧 **Regar com dados**: regar um canteiro com dados limpos faz o dashboard crescer 2× e dá +5 ⭐ na colheita. Com dados duvidosos: +5 ⭐ na hora, mas sai um "Dashboard com número errado" e a Moral cai 3.
-- 📋 O quadro tem 3 missões por dia: uma de colheita, uma da Mina e uma do Laboratório.
+- 📋 As **Demandas do Jira** (o quadro no meio do escritório) trazem as tarefas do time de cada dia, uma por área marcada nas regras (colheita, Mina, Laboratório, Pântano, Reunião).
 
 ## Pântano dos Processos
 
@@ -80,7 +88,7 @@ Todos os textos ficam em `content/`:
 
 | Arquivo | O que tem |
 |---|---|
-| `missions.json` | missões do quadro (colheita, Mina e Laboratório) e o texto da "mudancinha" |
+| `missions.json` | demandas do Jira (colheita, Mina e Laboratório) e o texto da "mudancinha" |
 | `prompts.json` | Laboratório: pedidos (5 frases na ordem certa + 2 intrusas) e respostas da IA |
 | `alignment.json` | Reunião de Alinhamento: falas da chamada (`callTexts`) e frases de quando alinha (`doneTexts`) |
 | `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |

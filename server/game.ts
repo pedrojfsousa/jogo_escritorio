@@ -13,7 +13,7 @@ import { dealAllTasks, dealTasks, progressTask, settleTasks } from './tasks';
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
-import { addMoral, dealMissions, hasMission, onClean, onCleanHarvest, onHarvest, onProcessMapped, tickMissions, type MissionEmit } from './missions';
+import { addMoral, dealMissions, finishMission, hasMission, onClean, onCleanHarvest, onHarvest, onProcessMapped, tickMissions, type MissionEmit } from './missions';
 import {
   beginLabDay, canSend, endLabDay, finishRace, labAction, labBox, labPublic, leaveTerminal, openTerminal, tickLab,
 } from './lab';
@@ -23,7 +23,7 @@ import {
   startInterview, tickInterviews, tickProcess,
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
-import { alignTap, cancelSummon, lectureTap, planSummons, seatAll, sit, tickSummons, type SummonEmit } from './summons';
+import { alignTap, cancelSummon, lectureTap, negotiateTap, planSummons, resolveChange, seatAll, sit, startChange, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
 
@@ -72,8 +72,12 @@ export class Game {
 
   private readonly hooks: ClockHooks = {
     onDayEnd: (s) => {
+      // Negociação em curso: resolve com o medidor atual antes de contar as demandas.
+      if (s.summon?.kind === 'change') resolveChange(s, this.summonEmit);
       for (const m of s.missions) {
-        if (m.status === 'active') { m.status = 'failed'; addMoral(s, MORAL_MISSION_FAILED); }
+        if (m.status !== 'active') continue;
+        if (m.progress >= m.target && !m.negotiating) finishMission(s, m, this.missionEmit); // pronta que esperava a vez
+        else { m.status = 'failed'; addMoral(s, MORAL_MISSION_FAILED); }
       }
       cancelSummon(s);
       s.summonPlan = [];
@@ -128,7 +132,7 @@ export class Game {
     else if (kind === 'failed') this.emit.toast(null, `❌ Prazo perdido: ${mission.title}`);
     else {
       const t = this.content.missions.find((m) => m.id === mission.templateId);
-      this.emit.banner('🔁 Só uma mudancinha…', t?.mudancinhaText ?? 'O diretor pediu só uma mudancinha.');
+      startChange(this.state, mission, t?.mudancinhaText ?? 'O cliente pediu só uma mudancinha.', this.summonEmit);
     }
   };
 
@@ -157,6 +161,11 @@ export class Game {
   lectureTap(socketId: string): void {
     const p = this.bySocket(socketId);
     if (p && this.state.phase === 'day' && !this.state.paused) lectureTap(this.state, p.id, this.summonEmit);
+  }
+
+  negotiateTap(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p && this.state.phase === 'day' && !this.state.paused) negotiateTap(this.state, p.id);
   }
 
   alignTap(socketId: string): void {
@@ -505,6 +514,7 @@ export class Game {
             align: sm.align ? { heldMs: sm.align.heldMs, pieces: sm.align.pieces.map((x) => ({ ...x })) } : null,
             remainingMs: Math.max(0, sm.remainingMs), title: sm.title, teamTaps: sm.teamTaps,
             tapsPerCut: sm.tapsPerCut, taps: { ...sm.taps },
+            negotiation: sm.negotiation ? { ...sm.negotiation } : null,
             text: sm.phase === 'calling'
               ? sm.callText
               : sm.texts[Math.floor(sm.lectureElapsedMs / 5000) % sm.texts.length] ?? '',

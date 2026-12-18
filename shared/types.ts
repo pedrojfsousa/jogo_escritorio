@@ -59,6 +59,8 @@ export interface SprintRules { groupAreas: GroupArea[]; individualTasks: number;
 export interface Mission {
   id: string; templateId: string; type: MissionType; title: string; description: string;
   target: number; progress: number; deadlineMin: number; status: 'active' | 'done' | 'failed'; mudancinha: boolean;
+  /** O time está na Diretoria negociando uma mudança de escopo desta demanda. */
+  negotiating?: boolean;
 }
 /** Resumo do dia anterior, mostrado na Daily seguinte. */
 export interface DailySummary {
@@ -72,12 +74,16 @@ export interface Award { playerId: string; playerName: string; title: string; de
 export interface PodiumEntry { playerId: string; playerName: string; avatar: number; points: number }
 export interface CeremonyResult { entregas: number; moral: number; awards: Award[]; podium: PodiumEntry[] }
 export interface AlignPiece { playerId: string; y: number; center: number }
-export type SummonKind = 'lecture' | 'alignment';
+export type SummonKind = 'lecture' | 'alignment' | 'change';
+/** Negociação da mudancinha: medidor compartilhado; full/half são toques absolutos (0 até a chamada acabar). */
+export interface Negotiation { missionId: string; missionTitle: string; extra: number; meter: number; full: number; half: number }
 export interface SummonPublic {
   kind: SummonKind;
-  phase: 'calling' | 'lecture' | 'align' | 'aligned';
+  phase: 'calling' | 'lecture' | 'align' | 'aligned' | 'negotiate';
   /** Só no alinhamento: peças de quem chegou a tempo e barra somada. */
   align: { pieces: AlignPiece[]; heldMs: number } | null;
+  /** Só na mudancinha. */
+  negotiation?: Negotiation | null;
   calledIds: string[]; arrivedIds: string[]; remainingMs: number;
   title: string; text: string; teamTaps: number; tapsPerCut: number; taps: Record<string, number>;
 }

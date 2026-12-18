@@ -7,6 +7,7 @@ import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox } fro
 import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { MORAL_TASK_DONE, MORAL_TASK_FAILED, PTS_TASK_DONE } from '../../shared/constants';
+import { NEGOTIATE_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
@@ -988,5 +989,88 @@ describe('Laboratório no Game', () => {
     open('A');
     run(LAB_RACE_MS + 3000, 500);
     expect(emit.labRaceEnd).toHaveBeenCalledWith(me('A').id);
+  });
+});
+
+describe('mudancinha na Diretoria no Game', () => {
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  const toDir = (name: string) => g.move(name, { x: MAP.directorRoom.x + MAP.directorRoom.w / 2, y: MAP.directorRoom.y + MAP.directorRoom.h / 2, dir: 'up', moving: false });
+  const demand = () => g.state.missions.find((m) => m.type === 'harvest')!;
+  beforeEach(() => {
+    g = new Game({ content, roomCode: 'vale', rng: () => 0.1, emit });
+    join('A'); join('B'); begin();
+    g.state.summonPlan = [];
+  });
+  const trigger = () => { const m = demand(); m.progress = m.target; g.tick(100); return m; };
+
+  it('demanda na meta com sorte baixa abre a convocação da mudancinha', () => {
+    const m = trigger();
+    expect(g.state.summon?.kind).toBe('change');
+    expect(m).toMatchObject({ negotiating: true, status: 'active' });
+    expect(emit.banner).toHaveBeenCalledWith(expect.stringContaining('🔁'), expect.any(String));
+  });
+  it('o snapshot expõe a negociação', () => {
+    const m = trigger();
+    expect(g.snapshot().summon?.negotiation).toMatchObject({ missionTitle: m.title, extra: 2, meter: 0 });
+  });
+  it('negociar pelo Game enche o medidor e a demanda fecha sem crescer', () => {
+    const m = trigger();
+    const target = m.target;
+    toDir('A'); toDir('B');
+    g.tick(100);
+    expect(g.state.summon?.phase).toBe('negotiate');
+    for (let sec = 0; sec < 5; sec++) {
+      g.tick(1000);
+      for (let i = 0; i < 12; i++) { g.negotiateTap('A'); g.negotiateTap('B'); }
+    }
+    g.tick(100);
+    g.tick(100);
+    expect(g.state.summon).toBeNull();
+    expect(m).toMatchObject({ status: 'done', target, mudancinha: true });
+    expect(g.state.entregas).toBe(1);
+  });
+  it('sem negociar, a meta cresce e a demanda continua', () => {
+    const m = trigger();
+    const target = m.target;
+    toDir('A'); toDir('B');
+    g.tick(100);
+    g.tick(NEGOTIATE_MS);
+    expect(m).toMatchObject({ status: 'active', target: target + 2, mudancinha: true });
+  });
+  it('negociar com o jogo pausado é ignorado', () => {
+    trigger();
+    toDir('A'); toDir('B');
+    g.tick(100);
+    g.host('A', 'pause');
+    g.negotiateTap('A');
+    expect(g.state.summon?.negotiation?.meter).toBe(0);
+  });
+  it('fim do dia com a negociação em curso e o medidor cheio fecha a demanda', () => {
+    const m = trigger();
+    toDir('A'); toDir('B');
+    g.tick(100);
+    const neg = g.state.summon!.negotiation!;
+    neg.meter = neg.full;
+    g.host('A', 'skip-day');
+    expect(m).toMatchObject({ status: 'done', negotiating: false });
+    expect(g.state.entregas).toBeGreaterThanOrEqual(1);
+    expect(g.state.summon).toBeNull();
+  });
+  it('fim do dia com a negociação em curso e sem negociar: a meta cresce e a demanda falha sem ficar "em negociação"', () => {
+    const m = trigger();
+    toDir('A'); toDir('B');
+    g.tick(100);
+    g.host('A', 'skip-day');
+    expect(m).toMatchObject({ status: 'failed', negotiating: false });
+  });
+  it('fim do dia: demanda pronta que ninguém fechou ainda fecha em vez de falhar', () => {
+    const m = demand();
+    m.progress = m.target;
+    g.host('A', 'skip-day');
+    expect(m.status).toBe('done');
+  });
+  it('negociar sem convocação ativa não faz nada', () => {
+    g.negotiateTap('A');
+    expect(g.state.summon).toBeNull();
   });
 });

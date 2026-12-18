@@ -172,6 +172,10 @@ input.field {
 .ranking li.me { font-weight: 700; }
 .summon-box { padding: 8px 12px; width: 260px; font-size: 14px; background: #ffe3e3; }
 .summon-title { font-weight: 700; margin-bottom: 4px; }
+.neg-meter { position: relative; margin: 6px 0; }
+.neg-meter .bar { width: 100%; }
+.neg-half { position: absolute; top: -3px; bottom: -3px; width: 3px; background: var(--ink); border-radius: 2px; }
+.summon-box .btn { width: 100%; margin-top: 6px; }
 .summon-list { list-style: none; margin: 0; padding: 0; }
 .lock-box { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); pointer-events: none;
   background: rgba(224, 86, 107, .85); color: #fff; font-weight: 700; font-size: 18px; padding: 12px 20px;
