@@ -1,10 +1,10 @@
 import {
-  MORAL_PROCESS_DONE, PROCESS_HEADLINE, PTS_DISCARD_FAKE, PTS_INTERVIEW, PTS_PROCESS_PER_POSTIT, TOKENS_INTERVIEW,
+  INTERVIEW_GOAL, INTERVIEW_TIME_MS, MORAL_PROCESS_DONE, PROCESS_HEADLINE, PTS_DISCARD_FAKE, PTS_INTERVIEW, PTS_PROCESS_PER_POSTIT, TOKENS_INTERVIEW,
   MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
   EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_MEETING, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
-import type { BoardAction, CleanCase, CleanResult, HostAction, Snapshot } from '../shared/types';
+import type { BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
 import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import type { Content } from './content';
@@ -12,7 +12,10 @@ import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
 import { addMoral, dealMissions, meetingStatus, onClean, onCleanHarvest, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
-import { boardAction, dealProcess, handOf, hintsOf, interview, npcLeft, passPostits, processPublic, tickProcess } from './process';
+import {
+  INTERVIEW_LOST, boardAction, cancelInterviews, dealProcess, finishInterview, handOf, hintsOf, passPostits, processPublic,
+  startInterview, tickInterviews, tickProcess,
+} from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
 import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
@@ -25,7 +28,12 @@ export interface Emitter {
   banner(title: string, text: string): void;
   cleanCase(playerId: string, c: CleanCase): void;
   cleanResult(playerId: string, r: CleanResult): void;
+  interviewStart(playerId: string, i: InterviewStart): void;
+  interviewEnd(playerId: string, e: InterviewEnd): void;
 }
+
+/** Frases de enrolação enviadas por entrevista. */
+const PHRASES_PER_INTERVIEW = 8;
 
 const DIRS = new Set(['up', 'down', 'left', 'right']);
 const HOST_ACTIONS = new Set<HostAction>(['pause', 'resume', 'skip-day', 'reset']);
@@ -59,6 +67,7 @@ export class Game {
       cancelSummon(s);
       s.summonPlan = [];
       this.cancelCleaning();
+      this.cancelInterviewing();
       for (const p of s.players.values()) { p.frozen = false; p.holdingMeeting = false; }
       const headlines = this.content.headlines;
       s.daily = {
@@ -132,6 +141,30 @@ export class Game {
     this.emit.cleanResult(p.id, { ok: false, correct: '', cancelled: true });
   }
 
+  /** Entrevista interrompida: tokens voltam e o painel fecha. */
+  private cancelInterviewing(onlyPlayer?: string): void {
+    for (const id of cancelInterviews(this.state, onlyPlayer)) {
+      const p = this.state.players.get(id);
+      if (!p) continue;
+      p.tokens = Math.min(p.tokensMax, p.tokens + TOKENS_INTERVIEW);
+      this.emit.interviewEnd(id, { won: false, cancelled: true, message: 'Entrevista interrompida' });
+    }
+  }
+
+  private interviewing(playerId: string): boolean {
+    return this.state.interviews.has(playerId);
+  }
+
+  interviewResult(socketId: string, won: boolean): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p || s.phase !== 'day' || s.paused) return;
+    const r = finishInterview(s, p.id, won === true, this.rng, this.content.npcs);
+    if (!r) return;
+    if (r.won) this.award(p.id, PTS_INTERVIEW);
+    this.emit.interviewEnd(p.id, { won: r.won, message: r.message });
+  }
+
   cleanAnswer(socketId: string, choice: number): void {
     const p = this.bySocket(socketId);
     const s = this.state;
@@ -144,14 +177,14 @@ export class Game {
 
   disconnect(socketId: string): void {
     const leaving = this.bySocket(socketId);
-    if (leaving) this.cancelCleaning(leaving.id);
+    if (leaving) { this.cancelCleaning(leaving.id); this.cancelInterviewing(leaving.id); }
     disconnectPlayer(this.state, socketId);
     if (this.state.phase !== 'lobby' && connectedCount(this.state) === 0) this.state.autoPaused = true;
   }
 
   move(socketId: string, m: MovePayload): void {
     const p = this.bySocket(socketId);
-    if (!p || !isObj(m) || p.frozen || p.locked || this.state.cleaning?.playerId === p.id || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
+    if (!p || !isObj(m) || p.frozen || p.locked || this.state.cleaning?.playerId === p.id || this.interviewing(p.id) || this.state.phase === 'daily' || this.state.phase === 'ceremony') return;
     if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
     const x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
     const y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
@@ -173,14 +206,16 @@ export class Game {
   interact(socketId: string, i: InteractPayload): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p || !isObj(i) || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id) return;
+    if (!p || !isObj(i) || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id || this.interviewing(p.id)) return;
     if (i.kind !== 'plot' && i.kind !== 'block' && i.kind !== 'station' && i.kind !== 'npc') return;
     if (i.kind !== 'station' && !Number.isInteger(i.id)) return;
     if (i.kind === 'npc') {
-      if (npcLeft(s, i.id) > 0 && !s.process?.mapped && !canAct(p)) { this.emit.toast(p.id, LIMIT_TOAST); return; }
-      const r = interview(s, p.id, i.id, this.rng, this.content.npcs);
-      if (r.message) this.emit.toast(p.id, r.message);
-      if (r.gave) { spendTokens(p, TOKENS_INTERVIEW); this.award(p.id, PTS_INTERVIEW); }
+      const r = startInterview(s, p.id, i.id, this.rng, this.content.npcs);
+      if (r.kind !== 'start') { if (r.message) this.emit.toast(p.id, r.message); return; }
+      if (!canAct(p)) { cancelInterviews(s, p.id); this.emit.toast(p.id, LIMIT_TOAST); return; }
+      spendTokens(p, TOKENS_INTERVIEW);
+      const phrases = [...this.content.interview].sort(() => this.rng() - 0.5).slice(0, PHRASES_PER_INTERVIEW);
+      this.emit.interviewStart(p.id, { npcName: r.npcName, timeMs: INTERVIEW_TIME_MS, goal: INTERVIEW_GOAL, phrases });
       return;
     }
     if (!canAct(p)) { this.emit.toast(p.id, LIMIT_TOAST); return; }
@@ -226,7 +261,7 @@ export class Game {
   passPostits(socketId: string): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id || this.pendingSummon(p.id)) return;
+    if (!p || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id || this.interviewing(p.id) || this.pendingSummon(p.id)) return;
     const r = passPostits(s, p.id);
     const to = r.toId ? s.players.get(r.toId) : undefined;
     if (!r.ok || !to) { if (r.message) this.emit.toast(p.id, r.message); return; }
@@ -237,7 +272,7 @@ export class Game {
   boardAction(socketId: string, a: BoardAction): void {
     const p = this.bySocket(socketId);
     const s = this.state;
-    if (!p || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id) return;
+    if (!p || s.phase !== 'day' || s.paused || s.cleaning?.playerId === p.id || this.interviewing(p.id)) return;
     const r = boardAction(s, p.id, a, this.rng);
     if (!r.ok) { if (r.message) this.emit.toast(p.id, r.message); return; }
     if (r.discard === 'fake') { this.award(p.id, PTS_DISCARD_FAKE); this.emit.toast(p.id, '👻 Etapa fantasma descartada!'); }
@@ -282,7 +317,7 @@ export class Game {
     if (action === 'pause') s.paused = true;
     else if (action === 'resume') s.paused = false;
     else if (action === 'skip-day') skipDay(s, this.hooks);
-    else if (action === 'reset') { this.cancelCleaning(); resetToLobby(s); }
+    else if (action === 'reset') { this.cancelCleaning(); this.cancelInterviewing(); resetToLobby(s); }
   }
 
   tick(dtMs: number): void {
@@ -298,9 +333,11 @@ export class Game {
       tickMissions(s, dtMs, this.rng, this.missionEmit, (ids) => ids.forEach((id) => this.award(id, PTS_MEETING)));
       tickSummons(s, dtMs, this.content.events, this.rng, this.summonEmit);
       if (s.cleaning && s.summon?.calledIds.includes(s.cleaning.playerId)) this.cancelCleaning();
+      for (const id of s.summon?.calledIds ?? []) if (s.interviews.has(id)) this.cancelInterviewing(id);
       const timedOut = tickMine(s, dtMs, this.content.defects);
       if (timedOut) this.emit.cleanResult(timedOut.playerId, timedOut.result);
       tickProcess(s, dtMs, this.rng);
+      for (const id of tickInterviews(s, dtMs)) this.emit.interviewEnd(id, { won: false, message: INTERVIEW_LOST });
     }
     advanceClock(s, dtMs, this.hooks);
   }

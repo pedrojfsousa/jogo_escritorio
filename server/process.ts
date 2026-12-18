@@ -141,24 +141,6 @@ export function npcLeft(s: ServerState, npcId: number): number {
   return s.process?.postits.filter((pt) => pt.at.kind === 'npc' && pt.at.npc === npcId).length ?? 0;
 }
 
-export function interview(
-  s: ServerState, playerId: string, npcId: number, rng: () => number, npcs: NpcTemplate[],
-): { ok: boolean; gave: boolean; message: string } {
-  const p = s.players.get(playerId);
-  const spot = Number.isInteger(npcId) ? MAP.npcs[npcId] : undefined;
-  const who = npcs[npcId];
-  if (!p || !s.process || !spot || !who || p.frozen) return { ok: false, gave: false, message: '' };
-  if (dist(p, spot.x, spot.y) > INTERACT_RADIUS) return { ok: false, gave: false, message: 'Chegue mais perto' };
-  const line = pick(who.lines, rng);
-  const mine = s.process.postits.filter((pt) => pt.at.kind === 'npc' && pt.at.npc === npcId);
-  if (s.process.mapped || mine.length === 0) return { ok: true, gave: false, message: `🗣️ ${who.name}: "${line}"` };
-  const pt = pick(mine, rng);
-  pt.at = { kind: 'hand', playerId };
-  p.stats.interviews++;
-  const aside = who.asides.length > 0 && rng() < ASIDE_CHANCE ? ` (${pick(who.asides, rng)})` : '';
-  return { ok: true, gave: true, message: `🗣️ ${who.name}: "${line}" → 📝 ${pt.text}${aside}` };
-}
-
 export function passPostits(s: ServerState, fromId: string): { ok: boolean; toId?: string; count: number; message: string } {
   const from = s.players.get(fromId);
   const hand = s.process?.postits.filter((pt) => inHand(pt, fromId)) ?? [];
