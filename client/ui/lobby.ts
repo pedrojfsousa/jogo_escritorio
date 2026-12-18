@@ -6,10 +6,13 @@ import { ALL_AREAS, areaLabel } from '../daily/text';
 import { onSnapshot, socket } from '../net';
 import { el, esc, patchHtml, uiRoot } from './dom';
 import { openHelp } from './help';
+import { lobbyHtml } from './lobbyView';
+import { getPrefs, onPrefs } from './prefs';
 
 let panel: HTMLDivElement;
 let confirming = false;
 let rulesOpen = false;
+let last: Snapshot | null = null;
 /** Regras que esta pessoa está preenchendo (vão junto com "Começar"). */
 const draft: SprintRules = {
   groupAreas: [...ALL_AREAS], individualTasks: INDIVIDUAL_TASKS_DEFAULT, days: SPRINT_DAYS_DEFAULT, dayMinutes: DAY_MINUTES_DEFAULT,
@@ -53,7 +56,8 @@ function bindForm(): void {
 export function initLobby(): void {
   panel = el('div', 'panel lobby');
   uiRoot().appendChild(panel);
-  onSnapshot(render);
+  onSnapshot((s) => { last = s; render(s); });
+  onPrefs(() => { if (last) render(last); }); // ligar/desligar 💡 Dicas recolhe ou abre o painel
 }
 
 function render(s: Snapshot): void {
@@ -62,24 +66,12 @@ function render(s: Snapshot): void {
   const online = s.players.filter((p) => p.connected);
   // A estrutura (com o formulário) só é redesenhada quando muda o passo; a lista de quem está na sala muda sozinha,
   // sem apagar o que o admin estiver digitando nas regras.
-  const key = String(confirming);
+  const compact = !getPrefs().tips;
+  const key = `${confirming}|${compact}`;
   if (panel.dataset.key !== key) {
     panel.dataset.key = key;
-    panel.innerHTML = `
-    <h2>📋 Como jogar</h2>
-    <ul class="howto">
-      <li><b>WASD / setas</b>: andar · <b>E</b>: interagir com o que estiver perto</li>
-      <li><b>H</b>: abre a ajuda a qualquer hora (com a legenda dos ícones)</li>
-      <li>Cada coisa nova se explica na hora em que você chegar nela. 😉</li>
-    </ul>
-    <button class="btn secondary" data-a="help">❓ Ver tutorial</button>
-    ${rulesForm()}
-    <h3 class="online-title"></h3>
-    <ul class="online"></ul>
-    ${confirming
-      ? `<p><b>Todo mundo chegou?</b></p><button class="btn" data-a="go">Sim, começar!</button>
-         <button class="btn secondary" data-a="no">Ainda não</button>`
-      : '<button class="btn" data-a="start">☕ Começar o expediente</button>'}`;
+    panel.classList.toggle('compact', compact);
+    panel.innerHTML = lobbyHtml({ confirming, compact, rules: rulesForm() });
     bindForm();
     panel.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.onclick = () => {

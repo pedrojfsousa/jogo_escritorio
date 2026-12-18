@@ -298,6 +298,13 @@ input.field {
 .tseq { gap: 1px; transform: scale(.88); }
 .tarrow { font-size: 12px; }
 .lobby [data-a="help"] { margin: 6px 0 10px; }
+/* Dicas desligadas: barra no topo, no centro, para não cobrir a Sala de Descompressão */
+.lobby.compact { right: auto; left: 50%; transform: translateX(-50%); width: min(520px, 94vw); text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 16px; }
+.lobby.compact .online-title { margin: 0; font-size: 14px; }
+.lobby.compact .online { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.lobby.compact .rules { margin: 0; text-align: left; }
+.lobby.compact .lobby-action p { margin: 0 0 4px; }
 
 /* Entrevista (cobrinha) */
 .interview { width: min(520px, 96vw); text-align: center; }
