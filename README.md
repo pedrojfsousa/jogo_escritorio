@@ -95,6 +95,14 @@ DEBUG_SPEED=60 npm run dev
 - 🤫 Pode ser sorteado como **tarefa individual** ("Arrancar uma previsão do Head de Dados", 3 a 5 perguntas). Cumprida: +3 de Moral e +5 ⭐, como as outras. Perguntar depois continua custando tokens.
 - Os textos ficam em `content/lake.json` (o carregamento recusa qualquer texto com número de 4 dígitos). Valores em `shared/constants.ts` (`LAKE_*`).
 
+## Surpresas no escritório
+
+- 🎲 No expediente, a cada **45 a 90 s** (a primeira vem entre 30 e 60 s depois de o dia começar) algo engraçado acontece com o personagem de **uma pessoa sorteada**: sai voando na cadeira, desmaia, "instala atualização 1 de 247", fica sem internet, escorrega na banana… O boneco faz a animação na tela de todo mundo, um emoji grande aparece em cima dele e a frase vai para o time inteiro. A pessoa fica parada de 2 a 6 s e volta a andar.
+- 🙅 **Nunca sorteia** quem está em jogo ou fila da Sala de Descompressão, no laboratório, em entrevista, em limpeza ou numa convocação; também não rola na Daily, no lobby nem com o jogo pausado.
+- 🎁 A maioria é **só diversão**. Algumas têm efeito leve: ☕ café (+20 🪙), 😴 soneca (+15 🪙), 🪟 atualização (−8 🪙, nunca abaixo de 1 e nunca trava) e 💰 ⭐ debaixo da mesa (+5 ⭐). A Moral nunca muda. Quem recebe o efeito vê um aviso só para si.
+- 👑 O host liga e desliga no **Menu do host** (P), no botão **🎲 Surpresas** (ligado por padrão). Desligar no meio deixa a surpresa atual terminar.
+- Os textos ficam em `content/surpresas.json` (o carregamento exige `{nome}` em cada frase, recusa número de 4 dígitos e valida os efeitos). Tempos e limites em `shared/constants.ts` (`MISHAP_*`).
+
 ## Tutoriais e ajuda
 
 - Cada assunto (começo do dia, Plantação, Tokens, Reunião de Alinhamento, Convocação, Mina, Pântano, Laboratório) mostra um mini tutorial animado **na primeira vez** que a pessoa o encontra. O cartão fica no canto e não trava o jogo.
@@ -118,6 +126,7 @@ Todos os textos ficam em `content/`:
 |---|---|
 | `missions.json` | demandas do Jira (colheita, Mina e Laboratório) e o texto da "mudancinha" |
 | `cards.json` | as 6 cartas da loja do Orçamento da Diretoria (emoji, título e texto de cada uma) |
+| `surpresas.json` | Surpresas no escritório: animação, emoji, duração, peso, frases com `{nome}` e o efeito leve (tokens ou ⭐) de cada uma |
 | `lake.json` | Data lake em obras: perguntas do jogador, respostas do Head de Dados e os avisos de "ocupado" e "horário comercial" |
 | `relax.json` | Sala de Descompressão: avisos para quem entra com demandas pendentes, boas-vindas do pós-jogo, falas do ping-pong, do RH na Reestruturação e de quem assume a demanda na batata quente |
 | `prompts.json` | Laboratório: pedidos (5 frases na ordem certa + 2 intrusas) e respostas da IA |
