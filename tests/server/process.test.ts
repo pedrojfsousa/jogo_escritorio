@@ -3,10 +3,13 @@ import { createInitialState, type ServerPlayer, type ServerPostit, type ServerSt
 import { disconnectPlayer, joinPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
 import {
-  boardAction, dealProcess, handOf, interview, npcLeft, passPostits, processPublic, tickProcess,
+  boardAction, cancelInterviews, dealProcess, finishInterview, handOf, hintPool, hintsOf, npcLeft, passPostits, processPublic,
+  startInterview, tickInterviews, tickProcess,
 } from '../../server/process';
 import type { NpcTemplate, ProcessTemplate } from '../../server/content';
-import { POSTIT_HOLD_OFFLINE_MS, VALIDATE_COOLDOWN_MS } from '../../shared/constants';
+import {
+  HINTS_PER_PLAYER, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS, POSTIT_HOLD_OFFLINE_MS, VALIDATE_COOLDOWN_MS,
+} from '../../shared/constants';
 import { MAP } from '../../shared/map';
 
 const P: ProcessTemplate[] = ['p1', 'p2', 'p3'].map((id) => ({
@@ -68,32 +71,130 @@ describe('processo do dia', () => {
   });
 });
 
+describe('dicas', () => {
+  it('hintPool tem 4 vizinhanças e 2 falsas, nos formatos da spec', () => {
+    const h = hintPool(P[0]);
+    expect(h).toHaveLength(6);
+    expect(h).toContain("📌 'p1-s1' vem antes de 'p1-s2'");
+    expect(h).toContain("📌 'p1-s4' vem antes de 'p1-s5'");
+    expect(h).toContain("👻 Ninguém aqui faz 'p1-f2' de verdade");
+  });
+});
+
 describe('entrevistar', () => {
-  it('entrevistar perto dá 1 post-it e conta interviews', () => {
+  const win = (p: ServerPlayer, npc = 0) => {
+    startInterview(s, p.id, npc, rng, N);
+    tickInterviews(s, INTERVIEW_MIN_MS);
+    return finishInterview(s, p.id, true, rng, N)!;
+  };
+  it('perto e com algo a dar: abre sessão (kind start) sem dar post-it ainda', () => {
+    const a = atNpc(join('A'), 0);
+    expect(startInterview(s, a.id, 0, rng, N).kind).toBe('start');
+    expect(s.interviews.has(a.id)).toBe(true);
+    expect(handOf(s, a.id)).toHaveLength(0);
+  });
+  it('longe falha com "Chegue mais perto"; id inválido falha', () => {
+    const a = join('A');
+    expect(startInterview(s, a.id, 0, rng, N)).toEqual({ kind: 'fail', message: 'Chegue mais perto' });
+    expect(startInterview(s, a.id, 9, rng, N).kind).toBe('fail');
+    expect(s.interviews.size).toBe(0);
+  });
+  it('fluxo mapeado ou (personagem vazio e 2 dicas): fala de graça', () => {
+    const a = atNpc(join('A'), 0);
+    s.process!.mapped = true;
+    const r = startInterview(s, a.id, 0, rng, N);
+    expect(r.kind).toBe('free');
+    expect(r.kind === 'free' && r.message).toContain('fala0');
+    s.process!.mapped = false;
+    for (const pt of postits()) if (pt.at.kind === 'npc' && pt.at.npc === 0) pt.at = { kind: 'trash' };
+    s.process!.hints[a.id] = ['x', 'y'];
+    expect(startInterview(s, a.id, 0, rng, N).kind).toBe('free');
+    expect(s.interviews.size).toBe(0);
+  });
+  it('personagem vazio mas com dica a dar ainda abre o minijogo', () => {
+    const a = atNpc(join('A'), 0);
+    for (const pt of postits()) if (pt.at.kind === 'npc' && pt.at.npc === 0) pt.at = { kind: 'trash' };
+    expect(startInterview(s, a.id, 0, rng, N).kind).toBe('start');
+  });
+  it('já entrevistando: fail', () => {
+    const a = atNpc(join('A'), 0);
+    startInterview(s, a.id, 0, rng, N);
+    expect(startInterview(s, a.id, 0, rng, N).kind).toBe('fail');
+  });
+  it('vitória após o mínimo: post-it, dica nova, interviews++ e sessão fecha', () => {
     const a = atNpc(join('A'), 0);
     const before = npcLeft(s, 0);
-    const r = interview(s, a.id, 0, rng, N);
-    expect(r).toMatchObject({ ok: true, gave: true });
+    const r = win(a);
+    expect(r).toMatchObject({ won: true, gave: true });
+    expect(r.hint).not.toBeNull();
     expect(r.message).toContain('NPC0');
+    expect(hintsOf(s, a.id)).toEqual([r.hint]);
     expect(handOf(s, a.id)).toHaveLength(1);
     expect(npcLeft(s, 0)).toBe(before - 1);
     expect(a.stats.interviews).toBe(1);
+    expect(s.interviews.has(a.id)).toBe(false);
   });
-  it('longe não faz nada', () => {
-    const a = atNpc(join('A'), 1);
-    expect(interview(s, a.id, 0, rng, N).ok).toBe(false);
+  it('derrota não dá nada', () => {
+    const a = atNpc(join('A'), 0);
+    startInterview(s, a.id, 0, rng, N);
+    tickInterviews(s, INTERVIEW_MIN_MS);
+    expect(finishInterview(s, a.id, false, rng, N)).toMatchObject({ won: false, gave: false, hint: null });
     expect(handOf(s, a.id)).toHaveLength(0);
+    expect(a.stats.interviews).toBe(0);
   });
-  it('id inválido não faz nada', () => {
+  it('vitória cedo demais conta como derrota', () => {
     const a = atNpc(join('A'), 0);
-    expect(interview(s, a.id, 9, rng, N).ok).toBe(false);
+    startInterview(s, a.id, 0, rng, N);
+    tickInterviews(s, INTERVIEW_MIN_MS - 1);
+    expect(finishInterview(s, a.id, true, rng, N)).toMatchObject({ won: false, gave: false, hint: null });
+    expect(hintsOf(s, a.id)).toEqual([]);
   });
-  it('personagem vazio só fala (gave false)', () => {
+  it('resultado sem sessão aberta (ou repetido) é ignorado', () => {
     const a = atNpc(join('A'), 0);
-    while (npcLeft(s, 0) > 0) interview(s, a.id, 0, rng, N);
-    const r = interview(s, a.id, 0, rng, N);
-    expect(r).toMatchObject({ ok: true, gave: false });
-    expect(r.message).toContain('fala0');
+    expect(finishInterview(s, a.id, true, rng, N)).toBeNull();
+    win(a);
+    expect(finishInterview(s, a.id, true, rng, N)).toBeNull();
+    expect(hintsOf(s, a.id)).toHaveLength(1);
+  });
+  it('passado tempo + folga, tickInterviews devolve o id e fecha a sessão', () => {
+    const a = atNpc(join('A'), 0);
+    startInterview(s, a.id, 0, rng, N);
+    expect(tickInterviews(s, INTERVIEW_TIME_MS + INTERVIEW_GRACE_MS)).toEqual([]);
+    expect(tickInterviews(s, 1)).toEqual([a.id]);
+    expect(s.interviews.has(a.id)).toBe(false);
+  });
+  it('máximo de 2 dicas por pessoa; a 3ª vitória dá post-it mas não dica', () => {
+    const a = atNpc(join('A'), 0);
+    for (const pt of postits()) pt.at = { kind: 'npc', npc: 0 };
+    win(a); win(a);
+    const r = win(a);
+    expect(hintsOf(s, a.id)).toHaveLength(HINTS_PER_PLAYER);
+    expect(r).toMatchObject({ won: true, gave: true, hint: null });
+    expect(r.message).toContain('Isso você já sabe');
+  });
+  it('dica nova prefere as que ninguém do time recebeu', () => {
+    const a = atNpc(join('A'), 0);
+    const b = atNpc(join('B'), 0);
+    const taken = s.process!.hintPool.slice(0, 2);
+    s.process!.hints[a.id] = [...taken];
+    win(b); win(b);
+    expect(hintsOf(s, b.id)).toHaveLength(2);
+    for (const h of hintsOf(s, b.id)) expect(taken).not.toContain(h);
+  });
+  it('cancelInterviews fecha só a do jogador pedido, ou todas', () => {
+    const a = atNpc(join('A'), 0);
+    const b = atNpc(join('B'), 1);
+    startInterview(s, a.id, 0, rng, N);
+    startInterview(s, b.id, 1, rng, N);
+    expect(cancelInterviews(s, a.id)).toEqual([a.id]);
+    expect(cancelInterviews(s)).toEqual([b.id]);
+    expect(s.interviews.size).toBe(0);
+  });
+  it('dealProcess zera as dicas do dia', () => {
+    s.process!.hints.x = ['h'];
+    dealProcess(s, P, rng);
+    expect(s.process!.hints).toEqual({});
+    expect(s.process!.hintPool).toHaveLength(6);
   });
 });
 
@@ -139,11 +240,19 @@ describe('quadro', () => {
     expect(boardAction(s, a.id, { type: 'place', postitId: real(0).id, slot: 0 }, rng).ok).toBe(false);
     expect(real(0).at).toEqual({ kind: 'hand', playerId: b.id });
   });
-  it('colocar em espaço ocupado é recusado', () => {
+  it('colocar em espaço ocupado devolve o anterior a quem o colocou (ou a quem arrastou, se o dono caiu)', () => {
     const a = atBoard(join('A'));
+    const b = atBoard(join('B'));
     giveAll(a);
-    expect(boardAction(s, a.id, { type: 'place', postitId: real(0).id, slot: 0 }, rng).ok).toBe(true);
-    expect(boardAction(s, a.id, { type: 'place', postitId: real(1).id, slot: 0 }, rng).ok).toBe(false);
+    boardAction(s, a.id, { type: 'place', postitId: real(0).id, slot: 0 }, rng);
+    real(1).at = { kind: 'hand', playerId: b.id };
+    expect(boardAction(s, b.id, { type: 'place', postitId: real(1).id, slot: 0 }, rng).ok).toBe(true);
+    expect(real(0).at).toEqual({ kind: 'hand', playerId: a.id });
+    expect(real(1).at).toEqual({ kind: 'slot', slot: 0, placedBy: b.id });
+    disconnectPlayer(s, 'B');
+    real(2).at = { kind: 'hand', playerId: a.id };
+    boardAction(s, a.id, { type: 'place', postitId: real(2).id, slot: 0 }, rng);
+    expect(real(1).at).toEqual({ kind: 'hand', playerId: a.id });
   });
   it('longe do quadro é recusado', () => {
     const a = atNpc(join('A'), 0);
@@ -251,7 +360,7 @@ describe('validar', () => {
     expect(boardAction(s, a.id, { type: 'swap', a: 0, b: 1 }, rng).ok).toBe(false);
     expect(boardAction(s, a.id, { type: 'discard', postitId: fake().id }, rng).ok).toBe(false);
     atNpc(a, 0);
-    expect(interview(s, a.id, 0, rng, N)).toMatchObject({ gave: false });
+    expect(startInterview(s, a.id, 0, rng, N).kind).toBe('free');
   });
 });
 
@@ -293,6 +402,14 @@ describe('o que sai do servidor', () => {
     const pub = processPublic(s, N)!;
     expect(pub.slots[0]).toEqual({ postit: { id: real(0).id, text: real(0).text }, placedBy: a.id });
     expect(pub.npcs.map((n) => n.name)).toEqual(['NPC0', 'NPC1', 'NPC2', 'NPC3']);
+    expect(json).not.toContain('hintPool');
+  });
+  it('hintsOf devolve só textos do hintPool, como cópia', () => {
+    const a = atNpc(join('A'), 0);
+    s.process!.hints[a.id] = [s.process!.hintPool[0]];
+    const h = hintsOf(s, a.id);
+    h.push('x');
+    expect(hintsOf(s, a.id)).toEqual([s.process!.hintPool[0]]);
   });
   it('ordem da mão não revela a ordem das etapas (segue o id sorteado)', () => {
     const a = atBoard(join('A'));

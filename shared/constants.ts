@@ -69,6 +69,18 @@ export const MORAL_PROCESS_DONE = 10;
 export const MUDANCINHA_CHANCE_MAPPED = 0.10;
 export const VALIDATE_COOLDOWN_MS = 5_000;
 export const POSTIT_HOLD_OFFLINE_MS = 30_000;
+
+// Pântano v2: entrevista em cobrinha e dicas de ordem
+export const INTERVIEW_TIME_MS = 20_000;
+export const INTERVIEW_GOAL = 3;
+export const INTERVIEW_GRID_W = 16;
+export const INTERVIEW_GRID_H = 10;
+export const INTERVIEW_TICK_MS = 180;
+/** Vitória mais rápida que o servidor aceita. */
+export const INTERVIEW_MIN_MS = 2_000;
+/** Folga depois do tempo do minijogo para o resultado chegar. */
+export const INTERVIEW_GRACE_MS = 2_000;
+export const HINTS_PER_PLAYER = 2;
 export const BOARD_RADIUS = 80; // px; o quadro é maior que um canteiro
 export const ASIDE_CHANCE = 0.3;
 export const PROCESS_HEADLINE = 'Processo mapeado com sucesso: ninguém o segue';

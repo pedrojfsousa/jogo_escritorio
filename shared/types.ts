@@ -8,6 +8,8 @@ export interface CleanCase { file: string; header: string[]; rows: string[][]; o
 /** correct: label do defeito (vazio quando cancelled). */
 export interface CleanResult { ok: boolean; correct: string; cancelled?: boolean }
 export interface Postit { id: number; text: string }
+export interface InterviewStart { npcName: string; timeMs: number; goal: number; phrases: string[] }
+export interface InterviewEnd { won: boolean; cancelled?: boolean; message: string }
 export type ProcessSlot = { postit: Postit; placedBy: string } | null;
 export interface NpcPublic { id: number; x: number; y: number; name: string; left: number }
 export interface ProcessPublic { name: string; slots: ProcessSlot[]; mapped: boolean; cooldownMs: number; npcs: NpcPublic[] }
@@ -21,6 +23,8 @@ export interface PlayerPublic {
   id: string; name: string; avatar: number; x: number; y: number; dir: Dir; moving: boolean;
   connected: boolean; isHost: boolean; frozen: boolean; inventory: Item[];
   points: number; tokens: number; tokensMax: number; locked: boolean; bag: DataFile[]; hand: Postit[];
+  /** Dicas de ordem do próprio jogador (os outros clientes não exibem). */
+  hints: string[];
 }
 export type PlotState = 'empty' | 'growing' | 'ready' | 'withered';
 export interface Plot {

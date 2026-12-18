@@ -3,7 +3,8 @@ import { Game } from '../../server/game';
 import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
 import { MAP } from '../../shared/map';
-import type { CleanCase, CleanResult } from '../../shared/types';
+import type { CleanCase, CleanResult, InterviewEnd, InterviewStart } from '../../shared/types';
+import { INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
@@ -11,6 +12,7 @@ let g: Game;
 let emit: {
   toast: ReturnType<typeof vi.fn<(id: string | null, t: string) => void>>; banner: ReturnType<typeof vi.fn<(a: string, b: string) => void>>;
   cleanCase: ReturnType<typeof vi.fn<(id: string, c: CleanCase) => void>>; cleanResult: ReturnType<typeof vi.fn<(id: string, r: CleanResult) => void>>;
+  interviewStart: ReturnType<typeof vi.fn<(id: string, i: InterviewStart) => void>>; interviewEnd: ReturnType<typeof vi.fn<(id: string, e: InterviewEnd) => void>>;
 };
 const join = (name: string) => g.join(name, { code: 'vale', name, avatar: 0 });
 
@@ -19,7 +21,7 @@ function run(ms: number, step = 1000) {
 }
 
 beforeEach(() => {
-  emit = { toast: vi.fn(), banner: vi.fn(), cleanCase: vi.fn(), cleanResult: vi.fn() };
+  emit = { toast: vi.fn(), banner: vi.fn(), cleanCase: vi.fn(), cleanResult: vi.fn(), interviewStart: vi.fn(), interviewEnd: vi.fn() };
   g = new Game({ content, roomCode: 'vale', rng: () => 0.99, emit });
 });
 
@@ -413,29 +415,96 @@ describe('pântano no Game', () => {
     expect(p.slots).toEqual([null, null, null, null, null]);
     expect(p.npcs).toHaveLength(4);
   });
-  it('entrevistar gasta 5 tokens e dá 1 ⭐', () => {
+  const started = () => emit.interviewStart.mock.calls.length > 0;
+  it('E no personagem gasta 5 tokens e abre a cobrinha com frases', () => {
     toNpc('A', 0);
     const t0 = me('A').tokens;
     g.interact('A', { kind: 'npc', id: 0 });
-    expect(g.snapshot().players.find((p) => p.name === 'A')!.hand).toHaveLength(1);
     expect(me('A').tokens).toBe(t0 - 5);
-    expect(me('A').points).toBe(1);
+    expect(emit.interviewStart).toHaveBeenCalledWith(me('A').id, expect.objectContaining({
+      npcName: content.npcs[0].name, timeMs: INTERVIEW_TIME_MS, goal: INTERVIEW_GOAL,
+    }));
+    expect(emit.interviewStart.mock.calls[0][1].phrases.length).toBeGreaterThanOrEqual(8);
   });
-  it('personagem vazio não gasta token', () => {
-    for (const p of pts()) if (p.at.kind === 'npc' && p.at.npc === 0) p.at = { kind: 'trash' };
+  it('vencer dá 1 ⭐, post-it e dica que aparece no snapshot', () => {
+    toNpc('A', 0);
+    g.interact('A', { kind: 'npc', id: 0 });
+    g.tick(INTERVIEW_MIN_MS);
+    g.interviewResult('A', true);
+    const pub = g.snapshot().players.find((p) => p.name === 'A')!;
+    expect(me('A').points).toBe(1);
+    expect(pub.hand).toHaveLength(1);
+    expect(pub.hints).toHaveLength(1);
+    expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ won: true }));
+  });
+  it('fluxo mapeado: E só fala, sem tokens e sem cobrinha', () => {
+    g.state.process!.mapped = true;
     toNpc('A', 0);
     const t0 = me('A').tokens;
     g.interact('A', { kind: 'npc', id: 0 });
     expect(me('A').tokens).toBe(t0);
-    expect(me('A').points).toBe(0);
+    expect(started()).toBe(false);
     expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining(content.npcs[0].name));
   });
-  it('sem tokens com personagem cheio mostra o limite', () => {
+  it('sem tokens mostra o limite e não abre', () => {
     toNpc('A', 0);
     Object.assign(me('A'), { tokens: 0, locked: true });
     g.interact('A', { kind: 'npc', id: 0 });
     expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('Limite'));
-    expect(g.snapshot().players.find((p) => p.name === 'A')!.hand).toHaveLength(0);
+    expect(started()).toBe(false);
+    expect(g.state.interviews.size).toBe(0);
+  });
+  it('entrevistando não anda nem usa o quadro', () => {
+    toNpc('A', 0);
+    g.interact('A', { kind: 'npc', id: 0 });
+    const x = me('A').x;
+    g.move('A', { x: x + 20, y: me('A').y, dir: 'left', moving: true });
+    expect(me('A').x).toBe(x);
+  });
+  it.each([
+    ['queda', () => g.disconnect('A')],
+    ['reset do host', () => g.host('A', 'reset')],
+    ['fim do dia', () => g.host('A', 'skip-day')],
+  ])('interrompida por %s: tokens voltam e painel fecha (cancelled)', (_n, act) => {
+    toNpc('A', 0);
+    const t0 = me('A').tokens;
+    g.interact('A', { kind: 'npc', id: 0 });
+    act();
+    expect(me('A').tokens).toBe(t0);
+    expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ cancelled: true }));
+    expect(g.state.interviews.size).toBe(0);
+  });
+  it('convocação cancela a entrevista de quem foi chamado', () => {
+    toNpc('A', 0);
+    g.interact('A', { kind: 'npc', id: 0 });
+    g.state.summon = {
+      phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
+      taps: {}, callText: 'c', texts: ['x'], lectureElapsedMs: 0,
+    };
+    g.tick(100);
+    expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ cancelled: true }));
+  });
+  it('resultado com o jogo pausado pelo host ainda vale', () => {
+    toNpc('A', 0);
+    g.interact('A', { kind: 'npc', id: 0 });
+    g.tick(INTERVIEW_MIN_MS);
+    g.host('A', 'pause');
+    g.interviewResult('A', true);
+    expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ won: true }));
+    expect(g.snapshot().players.find((p) => p.name === 'A')!.hints).toHaveLength(1);
+  });
+  it('resultado sem entrevista aberta (ex.: cancelada por queda) fecha o painel do cliente', () => {
+    g.interviewResult('A', true);
+    expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ cancelled: true }));
+    expect(me('A').points).toBe(0);
+    expect(g.snapshot().players.find((p) => p.name === 'A')!.hints).toHaveLength(0);
+  });
+  it('prazo estourado: derrota avisada ao jogador', () => {
+    toNpc('A', 0);
+    g.interact('A', { kind: 'npc', id: 0 });
+    run(INTERVIEW_TIME_MS + INTERVIEW_GRACE_MS + 1000, 500);
+    expect(emit.interviewEnd).toHaveBeenCalledWith(me('A').id, expect.objectContaining({ won: false }));
+    expect(g.state.interviews.size).toBe(0);
   });
   it('passar avisa os dois', () => {
     toBoard('A'); toBoard('B');

@@ -26,6 +26,8 @@ export interface Content {
   files: string[];
   processes: ProcessTemplate[];
   npcs: NpcTemplate[];
+  /** Frases de enrolação da entrevista (cobrinha). */
+  interview: string[];
 }
 
 function read(dir: string, file: string): unknown {
@@ -170,6 +172,15 @@ function npcs(data: unknown): NpcTemplate[] {
   return out;
 }
 
+const MIN_INTERVIEW_PHRASES = 8;
+
+function interviewPhrases(data: unknown): string[] {
+  const F = 'interview.json';
+  const out = texts(data, F);
+  if (out.length < MIN_INTERVIEW_PHRASES) fail(F, null, `precisa de pelo menos ${MIN_INTERVIEW_PHRASES} frases`);
+  return out;
+}
+
 export function loadContent(dir = 'content'): Content {
   const aw = awardsFile(read(dir, 'awards.json'));
   return {
@@ -183,5 +194,6 @@ export function loadContent(dir = 'content'): Content {
     files: texts(read(dir, 'files.json'), 'files.json'),
     processes: processes(read(dir, 'processes.json')),
     npcs: npcs(read(dir, 'npcs.json')),
+    interview: interviewPhrases(read(dir, 'interview.json')),
   };
 }

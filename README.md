@@ -28,9 +28,10 @@ DEBUG_SPEED=60 npm run dev
 
 ## Pântano dos Processos
 
-- 🗣️ **Entrevistar**: aperte E num dos 4 personagens (5 tokens, +1 ⭐) para ganhar um post-it com uma etapa do processo do dia. Cada dia tem 5 etapas verdadeiras e 2 falsas.
+- 🗣️ **Entrevistar**: aperte E num dos 4 personagens (5 tokens) para abrir a entrevista: uma cobrinha (setas ou WASD) que precisa comer 3 💡 em 20 s e fugir das frases de enrolação. Vencer dá +1 ⭐, um post-it com uma etapa do processo do dia (5 verdadeiras e 2 falsas por dia) e uma dica de ordem.
+- 🔎 **Dicas**: cada pessoa recebe no máximo 2 dicas por dia e só ela as vê ("'A' vem antes de 'B'" ou "Ninguém aqui faz 'X' de verdade"). O time precisa conversar para juntar as dicas. Com o fluxo mapeado, ou nada a ganhar, E vira só conversa, de graça.
 - 📝 **Passar**: perto de um colega, aperte T para passar todos os seus post-its para ele.
-- 🗂️ **Montar**: no Quadro do Processo, cada um coloca os próprios post-its na ordem; qualquer um troca ou devolve. A lixeira dá +2 ⭐ por etapa falsa (uma verdadeira volta para um personagem).
+- 🗂️ **Montar**: no Quadro do Processo, arraste os próprios post-its da mão para os espaços; arraste entre espaços para trocar e de volta para a mão para devolver. Soltar em cima de outro devolve o anterior para quem o colocou. A lixeira dá +2 ⭐ por etapa falsa (uma verdadeira volta para um personagem).
 - ✅ **Validar**: com os 5 espaços cheios, o quadro diz quantas estão certas (espera de 5 s entre tentativas). Acertou tudo: +5 ⭐ por post-it colocado, +10 de Moral, "só uma mudancinha" cai para 10% no resto do dia e a daily ganha a manchete do processo.
 - Quem cai tem 30 s para voltar com a mão cheia; depois os post-its voltam para os personagens.
 
@@ -60,6 +61,7 @@ Todos os textos ficam em `content/`:
 | `defects.json` | defeitos de dados sujos do minijogo (nome da opção + tabelinha de exemplo) |
 | `files.json` | nomes dos arquivos que saem da Mina |
 | `processes.json` | processos do Pântano: nome, 5 etapas na ordem certa e 2 etapas falsas |
+| `interview.json` | frases de enrolação da entrevista (pelo menos 8) |
 | `npcs.json` | os 4 personagens do Pântano: cargo, falas e falas de brinde |
 | `headlines.json` | manchetes da daily |
 | `dashboards.json` | nomes dos dashboards colhidos |

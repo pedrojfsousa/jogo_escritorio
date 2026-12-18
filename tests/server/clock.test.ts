@@ -99,6 +99,11 @@ describe('loadContent', () => {
     const c = loadContent();
     expect(c.headlines.length).toBeGreaterThan(0);
   });
+  it('tem 8 processos e pelo menos 8 frases de entrevista', () => {
+    const c = loadContent();
+    expect(c.processes).toHaveLength(8);
+    expect(c.interview.length).toBeGreaterThanOrEqual(8);
+  });
   it('lança erro com o nome do arquivo faltando', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
     for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json']) {
@@ -111,12 +116,15 @@ describe('loadContent', () => {
 describe('validação do conteúdo', () => {
   function withBroken(file: string, data: unknown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
-    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json']) {
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json']) {
       fs.copyFileSync(path.join('content', f), path.join(dir, f));
     }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
     return dir;
   }
+  it('interview.json com menos de 8 frases falha', () => {
+    expect(() => loadContent(withBroken('interview.json', ['a', 'b']))).toThrow(/interview\.json/);
+  });
   const missions = () => JSON.parse(fs.readFileSync('content/missions.json', 'utf8'));
   const awards = () => JSON.parse(fs.readFileSync('content/awards.json', 'utf8'));
 

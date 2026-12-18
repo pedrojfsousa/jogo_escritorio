@@ -1,4 +1,4 @@
-import type { BoardAction, CleanCase, CleanResult, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
+import type { BoardAction, CleanCase, CleanResult, InterviewEnd, InterviewStart, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
 
 /** token: identifica a aba (sessionStorage) para retomar o próprio boneco mesmo antes do servidor notar a queda. */
 export interface JoinPayload { code: string; name: string; avatar: number; token?: string }
@@ -23,6 +23,7 @@ export interface ClientToServer {
   cleanAnswer(choice: number): void;
   passPostits(): void;
   boardAction(a: BoardAction): void;
+  interviewResult(won: boolean): void;
 }
 
 export interface ServerToClient {
@@ -33,4 +34,6 @@ export interface ServerToClient {
   banner(m: { title: string; text: string }): void;
   cleanCase(c: CleanCase): void;
   cleanResult(r: CleanResult): void;
+  interviewStart(i: InterviewStart): void;
+  interviewEnd(e: InterviewEnd): void;
 }

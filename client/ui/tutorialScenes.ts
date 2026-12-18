@@ -95,9 +95,9 @@ export function renderTutorial(id: TutorialId): TutorialCard {
     case 'pantano':
       return {
         title: '🗂️ Pântano dos Processos',
-        html: `<div class="tstage">${seq([img('npc-0'), '<span class="temoji">📝</span>', key('T'), img('avatar-1-down'), img('process-board'), '<span class="temoji">✅</span>'])}</div>`,
-        lines: ['<b>E</b> nos personagens: cada um conta uma etapa (📝 post-it). Algumas são falsas! 👻',
-          '<b>T</b> passa seus post-its para um colega perto. No <b>Quadro</b>, coloquem na ordem e validem.'],
+        html: `<div class="tstage">${seq([img('npc-0'), key('E'), '<span class="temoji">🐍💡</span>', '<span class="temoji">🔎</span>', img('process-board'), '<span class="temoji">✅</span>'])}</div>`,
+        lines: ['<b>E</b> nos personagens abre a entrevista: guie a cobrinha até 3 💡 e fuja da enrolação. Vale post-it 📝 e uma dica 🔎 (até 2 por pessoa).',
+          'Cada um vê só as próprias dicas: <b>conversem</b>! Arraste os post-its no Quadro e validem. <b>T</b> passa seus post-its.'],
       };
   }
 }

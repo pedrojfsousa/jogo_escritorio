@@ -41,7 +41,7 @@ function render(s: Snapshot): void {
       <span class="bar"><span style="width:${s.moral}%;background:${moralColor}"></span></span> ${s.moral}</div>
     <div class="hud-row" title="${tip('📊')}${inv.length ? `\n\n${esc(inv.map((i) => i.name).join('\n'))}` : ''}">📊 ${inv.length} dashboard${inv.length === 1 ? '' : 's'}</div>
     ${me ? bagRow(me.bag) : ''}
-    ${me && s.process && s.phase === 'day' ? processRows(s.process, me.hand.length) : ''}
+    ${me && s.process && s.phase === 'day' ? processRows(s.process, me.hand.length, me.hints.length) : ''}
     ${me && s.phase !== 'lobby' ? tokenRows(me.points, me.tokens, me.tokensMax, me.locked) : ''}
     ${s.paused ? '<div class="paused">⏸ Pausado pelo host</div>' : ''}`;
 }
@@ -51,10 +51,11 @@ function bagRow(bag: { kind: string; name: string }[]): string {
   return `<div class="hud-row" title="${tip('🎒')} 📄 bruto · 💎 limpo · ⚠️ duvidoso${bag.length ? `\n\n${esc(bag.map((f) => f.name).join('\n'))}` : ''}">🎒 📄 ${n('raw')} · 💎 ${n('clean')} · ⚠️ ${n('dubious')} (${bag.length}/${BAG_DATA_MAX})</div>`;
 }
 
-function processRows(pr: ProcessPublic, hand: number): string {
+function processRows(pr: ProcessPublic, hand: number, hints: number): string {
   const placed = pr.slots.filter((x) => x).length;
   return `<div class="hud-row" title="${tip('🗂️')}">🗂️ ${esc(pr.name)}: ${pr.mapped ? '✅ mapeado' : `${placed}/${pr.slots.length} no quadro`}</div>
-    <div class="hud-row" title="${tip('📝')}">📝 ${hand} post-it${hand === 1 ? '' : 's'}</div>`;
+    <div class="hud-row" title="${tip('📝')}">📝 ${hand} post-it${hand === 1 ? '' : 's'}</div>
+    <div class="hud-row" title="${tip('🔎')}">🔎 ${hints} dica${hints === 1 ? '' : 's'}</div>`;
 }
 
 function tokenRows(points: number, tokens: number, max: number, locked: boolean): string {
