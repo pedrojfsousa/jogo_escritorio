@@ -435,7 +435,7 @@ button.card.back:hover { transform: translateY(-6px); }
 /* Ping-pong v2: tela cheia retrô (os avisos descem para não cobrir o placar) */
 .pong-screen { position: fixed; inset: 0; z-index: 50; cursor: none; image-rendering: pixelated; }
 .toasts { z-index: 55; }
-body.pong-on .toasts { top: auto; bottom: 70px; }
-body.pong-on .tcard { display: none; }
+body.pong-on .toasts, body.arcade-on .toasts, body.potato-on .toasts { top: auto; bottom: 70px; }
+body.pong-on .tcard, body.arcade-on .tcard, body.potato-on .tcard { display: none; }
 /* Ajuda, menu do host e chat abrem por cima da tela cheia (senão travam a raquete escondidos) */
 .help, .host-menu, .chat { z-index: 60; }

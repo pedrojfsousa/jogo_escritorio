@@ -4,7 +4,8 @@ import type { RelaxPublic } from '../../shared/types';
 
 const names = { a: 'Ana', b: 'Bia', c: 'Caio', d: '<b>Duda</b>' };
 const base = (over: Partial<RelaxPublic> = {}): RelaxPublic => ({
-  worth: false, moralLeft: 10, pong: { queue: [], match: null }, chairs: { queue: [], match: null }, ...over,
+  worth: false, moralLeft: 10, pong: { queue: [], match: null }, chairs: { queue: [], match: null },
+  arcade: { player: null, elapsedMs: 0, worth: false, record: null }, potato: { queue: [], match: null }, ...over,
 });
 
 describe('relaxHtml', () => {
@@ -48,5 +49,14 @@ describe('relaxHtml', () => {
     const h = relaxHtml({ relax: base({ chairs: { queue: [], match } }), myId: 'a', names });
     expect(h).toContain('desligado');
     expect(h).not.toContain('data-a="leave"');
+  });
+  it('fila da batata quente: nomes, quantos faltam e Começar com 3', () => {
+    const two = relaxHtml({ relax: base({ potato: { queue: ['a', 'd'], match: null } }), myId: 'a', names });
+    expect(two).toContain('Batata quente');
+    expect(two).toContain('Na fila (2/5)');
+    expect(two).toContain('&lt;b&gt;Duda');
+    expect(two).toContain('Faltam 1');
+    const three = relaxHtml({ relax: base({ potato: { queue: ['a', 'b', 'c'], match: null } }), myId: 'b', names });
+    expect(three).toContain('data-a="start"');
   });
 });

@@ -17,7 +17,7 @@ function snap(over: Partial<Snapshot> = {}, me: Partial<PlayerPublic> = {}): Sna
     })),
     missions: [], entregas: 0, moral: 50, summon: null, blocks: [], station: { busyBy: null }, process: null,
     daily: null, ceremony: null, dailyRemainingMs: 0, dailyReady: [], topSpenderId: null,
-    relax: { worth: false, moralLeft: 10, pong: { queue: [], match: null }, chairs: { queue: [], match: null } },
+    relax: { worth: false, moralLeft: 10, pong: { queue: [], match: null }, chairs: { queue: [], match: null }, arcade: { player: null, elapsedMs: 0, worth: false, record: null }, potato: { queue: [], match: null } },
     rules: { groupAreas: ['plantacao', 'mina', 'lab', 'pantano', 'reuniao'], individualTasks: 2, days: 5, dayMinutes: 10 }, ...over,
   };
 }
@@ -106,12 +106,12 @@ describe('textos', () => {
     expect(missionHowTo('clean').unit).toContain('dados limpos');
     expect(missionHowTo('xyz')).toEqual({ howTo: '', unit: 'feitos' });
   });
-  it('ICON_LEGEND tem os 22 ícones sem repetir, incluindo 🔎, 🃏, 💸, 🏓, 🪑 e os do Laboratório', () => {
-    expect(ICON_LEGEND).toHaveLength(22);
+  it('ICON_LEGEND tem os 24 ícones sem repetir, incluindo 🔎, 🃏, 💸, 🏓, 🪑, 🕹️, 🔥 e os do Laboratório', () => {
+    expect(ICON_LEGEND).toHaveLength(24);
     expect(ICON_LEGEND.map((i) => i.icon)).toContain('🔎');
-    for (const ic of ['🃏', '💸', '🏓', '🪑']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
+    for (const ic of ['🃏', '💸', '🏓', '🪑', '🕹️', '🔥']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
     for (const ic of ['🐛', '🎁', '🟩', '🟨', '⬛']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
-    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(22);
+    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(24);
     for (const i of ICON_LEGEND) expect(i.desc.length).toBeGreaterThan(0);
   });
 });

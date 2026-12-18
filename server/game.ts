@@ -25,7 +25,7 @@ import {
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
 import { buyCard, pickCard, shopOpen, topSpender } from './shop';
-import { cancelAllRelax, joinQueue, leaveRelax, pongHit, pongPaddle, relaxBusy, relaxPublic, relaxTap, relaxWorth, startChairs, tickRelax, type RelaxEmit } from './relax';
+import { arcadeEnd, cancelAllRelax, joinQueue, potatoPass, startQueued, leaveRelax, pongHit, pongPaddle, relaxBusy, relaxPublic, relaxTap, relaxWorth, tickRelax, type RelaxEmit } from './relax';
 import { alignTap, cancelSummon, lectureTap, negotiateTap, planSummons, resolveChange, seatAll, sit, startChange, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
@@ -108,6 +108,7 @@ export class Game {
       s.dailyReady = [];
       for (const p of s.players.values()) p.frozen = false;
       s.relax.moralToday = 0;
+      s.relax.arcade.record = null;
     },
     onCeremony: (s) => {
       cancelAllRelax(s);
@@ -152,14 +153,19 @@ export class Game {
     banner: (t, x) => this.emit.banner(t, x),
     rh: () => { const l = this.content.relax.rhLines; return l[Math.floor(this.rng() * l.length)]; },
     pong: () => { const l = this.content.relax.pongLines; return l[Math.floor(this.rng() * l.length)]; },
+    potato: () => { const l = this.content.relax.potatoLines; return l[Math.floor(this.rng() * l.length)]; },
   };
 
   relaxJoin(socketId: string, game: unknown): void {
     const p = this.bySocket(socketId);
-    if (!p || (game !== 'pong' && game !== 'chairs')) return;
-    const r = joinQueue(this.state, p.id, game);
+    if (!p || (game !== 'pong' && game !== 'chairs' && game !== 'arcade' && game !== 'potato')) return;
+    const r = joinQueue(this.state, p.id, game, this.rng);
+    const ap = this.state.relax.arcade.player;
     const msg: Partial<Record<typeof r, string>> = {
-      far: 'Chegue mais perto', busy: 'Você já está num jogo (ou o equipamento está ocupado)',
+      far: 'Chegue mais perto',
+      busy: game === 'arcade' && ap && ap !== p.id
+        ? `🕹️ Fliperama ocupado: ${this.state.players.get(ap)?.name ?? 'alguém'} está zerando a caixa.`
+        : 'Você já está num jogo (ou o equipamento está ocupado)',
       locked: 'Sem tokens nem para correr atrás de cadeira', full: 'Fila cheia',
     };
     if (msg[r]) this.emit.toast(p.id, msg[r]!);
@@ -167,7 +173,7 @@ export class Game {
 
   relaxStart(socketId: string): void {
     const p = this.bySocket(socketId);
-    if (p) startChairs(this.state, p.id, this.rng);
+    if (p) startQueued(this.state, p.id, this.rng);
   }
 
   relaxTap(socketId: string): void {
@@ -183,6 +189,16 @@ export class Game {
   pongPaddle(socketId: string, y: unknown): void {
     const p = this.bySocket(socketId);
     if (p) pongPaddle(this.state, p.id, y);
+  }
+
+  arcadeEnd(socketId: string, score: unknown): boolean {
+    const p = this.bySocket(socketId);
+    return !!p && arcadeEnd(this.state, p.id, score, this.relaxEmit);
+  }
+
+  potatoPass(socketId: string, dir: unknown): boolean {
+    const p = this.bySocket(socketId);
+    return !!p && potatoPass(this.state, p.id, dir, this.relaxEmit);
   }
 
   relaxLeave(socketId: string): void {

@@ -188,6 +188,7 @@ describe('validação do conteúdo', () => {
     expect(r.welcome).toBeTruthy();
     expect(r.pongLines.length).toBeGreaterThanOrEqual(3);
     expect(r.rhLines.length).toBeGreaterThanOrEqual(3);
+    expect(r.potatoLines.length).toBeGreaterThanOrEqual(3);
   });
   it('relax.json sem warnings, com warnings vazio ou rhLines não-texto falha citando o arquivo', () => {
     const a = relax(); delete a.warnings;
@@ -196,6 +197,8 @@ describe('validação do conteúdo', () => {
     expect(() => loadContent(withBroken('relax.json', b))).toThrow(/relax\.json.*warnings/);
     const c = relax(); c.rhLines = ['ok', 'ok', 3];
     expect(() => loadContent(withBroken('relax.json', c))).toThrow(/relax\.json.*rhLines/);
+    const d = relax(); delete d.potatoLines;
+    expect(() => loadContent(withBroken('relax.json', d))).toThrow(/relax\.json.*potatoLines/);
   });
   it('interview.json com menos de 8 frases falha', () => {
     expect(() => loadContent(withBroken('interview.json', ['a', 'b']))).toThrow(/interview\.json/);

@@ -138,12 +138,22 @@ export interface ChairsMatch {
   players: string[]; out: string[]; phase: 'music' | 'grab'; phaseEndMs: number; chairs: number;
   seated: (string | null)[]; round: number; worth: boolean;
 }
+export interface ArcadeState { player: string | null; startedMs: number; worth: boolean; record: { name: string; score: number } | null }
+export interface PotatoMatch {
+  players: string[]; holder: string | null; flying: { from: string; to: string; landMs: number } | null;
+  lastFrom: string | null; startMs: number; boomMs: number; worth: boolean;
+}
 export interface RelaxState {
   clockMs: number; moralToday: number;
   pong: { queue: string[]; match: PongMatch | null };
   chairs: { queue: string[]; match: ChairsMatch | null };
+  arcade: ArcadeState;
+  potato: { queue: string[]; match: PotatoMatch | null };
 }
-export const emptyRelax = (): RelaxState => ({ clockMs: 0, moralToday: 0, pong: { queue: [], match: null }, chairs: { queue: [], match: null } });
+export const emptyRelax = (): RelaxState => ({
+  clockMs: 0, moralToday: 0, pong: { queue: [], match: null }, chairs: { queue: [], match: null },
+  arcade: { player: null, startedMs: 0, worth: false, record: null }, potato: { queue: [], match: null },
+});
 
 export const initialBlocks = (): ServerBlock[] => MAP.mineBlocks.map((b) => ({ ...b, respawnMs: 0 }));
 

@@ -42,6 +42,10 @@ export interface ClientToServer {
   pongHit(paddleY: number): void;
   /** Ping-pong: posição da minha raquete (0..1). */
   pongPaddle(y: number): void;
+  /** Fliperama: fim da partida com os e-mails apagados. */
+  arcadeEnd(score: number): void;
+  /** Batata quente: passar o chamado. */
+  potatoPass(dir: 'next' | 'left' | 'right'): void;
 }
 
 export interface ServerToClient {

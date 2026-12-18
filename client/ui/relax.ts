@@ -7,12 +7,14 @@ import { inputBlocked } from './state';
 let panel: HTMLDivElement;
 
 /** O jogador está numa fila ou partida da Sala de Descompressão? */
-export function inRelax(s: Snapshot | null, id: string | null): 'pong' | 'chairs' | 'queue' | null {
+export function inRelax(s: Snapshot | null, id: string | null): 'pong' | 'chairs' | 'arcade' | 'potato' | 'queue' | null {
   if (!s || !id) return null;
   const r = s.relax;
   if (r.pong.match?.players.includes(id)) return 'pong';
   if (r.chairs.match && r.chairs.match.players.includes(id) && !r.chairs.match.out.includes(id)) return 'chairs';
-  if (r.pong.queue.includes(id) || r.chairs.queue.includes(id)) return 'queue';
+  if (r.arcade.player === id) return 'arcade';
+  if (r.potato.match?.players.includes(id)) return 'potato';
+  if (r.pong.queue.includes(id) || r.chairs.queue.includes(id) || r.potato.queue.includes(id)) return 'queue';
   return null;
 }
 
@@ -38,8 +40,10 @@ export function initRelax(): void {
 function render(s: Snapshot): void {
   const id = myId();
   const names = Object.fromEntries(s.players.map((p) => [p.id, p.name]));
-  // Durante a partida de ping-pong a tela cheia mostra tudo (e cuida do Esc).
-  const html = id && (s.phase === 'lobby' || s.phase === 'day') && inRelax(s, id) !== 'pong' ? relaxHtml({ relax: s.relax, myId: id, names }) : '';
+  // Nas partidas em tela cheia (ping-pong, fliperama, batata quente) a própria tela mostra tudo e cuida do Esc.
+  const where = inRelax(s, id);
+  const full = where === 'pong' || where === 'arcade' || where === 'potato';
+  const html = id && (s.phase === 'lobby' || s.phase === 'day') && !full ? relaxHtml({ relax: s.relax, myId: id, names }) : '';
   panel.hidden = !html;
   if (html) patchHtml(panel, html);
 }

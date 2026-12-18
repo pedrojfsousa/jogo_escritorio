@@ -11,9 +11,7 @@ export function paddleStep(y: number, dir: -1 | 0 | 1, dtMs: number): number {
 /** A bola cruzou a chegada neste frame? */
 export const shouldHit = (prevElapsed: number, elapsed: number, durMs: number): boolean => prevElapsed < durMs && elapsed >= durMs;
 
-const DIGITS = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
-/** Segmentos acesos do dígito (a topo, b direita-cima, c direita-baixo, d base, e esquerda-baixo, f esquerda-cima, g meio). */
-export const digitSegments = (d: number): string => DIGITS[Math.max(0, Math.min(9, Math.floor(d)))];
+export { digitSegments } from './retroKit';
 
 // ---------- linha do tempo da bola (o que cada tela desenha) ----------
 

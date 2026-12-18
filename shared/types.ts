@@ -107,7 +107,7 @@ export interface Snapshot {
 export type JoinError = 'codigo' | 'cheio' | 'nome-em-uso' | 'nome-invalido';
 export type HostAction = 'pause' | 'resume' | 'skip-day' | 'reset';
 
-export type RelaxGame = 'pong' | 'chairs';
+export type RelaxGame = 'pong' | 'chairs' | 'arcade' | 'potato';
 export interface PongPublic {
   players: [string, string]; score: [number, number]; rally: number;
   flight: { from: 0 | 1; elapsedMs: number; durMs: number; y0: number; dy: number } | null; worth: boolean;
@@ -116,10 +116,19 @@ export interface PongPublic {
 export interface ChairsPublic {
   players: string[]; out: string[]; phase: 'music' | 'grab'; chairs: number; seated: (string | null)[]; round: number; worth: boolean;
 }
+export interface ArcadePublic {
+  player: string | null; elapsedMs: number; worth: boolean; record: { name: string; score: number } | null;
+}
+export interface PotatoPublic {
+  players: string[]; holder: string | null; flying: { from: string; to: string; progress: number } | null;
+  lastFrom: string | null; spark: 0 | 1 | 2; worth: boolean;
+}
 export interface RelaxPublic {
   /** Os jogos que começarem agora valem Moral? */
   worth: boolean;
   moralLeft: number;
   pong: { queue: string[]; match: PongPublic | null };
   chairs: { queue: string[]; match: ChairsPublic | null };
+  arcade: ArcadePublic;
+  potato: { queue: string[]; match: PotatoPublic | null };
 }

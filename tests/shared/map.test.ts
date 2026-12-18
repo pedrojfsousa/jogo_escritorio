@@ -151,6 +151,21 @@ it('equipamentos da sala dentro dela, sem colidir, a mais de 1,5 tile uns dos ou
   }
 });
 
+it('fliperama e batata quente: dentro da sala, sem parede, a 2+ tiles dos outros equipamentos e alcançáveis da porta', () => {
+  const R = MAP.relax;
+  const others = [R.pong, ...R.pongSides, R.radio, ...R.chairs, R.door];
+  for (const p of [R.arcade, R.potato]) {
+    expect(isInside(R.room, p.x, p.y)).toBe(true);
+    expect(collides(p.x, p.y, 10)).toBe(false);
+    for (const o of others) expect(Math.hypot(p.x - o.x, p.y - o.y)).toBeGreaterThanOrEqual(2 * TILE);
+    // da entrada até o equipamento, em L (primeiro em x, depois em y), sem parede
+    const from = { x: R.door.x + TILE, y: R.door.y };
+    for (let i = 0; i <= 40; i++) expect(collides(from.x + ((p.x - from.x) * i) / 40, from.y, 10)).toBe(false);
+    for (let i = 0; i <= 40; i++) expect(collides(p.x, from.y + ((p.y - from.y) * i) / 40, 10)).toBe(false);
+  }
+  expect(Math.hypot(R.arcade.x - R.potato.x, R.arcade.y - R.potato.y)).toBeGreaterThanOrEqual(2 * TILE);
+});
+
 it('Data lake continua fechado, só na metade de baixo, sem caminho a partir da sala', () => {
   const z = MAP.zones.find((z) => z.id === 'design')!;
   expect(z.open).toBe(false);
