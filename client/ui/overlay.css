@@ -109,6 +109,16 @@ input.field {
 .fullscreen { position: absolute; inset: 0; background: rgba(20, 30, 20, .75); }
 .daily-card { position: absolute; left: 12px; top: 12px; width: min(460px, 46vw); max-height: calc(100vh - 260px); overflow: auto;
   font-size: 14px; }
+.daily-timer { position: sticky; top: -16px; z-index: 1; margin: -16px -20px 8px; padding: 10px 20px 8px; background: var(--paper);
+  border-bottom: 2px dashed #d8c7a3; }
+.daily-timer .bar { height: 10px; width: 100%; }
+.daily-timer .bar > span { background: var(--sky); transition: width .2s linear; }
+.daily-timer.urgent .bar > span { background: var(--bad); }
+.daily-timer-text { font-weight: 700; margin-top: 4px; }
+.daily-timer.urgent .daily-timer-text { color: var(--bad); }
+.daily-joke { margin-top: 6px; padding: 6px 10px; background: #fff3cf; border: 2px solid #e6c973; border-radius: 8px;
+  font-style: italic; }
+.daily-joke[hidden] { display: none; }
 .daily-card h3 { margin: 10px 0 4px; color: var(--wood-dark); font-size: 15px; }
 .daily-list { padding-left: 18px; margin: 0 0 6px; }
 .daily-list li { margin: 3px 0; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { areaLabel, howItWorks, showHowItWorks, taskLabel, weekday } from '../../client/daily/text';
+import { areaLabel, howItWorks, joinNames, LATE_ALL, LATE_ME, pickLateJoke, showHowItWorks, taskLabel, weekday } from '../../client/daily/text';
 import type { SprintRules } from '../../shared/types';
 
 const rules: SprintRules = { groupAreas: ['plantacao', 'mina', 'lab', 'pantano', 'reuniao'], individualTasks: 2, days: 5, dayMinutes: 10 };
@@ -34,5 +34,37 @@ describe('textos da Daily', () => {
     expect(taskLabel({ type: 'harvest', target: 1, progress: 0, done: false })).toBe('📊 Entregar 1 dashboard (0/1)');
     expect(taskLabel({ type: 'clean', target: 2, progress: 2, done: true })).toBe('💎 Acertar 2 na Mina (2/2)');
     expect(taskLabel({ type: 'vibe', target: 1, progress: 0, done: false })).toBe('💻 Entregar 1 app no Laboratório (0/1)');
+  });
+});
+
+describe('piadas de atraso na Daily', () => {
+  const base = { day: 1, elapsedMs: 12_000, iReady: false, missing: ['Ana'], total: 2 };
+  it('nos primeiros segundos não tem piada (dá tempo de ler a Daily)', () => {
+    expect(pickLateJoke({ ...base, elapsedMs: 3_000 })).toBeNull();
+  });
+  it('com todo mundo pronto não tem piada', () => {
+    expect(pickLateJoke({ ...base, missing: [] })).toBeNull();
+  });
+  it('quem ainda não clicou recebe uma cutucada', () => {
+    const j = pickLateJoke(base)!;
+    expect(LATE_ME).toContain(j);
+  });
+  it('quem já clicou recebe a piada com o nome de quem falta', () => {
+    const j = pickLateJoke({ ...base, iReady: true, missing: ['Ana', 'Bia'] })!;
+    expect(j).toContain('Ana e Bia');
+  });
+  it('ninguém clicou ainda: piada do time inteiro atrasado', () => {
+    const j = pickLateJoke({ ...base, missing: ['Ana', 'Bia'], total: 2 })!;
+    expect(LATE_ME.concat(LATE_ALL)).toContain(j);
+  });
+  it('é estável dentro da mesma janela e muda ao longo do tempo', () => {
+    expect(pickLateJoke({ ...base, elapsedMs: 12_000 })).toBe(pickLateJoke({ ...base, elapsedMs: 13_000 }));
+    const seen = new Set([10_000, 17_000, 24_000, 31_000].map((t) => pickLateJoke({ ...base, iReady: true, elapsedMs: t })));
+    expect(seen.size).toBeGreaterThan(1);
+  });
+  it('lista de nomes: um, dois e três', () => {
+    expect(joinNames(['Ana'])).toBe('Ana');
+    expect(joinNames(['Ana', 'Bia'])).toBe('Ana e Bia');
+    expect(joinNames(['Ana', 'Bia', 'Caio'])).toBe('Ana, Bia e Caio');
   });
 });
