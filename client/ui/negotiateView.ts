@@ -10,8 +10,8 @@ export function negotiateHtml(o: { secs: number; negotiation: Negotiation; atten
     <div class="hint">"${esc(n.missionTitle)}": +${n.extra} se ninguém negociar</div>
     <div class="neg-meter"><span class="bar"><span style="width:${pct}%;background:var(--sky)"></span></span>
       <i class="neg-half" style="left:${halfAt}%" title="Metade: o extra cai pela metade"></i></div>
-    <div class="hint">Cheio cancela a mudança; na marca, ela fica pela metade.</div>
+    <div class="hint">Cheio cancela a mudança; na marca, ela fica pela metade. Mas há 25% de chance de o Diretor não ceder.</div>
     ${o.attendee
-      ? '<button class="btn" data-a="negotiate">🗣️ Negociar!</button><div class="hint">Aperte E (de graça)</div>'
+      ? '<button class="btn" data-a="negotiate">🗣️ Negociar!</button><div class="hint">Aperte E: cada toque gasta 1 🪙. Zerou, trava.</div>'
       : '<div class="hint">Você ficou de fora. O time negocia; você segue trabalhando.</div>'}`;
 }

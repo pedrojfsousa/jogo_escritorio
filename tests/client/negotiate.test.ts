@@ -20,10 +20,10 @@ describe('painel da negociação', () => {
     expect(negotiateHtml({ secs: 5, negotiation: neg(), attendee: true })).toContain('left:50%');
     expect(negotiateHtml({ secs: 5, negotiation: neg({ half: 30, full: 120 }), attendee: true })).toContain('left:25%');
   });
-  it('quem chegou vê o botão Negociar e a dica do E (de graça)', () => {
+  it('quem chegou vê o botão Negociar e a dica do E (1 🪙 por toque)', () => {
     const h = negotiateHtml({ secs: 5, negotiation: neg(), attendee: true });
     expect(h).toContain('data-a="negotiate"');
-    expect(h).toContain('Aperte E (de graça)');
+    expect(h).toContain('cada toque gasta 1 🪙');
   });
   it('quem ficou de fora não vê o botão', () => {
     const h = negotiateHtml({ secs: 5, negotiation: neg(), attendee: false });

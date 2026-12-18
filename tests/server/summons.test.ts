@@ -498,6 +498,9 @@ describe('Moral da palestra e alinhamento como tarefa', () => {
 });
 
 describe('mudancinha: convocação de negociação na Diretoria', () => {
+  const CEDE = () => 0.99; // o Diretor cede (sorteio de irredutível: perde)
+  const IRREDUTIVEL = () => 0.1;
+  const tick = (dt: number, rng: () => number = CEDE) => tickSummons(s, dt, T, A, rng, emit);
   const dir = MAP.directorRoom;
   const inDir = (p: ServerPlayer) => Object.assign(p, { x: dir.x + dir.w / 2, y: dir.y + dir.h / 2 });
   const demand = (type: 'harvest' | 'vibe' = 'harvest', target = 2) => ({
@@ -556,6 +559,55 @@ describe('mudancinha: convocação de negociação na Diretoria', () => {
     tick(NEGOTIATE_MS);
     expect(m).toMatchObject({ target: 3, mudancinha: true, negotiating: false });
     expect(s.summon).toBeNull();
+  });
+  it('cada toque gasta 1 token; quem zera trava e não negocia mais', () => {
+    const { ps } = open(2);
+    toNegotiate(ps);
+    ps[0].tokens = 3; ps[1].tokens = 50;
+    taps(ps[0], 10);
+    expect(s.summon!.negotiation!.meter).toBe(3);
+    expect(ps[0]).toMatchObject({ tokens: 0, locked: true });
+    taps(ps[1], 5);
+    expect(s.summon!.negotiation!.meter).toBe(8);
+    expect(ps[1].tokens).toBe(45);
+  });
+  it('quem chegou com poucos tokens não consegue encher o medidor sozinho', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    ps[0].tokens = 20; ps[1].tokens = 20;
+    ps.forEach((p) => taps(p, NEGOTIATE_TAPS_FULL));
+    tick(NEGOTIATE_MS);
+    expect(m.target).toBe(4);
+  });
+  it('Diretor irredutível: medidor cheio não cancela, o extra vem inteiro', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    ps.forEach((p) => taps(p, NEGOTIATE_TAPS_FULL));
+    tick(0, IRREDUTIVEL);
+    expect(m).toMatchObject({ target: 4, mudancinha: true, negotiating: false });
+    expect(emit.banner).toHaveBeenLastCalledWith(expect.stringMatching(/irredut|não cedeu/i), expect.stringContaining('+2'));
+    expect(s.summon).toBeNull();
+  });
+  it('Diretor irredutível também vale quando o medidor só chegou à metade', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    ps.forEach((p) => taps(p, NEGOTIATE_TAPS_HALF));
+    tick(NEGOTIATE_MS, IRREDUTIVEL);
+    expect(m.target).toBe(4);
+  });
+  it('sorteio no limite: 0.25 já cede (a chance é 25%)', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    ps.forEach((p) => taps(p, NEGOTIATE_TAPS_FULL));
+    tick(0, () => 0.25);
+    expect(m.target).toBe(2);
+  });
+  it('sem negociar a metade, o sorteio nem é consultado', () => {
+    const { ps } = open(2);
+    toNegotiate(ps);
+    const rng = vi.fn(() => 0);
+    tick(NEGOTIATE_MS, rng);
+    expect(rng).not.toHaveBeenCalled();
   });
   it('sem negociar o extra vem cheio', () => {
     const { ps, m } = open(2);

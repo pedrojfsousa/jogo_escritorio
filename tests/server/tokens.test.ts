@@ -56,23 +56,23 @@ describe('gasto', () => {
 });
 
 describe('recarga', () => {
-  it('só depois de 1 s parado; 6/s com Moral 50', () => {
+  it('só depois de 1 s parado; 3/s com Moral 50', () => {
     const a = player('A');
     a.tokens = 50;
     tickTokens(s, 500);
     expect(a.tokens).toBe(50);
     tickTokens(s, 1500);
-    expect(a.tokens).toBeCloseTo(56, 2);
+    expect(a.tokens).toBeCloseTo(53, 2);
   });
-  it('fator da Moral: 9/s com 100, 3/s com 0', () => {
+  it('fator da Moral: 4,5/s com 100, 1,5/s com 0', () => {
     const a = player('A');
     a.tokens = 50; a.idleMs = 1000;
     s.moral = 100;
     tickTokens(s, 1000);
-    expect(a.tokens).toBeCloseTo(59, 2);
+    expect(a.tokens).toBeCloseTo(54.5, 2);
     s.moral = 0;
     tickTokens(s, 1000);
-    expect(a.tokens).toBeCloseTo(62, 2);
+    expect(a.tokens).toBeCloseTo(56, 2);
   });
   it('não passa do máximo', () => {
     const a = player('A');
@@ -84,9 +84,9 @@ describe('recarga', () => {
     const a = player('A');
     a.tokens = 0; a.locked = true;
     tickTokens(s, 10_000);
-    expect(a.tokens).toBeCloseTo(60, 2);
+    expect(a.tokens).toBeCloseTo(30, 2);
     expect(a.locked).toBe(true);
-    tickTokens(s, 7_000);
+    tickTokens(s, 24_000);
     expect(a).toMatchObject({ tokens: 100, locked: false });
   });
   it('desconectado não recarrega', () => {

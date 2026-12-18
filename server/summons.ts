@@ -3,7 +3,7 @@ import {
   ALIGN_TAP_LIFT, ALIGN_TIME_MS, MORAL_ALIGN, MORAL_ALIGN_FAIL, PTS_ALIGN, MORAL_LECTURE_LATE, MORAL_LECTURE_ON_TIME,
   LECTURE_CUT_MS, LECTURE_MAX_TAPS_PER_S, LECTURE_MIN_MS, LECTURE_MS, LECTURE_TAPS_PER_CUT, LECTURE_TAPS_PER_POINT,
   PTS_SUMMON_ARRIVE, PTS_SUMMON_FIRST, PTS_SUMMON_LATE, SUMMON_ALL_CHANCE, SUMMON_CALL_MS, SUMMON_MIN_GAP_MIN,
-  SUMMON_WINDOW_MIN, TILE, TOKEN_TAP_COST, MUDANCINHA_EXTRA, NEGOTIATE_MS, NEGOTIATE_TAPS_FULL, NEGOTIATE_TAPS_HALF, PTS_CHANGE_ARRIVE,
+  SUMMON_WINDOW_MIN, TILE, TOKEN_TAP_COST, MUDANCINHA_EXTRA, NEGOTIATE_MS, NEGOTIATE_STUBBORN_CHANCE, NEGOTIATE_TAPS_FULL, NEGOTIATE_TAPS_HALF, PTS_CHANGE_ARRIVE,
 } from '../shared/constants';
 import { MAP, isInside, type Rect } from '../shared/map';
 import type { Mission, SummonKind } from '../shared/types';
@@ -123,7 +123,7 @@ export function tickSummons(
     }
     return;
   }
-  if (sm.kind === 'change') { tickChange(s, dtMs, emit); return; }
+  if (sm.kind === 'change') { tickChange(s, dtMs, rng, emit); return; }
   const called = sm.calledIds.map((id) => s.players.get(id)).filter((p): p is ServerPlayer => !!p);
   if (sm.phase === 'calling') {
     for (const p of called) {
@@ -179,7 +179,7 @@ export function startChange(s: ServerState, mission: Mission, text: string, emit
   emit.banner('🔁 Só uma mudancinha… Todo mundo na Diretoria!', `${text} (+${extra} em "${mission.title}")`);
 }
 
-function tickChange(s: ServerState, dtMs: number, emit: SummonEmit): void {
+function tickChange(s: ServerState, dtMs: number, rng: () => number, emit: SummonEmit): void {
   const sm = s.summon!;
   const neg = sm.negotiation!;
   const target = s.missions.find((x) => x.id === neg.missionId);
@@ -207,7 +207,7 @@ function tickChange(s: ServerState, dtMs: number, emit: SummonEmit): void {
     // Quem não foi não é punido: volta ao trabalho e fica fora da negociação.
     for (const p of pending) Object.assign(p, { freeWalk: false });
     sm.calledIds = [...sm.arrivedIds];
-    if (sm.arrivedIds.length === 0) { resolveChange(s, emit); return; }
+    if (sm.arrivedIds.length === 0) { resolveChange(s, rng, emit); return; }
     neg.full = NEGOTIATE_TAPS_FULL * sm.arrivedIds.length;
     neg.half = NEGOTIATE_TAPS_HALF * sm.arrivedIds.length;
     Object.assign(sm, { phase: 'negotiate', remainingMs: NEGOTIATE_MS });
@@ -215,15 +215,18 @@ function tickChange(s: ServerState, dtMs: number, emit: SummonEmit): void {
   }
   sm.remainingMs -= dtMs;
   const alive = sm.arrivedIds.some((id) => s.players.get(id)?.connected);
-  if (neg.meter >= neg.full || sm.remainingMs <= 0 || !alive) resolveChange(s, emit);
+  if (neg.meter >= neg.full || sm.remainingMs <= 0 || !alive) resolveChange(s, rng, emit);
 }
 
 /** Aplica o resultado na demanda (só se ainda estiver ativa) e encerra a convocação. */
-export function resolveChange(s: ServerState, emit: SummonEmit): void {
+export function resolveChange(s: ServerState, rng: () => number, emit: SummonEmit): void {
   const sm = s.summon!;
   const neg = sm.negotiation!;
   const nobody = sm.arrivedIds.length === 0;
-  const applied = !nobody && neg.meter >= neg.full ? 0 : !nobody && neg.meter >= neg.half ? Math.floor(neg.extra / 2) : neg.extra;
+  const wouldYield = !nobody && neg.meter >= neg.half;
+  // O Diretor pode ser irredutível: o sorteio só acontece quando a negociação teria adiantado.
+  const stubborn = wouldYield && rng() < NEGOTIATE_STUBBORN_CHANCE;
+  const applied = stubborn || !wouldYield ? neg.extra : neg.meter >= neg.full ? 0 : Math.floor(neg.extra / 2);
   const m = s.missions.find((x) => x.id === neg.missionId);
   if (m) {
     m.negotiating = false;
@@ -235,19 +238,21 @@ export function resolveChange(s: ServerState, emit: SummonEmit): void {
   }
   cancelSummon(s);
   const name = neg.missionTitle;
-  if (nobody) emit.banner('🔁 Só uma mudancinha…', `Ninguém foi negociar. O escopo de "${name}" cresceu sozinho (+${applied}).`);
+  if (stubborn) emit.banner('🧱 O Diretor não cedeu', `Irredutível: "${name}" cresce +${applied}. Ele agradece o esforço e o café.`);
+  else if (nobody) emit.banner('🔁 Só uma mudancinha…', `Ninguém foi negociar. O escopo de "${name}" cresceu sozinho (+${applied}).`);
   else if (applied === 0) emit.banner('🤝 Escopo negociado!', `A mudança foi cancelada: "${name}" fica como estava.`);
   else if (applied < neg.extra) emit.banner('🤝 Escopo reduzido', `Negociaram o possível: "${name}" cresce só +${applied}.`);
   else emit.banner('😬 Negociação fracassada', `O cliente não cedeu: "${name}" cresce +${applied}.`);
 }
 
-/** Toque em E na negociação: enche o medidor do time. Não gasta tokens. */
+/** Toque em E na negociação: enche o medidor do time e gasta 1 token (zerou: trava até recarregar). */
 export function negotiateTap(s: ServerState, playerId: string): void {
   const sm = s.summon;
   const p = s.players.get(playerId);
   if (sm?.kind !== 'change' || sm.phase !== 'negotiate' || !sm.negotiation || !p || !p.connected || !sm.arrivedIds.includes(p.id)) return;
   p.tapTimes = p.tapTimes.filter((t) => t > s.activeMs - 1000 && t <= s.activeMs);
   if (p.tapTimes.length >= LECTURE_MAX_TAPS_PER_S) return;
+  if (p.locked || !spendTokens(p, TOKEN_TAP_COST)) return;
   p.tapTimes.push(s.activeMs);
   sm.negotiation.meter++;
 }

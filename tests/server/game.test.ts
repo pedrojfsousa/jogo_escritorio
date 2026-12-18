@@ -997,8 +997,10 @@ describe('mudancinha na Diretoria no Game', () => {
   const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
   const toDir = (name: string) => g.move(name, { x: MAP.directorRoom.x + MAP.directorRoom.w / 2, y: MAP.directorRoom.y + MAP.directorRoom.h / 2, dir: 'up', moving: false });
   const demand = () => g.state.missions.find((m) => m.type === 'harvest')!;
+  let dice = 0.1; // 0.1 abre a mudancinha; para negociar sem o Diretor ser irredutível, suba para 0.99 depois do trigger
   beforeEach(() => {
-    g = new Game({ content, roomCode: 'vale', rng: () => 0.1, emit });
+    dice = 0.1;
+    g = new Game({ content, roomCode: 'vale', rng: () => dice, emit });
     join('A'); join('B'); begin();
     g.state.summonPlan = [];
   });
@@ -1016,6 +1018,7 @@ describe('mudancinha na Diretoria no Game', () => {
   });
   it('negociar pelo Game enche o medidor e a demanda fecha sem crescer', () => {
     const m = trigger();
+    dice = 0.99;
     const target = m.target;
     toDir('A'); toDir('B');
     g.tick(100);
@@ -1048,6 +1051,7 @@ describe('mudancinha na Diretoria no Game', () => {
   });
   it('fim do dia com a negociação em curso e o medidor cheio fecha a demanda', () => {
     const m = trigger();
+    dice = 0.99;
     toDir('A'); toDir('B');
     g.tick(100);
     const neg = g.state.summon!.negotiation!;
