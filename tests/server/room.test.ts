@@ -68,14 +68,12 @@ describe('joinPlayer', () => {
 });
 
 describe('disconnect e host', () => {
-  it('disconnectPlayer marca connected=false e holdingMeeting=false', () => {
+  it('disconnectPlayer marca connected=false', () => {
     const r = join('Ana', 's1');
     if (!r.ok) throw new Error();
     const p = s.players.get(r.playerId)!;
-    p.holdingMeeting = true;
     disconnectPlayer(s, 's1');
     expect(p.connected).toBe(false);
-    expect(p.holdingMeeting).toBe(false);
     expect(p.socketId).toBeNull();
     expect(connectedCount(s)).toBe(0);
   });

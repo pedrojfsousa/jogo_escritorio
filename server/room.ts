@@ -53,7 +53,7 @@ export function joinPlayer(s: ServerState, input: JoinInput, roomCode: string): 
   s.players.set(id, {
     id, name, avatar, x: MAP.spawn.x, y: MAP.spawn.y, dir: 'down', moving: false, connected: true,
     isHost: false, frozen: false, inventory: [], socketId: input.socketId, token, stats: emptyStats(),
-    emotesToday: 0, holdingMeeting: false, ...freshPlayerScore(),
+    emotesToday: 0, ...freshPlayerScore(),
   });
   onRejoin(s, s.players.get(id)!);
   ensureHost(s);
@@ -65,7 +65,6 @@ export function disconnectPlayer(s: ServerState, socketId: string): void {
   if (!p) return;
   p.connected = false;
   p.socketId = null;
-  p.holdingMeeting = false;
   p.moving = false;
   if (p.isHost) {
     p.isHost = false;

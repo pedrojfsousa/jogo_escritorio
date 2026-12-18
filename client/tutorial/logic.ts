@@ -17,8 +17,8 @@ export function dueTutorials(
     inicio: () => true,
     plantacao: () => s.plots.some((pl) => Math.hypot(pl.x - me.x, pl.y - me.y) <= INTERACT_RADIUS),
     tokens: () => !!p && p.tokens < p.tokensMax,
-    reuniao: () => s.missions.some((m) => m.type === 'meeting' && m.status === 'active') && isInside(MAP.meetingRoom, me.x, me.y),
-    convocacao: () => !!s.summon?.calledIds.includes(myId),
+    reuniao: () => s.summon?.kind === 'alignment' && s.summon.calledIds.includes(myId),
+    convocacao: () => s.summon?.kind === 'lecture' && s.summon.calledIds.includes(myId),
     mina: () => isInside(zoneRect('mina'), me.x, me.y),
     pantano: () => isInside(zoneRect('processos'), me.x, me.y),
   };
@@ -27,7 +27,6 @@ export function dueTutorials(
 
 const HOWTO: Record<string, { howTo: string; unit: string }> = {
   harvest: { howTo: 'Plante, regue e colha na Plantação (segure E nos canteiros)', unit: 'dashboards colhidos' },
-  meeting: { howTo: 'Juntem o time na Sala de Reunião e segurem E', unit: 'reunião' },
   clean: { howTo: 'Minere na Mina e acerte o defeito na Estação de Limpeza', unit: 'dados limpos' },
   'clean-harvest': { howTo: 'Regue um canteiro com dados limpos 💎 e colha', unit: 'dashboards com dados limpos' },
 };

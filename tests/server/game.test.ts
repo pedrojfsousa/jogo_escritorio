@@ -4,7 +4,7 @@ import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
 import { MAP } from '../../shared/map';
 import type { CleanCase, CleanResult, InterviewEnd, InterviewStart } from '../../shared/types';
-import { INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
+import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
@@ -135,7 +135,7 @@ describe('Game', () => {
     expect(emit.toast).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('plantada'));
   });
   it('socket desconhecido não quebra nada', () => {
-    expect(() => { g.move('x', { x: 1, y: 1, dir: 'up', moving: false }); g.interact('x', { kind: 'plot', id: 0 }); g.chat('x', 'oi'); g.host('x', 'pause'); g.meetingHold('x', true); }).not.toThrow();
+    expect(() => { g.move('x', { x: 1, y: 1, dir: 'up', moving: false }); g.interact('x', { kind: 'plot', id: 0 }); g.chat('x', 'oi'); g.host('x', 'pause'); }).not.toThrow();
   });
 });
 
@@ -220,7 +220,7 @@ describe('pontos e tokens nas ações', () => {
 describe('convocação no Game', () => {
   beforeEach(() => { join('A'); join('B'); g.start('A'); });
   it('pausa: Game.tick com paused não avança chamado nem palestra', () => {
-    g.state.summonPlan = [0];
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
     expect(g.snapshot().summon?.phase).toBe('calling');
     const rem = g.state.summon!.remainingMs;
@@ -229,7 +229,7 @@ describe('convocação no Game', () => {
     expect(g.state.summon!.remainingMs).toBe(rem);
   });
   it('lectureTap pelo socket conta na palestra', () => {
-    g.state.summonPlan = [0];
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
     for (const p of g.state.players.values()) Object.assign(p, { x: MAP.meetingRoom.x + 40, y: MAP.meetingRoom.y + 40 });
     g.tick(100);
@@ -238,11 +238,49 @@ describe('convocação no Game', () => {
     expect(g.snapshot().summon!.teamTaps).toBe(1);
   });
   it('fim do dia cancela a convocação', () => {
-    g.state.summonPlan = [0];
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
     g.host('A', 'skip-day');
     expect(g.state.summon).toBeNull();
     for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
+  });
+});
+
+describe('alinhamento no Game', () => {
+  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+  const toAlign = () => {
+    g.state.summonPlan = [{ minute: 0, kind: 'alignment' }];
+    g.tick(100);
+    for (const p of g.state.players.values()) Object.assign(p, { x: MAP.meetingRoom.x + 40, y: MAP.meetingRoom.y + 40 });
+    g.tick(100);
+  };
+  const myPiece = (name: string) => {
+    const id = [...g.state.players.values()].find((p) => p.name === name)!.id;
+    return g.snapshot().summon!.align!.pieces.find((x) => x.playerId === id)!;
+  };
+  it('alinhamento aparece no snapshot e alignTap sobe a peça', () => {
+    toAlign();
+    const sm = g.snapshot().summon!;
+    expect(sm).toMatchObject({ kind: 'alignment', phase: 'align' });
+    expect(sm.align!.pieces).toHaveLength(2);
+    const y0 = myPiece('A').y;
+    g.alignTap('A');
+    expect(myPiece('A').y).toBeCloseTo(y0 + ALIGN_TAP_LIFT);
+  });
+  it('alignTap pausado é ignorado', () => {
+    toAlign();
+    g.host('A', 'pause');
+    const y0 = myPiece('A').y;
+    g.alignTap('A');
+    expect(myPiece('A').y).toBe(y0);
+  });
+  it('fim do dia no meio do alinhamento descongela todos sem prêmio', () => {
+    toAlign();
+    const pts = [...g.state.players.values()].find((p) => p.name === 'A')!.points;
+    g.host('A', 'skip-day');
+    expect(g.state.summon).toBeNull();
+    for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
+    expect([...g.state.players.values()].find((p) => p.name === 'A')!.points).toBe(pts);
   });
 });
 
@@ -347,7 +385,7 @@ describe('mina no Game', () => {
   it('convocação durante a limpeza devolve os tokens, mantém o arquivo e libera a estação', () => {
     openClean('A');
     expect(me('A').tokens).toBe(TOKENS_BASE - 5);
-    g.state.summonPlan = [0];
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
     expect(g.state.summon).not.toBeNull();
     expect(g.state.cleaning).toBeNull();
@@ -478,7 +516,7 @@ describe('pântano no Game', () => {
     toNpc('A', 0);
     g.interact('A', { kind: 'npc', id: 0 });
     g.state.summon = {
-      phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
+      kind: 'lecture', align: null, onTimeIds: [], phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
       taps: {}, callText: 'c', texts: ['x'], lectureElapsedMs: 0,
     };
     g.tick(100);
@@ -518,7 +556,7 @@ describe('pântano no Game', () => {
     toBoard('A'); toBoard('B');
     handTo('A');
     g.state.summon = {
-      phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
+      kind: 'lecture', align: null, onTimeIds: [], phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
       taps: {}, callText: 'c', texts: ['x'], lectureElapsedMs: 0,
     };
     g.passPostits('A');

@@ -32,8 +32,10 @@ export function show(title: string, text: string): void {
 function renderSummon(s: Snapshot): void {
   if (s.phase !== 'day') banner.hidden = true;
   const sm = s.phase === 'day' ? s.summon : null;
-  summonBox.hidden = !sm;
-  if (!sm) return;
+  // No alinhamento em andamento, o painel central assume.
+  const aligning = sm?.kind === 'alignment' && sm.phase !== 'calling';
+  summonBox.hidden = !sm || aligning;
+  if (!sm || aligning) return;
   const secs = Math.ceil(sm.remainingMs / 1000);
   let html: string;
   if (sm.phase === 'calling') {
@@ -41,7 +43,8 @@ function renderSummon(s: Snapshot): void {
       const p = s.players.find((pl) => pl.id === id);
       return `<li>${sm.arrivedIds.includes(id) ? '✅' : '🏃'} ${esc(p?.name ?? '?')}</li>`;
     }).join('');
-    html = `<div class="summon-title">📣 Convocação: ${secs}s para chegar à sala</div><ul class="summon-list">${list}</ul>`;
+    const what = sm.kind === 'alignment' ? '🔔 Alinhamento' : '📣 Convocação';
+    html = `<div class="summon-title">${what}: ${secs}s para chegar à sala</div><ul class="summon-list">${list}</ul>`;
   } else {
     const me = myId();
     const patience = (sm.teamTaps % sm.tapsPerCut) / sm.tapsPerCut;

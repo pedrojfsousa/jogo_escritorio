@@ -60,12 +60,12 @@ export function resetToLobby(s: ServerState): void {
     if (!p.connected) { s.players.delete(id); continue; }
     Object.assign(p, {
       x: MAP.spawn.x, y: MAP.spawn.y, dir: 'down', moving: false, isHost: false, frozen: false,
-      inventory: [], stats: emptyStats(), emotesToday: 0, holdingMeeting: false, ...freshPlayerScore(),
+      inventory: [], stats: emptyStats(), emotesToday: 0, ...freshPlayerScore(),
     });
   }
   Object.assign(s, {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
-    plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, summon: null, meetingHeldMs: 0,
+    plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, summon: null,
     summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0, blocks: initialBlocks(), cleaning: null,
     process: null, usedProcesses: [],
   });

@@ -272,3 +272,42 @@ input.field {
 .phints-box { margin: 8px 0; text-align: left; }
 .phints { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
 .phints li { margin: 2px 0; }
+
+/* Reunião de Alinhamento */
+.align { width: min(560px, 96vw); text-align: center; pointer-events: none; }
+.a-head { font-size: 18px; font-weight: 800; display: flex; justify-content: center; gap: 12px; }
+.a-time { font-weight: 700; color: var(--bad); }
+.a-cols { display: flex; justify-content: center; gap: 14px; margin: 10px 0 6px; }
+.acol { width: 72px; display: flex; flex-direction: column; align-items: center; transition: transform .6s ease; }
+.atrack { position: relative; width: 56px; height: 190px; background: #efe6cf; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.acol.me .atrack { box-shadow: 0 0 0 3px var(--accent); }
+.aband { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--c) 25%, transparent); border-top: 2px dashed var(--c); border-bottom: 2px dashed var(--c); }
+.acol.in .aband { background: color-mix(in srgb, var(--good) 35%, transparent); }
+.apiece { position: absolute; left: 50%; width: 28px; height: 28px; margin-left: -14px; background: var(--c); border: 2px solid var(--ink); transition: bottom .1s linear, transform .6s ease, border-radius .6s; }
+.apiece.circle { border-radius: 50%; }
+.apiece.square { border-radius: 4px; }
+.apiece.diamond { transform: rotate(45deg) scale(.85); border-radius: 3px; }
+.apiece.pill { border-radius: 14px; width: 40px; margin-left: -20px; }
+.apiece.triangle { width: 0; height: 0; margin-left: -16px; background: none; border: none; border-left: 16px solid transparent; border-right: 16px solid transparent; border-bottom: 28px solid var(--c); }
+.aname { font-size: 12px; font-weight: 700; margin-top: 4px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a-label { font-weight: 700; margin-top: 4px; }
+.a-bar { width: 100%; }
+.a-bar > span { background: #9b59b6; transition: width .1s linear; }
+/* Alinhados: as peças saem das colunas e se juntam numa figura no meio. */
+.align.done .atrack { background: transparent; border-color: transparent; overflow: visible; }
+.align.done .aband { opacity: 0; }
+.align.done .acol.me .atrack { box-shadow: none; }
+.align.done .aname { opacity: 0; transition: opacity .4s; }
+.align.done .apiece { animation: fig 1.2s ease forwards; }
+.align.done[data-model="flower"] .acol { transform: translateX(calc((2 - var(--i)) * 30px)) rotate(calc(var(--i) * 72deg)); }
+.align.done[data-model="stairs"] .acol { transform: translateX(calc((2 - var(--i)) * 40px)) translateY(calc(var(--i) * -14px)); }
+.align.done[data-model="arch"] .acol { transform: translateX(calc((2 - var(--i)) * 34px)) translateY(calc((var(--i) - 2) * (var(--i) - 2) * 8px)); }
+@keyframes fig { to { bottom: 45%; transform: scale(1.6) rotate(20deg); } }
+.tstage .talign { position: absolute; left: 30px; top: 8px; display: flex; gap: 12px; }
+.tcol { position: relative; display: inline-block; width: 26px; height: 80px; background: #efe6cf; border: 2px solid var(--ink); border-radius: 5px; overflow: hidden; }
+.tband { position: absolute; left: 0; right: 0; height: 16px; background: rgba(43, 182, 115, .35); border-top: 1px dashed var(--good); border-bottom: 1px dashed var(--good); }
+.tpiece { position: absolute; left: 4px; width: 14px; height: 14px; border: 2px solid var(--ink); border-radius: 50%; animation: tbob 2.4s ease-in-out infinite; }
+.tpiece.p0 { background: #3f7fd9; --to: 52%; }
+.tpiece.p1 { background: #e0566b; --to: 30%; animation-delay: .3s; }
+.tpiece.p2 { background: #2bb673; --to: 66%; animation-delay: .6s; }
+@keyframes tbob { 0% { bottom: 0; } 50%, 85% { bottom: calc(var(--to) + 1px); } 100% { bottom: 0; } }

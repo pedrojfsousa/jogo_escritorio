@@ -1,6 +1,6 @@
 import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
-import type { CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonPublic } from '../shared/types';
+import type { CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
@@ -23,7 +23,7 @@ export interface ServerBlock { id: number; x: number; y: number; respawnMs: numb
 
 export interface Stats {
   plants: number; waterings: number; wateredOthers: number; harvests: number; withered: number;
-  cleared: number; meetings: number; emotes: number; chats: number;
+  cleared: number; alignments: number; emotes: number; chats: number;
   lectureTaps: number; lockouts: number; summonsFirst: number; summonsLate: number;
   blocksMined: number; cleansOk: number; dubiousUsed: number;
   interviews: number; fakesDiscarded: number; realsDiscarded: number;
@@ -35,7 +35,6 @@ export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints'> {
   token: string | null;
   stats: Stats;
   emotesToday: number;
-  holdingMeeting: boolean;
   idleMs: number;
   freeWalk: boolean;
   /** activeMs dos apertos recentes na palestra (limite por segundo). */
@@ -45,7 +44,12 @@ export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints'> {
   offlineMs: number;
 }
 
-export type ActiveSummon = Omit<SummonPublic, 'text'> & { callText: string; texts: string[]; lectureElapsedMs: number };
+export type ActiveSummon = Omit<SummonPublic, 'text'> & {
+  callText: string; texts: string[]; lectureElapsedMs: number;
+  /** Quem chegou antes do fim da chamada (arrivedIds também recebe os atrasados). */
+  onTimeIds: string[];
+};
+export interface PlannedSummon { minute: number; kind: SummonKind }
 
 export interface ServerState {
   phase: Phase;
@@ -60,9 +64,8 @@ export interface ServerState {
   entregas: number;
   moral: number;
   summon: ActiveSummon | null;
-  meetingHeldMs: number;
   /** Minutos do dia das convocações ainda por vir, em ordem crescente. */
-  summonPlan: number[];
+  summonPlan: PlannedSummon[];
   daily: Omit<DailySummary, 'remainingMs'> | null;
   ceremony: CeremonyResult | null;
   harvestsToday: number;
@@ -78,7 +81,7 @@ export interface ServerState {
 }
 
 export const emptyStats = (): Stats => ({
-  plants: 0, waterings: 0, wateredOthers: 0, harvests: 0, withered: 0, cleared: 0, meetings: 0, emotes: 0, chats: 0,
+  plants: 0, waterings: 0, wateredOthers: 0, harvests: 0, withered: 0, cleared: 0, alignments: 0, emotes: 0, chats: 0,
   lectureTaps: 0, lockouts: 0, summonsFirst: 0, summonsLate: 0, blocksMined: 0, cleansOk: 0, dubiousUsed: 0,
   interviews: 0, fakesDiscarded: 0, realsDiscarded: 0,
 });
@@ -98,7 +101,7 @@ export function createInitialState(): ServerState {
   return {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
-    summon: null, meetingHeldMs: 0, summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
+    summon: null, summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
     blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(),
   };
 }

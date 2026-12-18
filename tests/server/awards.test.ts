@@ -6,12 +6,12 @@ import { emptyStats, freshPlayerScore, type ServerPlayer, type Stats } from '../
 const content = loadContent();
 const mk = (name: string, stats: Partial<Stats> = {}): ServerPlayer => ({
   id: name, name, avatar: 0, x: 0, y: 0, dir: 'down', moving: false, connected: true, isHost: false, frozen: false,
-  inventory: [], socketId: null, token: null, stats: { ...emptyStats(), ...stats }, emotesToday: 0, holdingMeeting: false, ...freshPlayerScore(),
+  inventory: [], socketId: null, token: null, stats: { ...emptyStats(), ...stats }, emotesToday: 0, ...freshPlayerScore(),
 });
 
 describe('computeAwards', () => {
   it('cada um de 5 jogadores recebe exatamente um prêmio, sem títulos repetidos', () => {
-    const ps = [mk('A', { harvests: 5 }), mk('B', { harvests: 4, meetings: 2 }), mk('C', { chats: 9 }), mk('D'), mk('E')];
+    const ps = [mk('A', { harvests: 5 }), mk('B', { harvests: 4, alignments: 2 }), mk('C', { chats: 9 }), mk('D'), mk('E')];
     const aw = computeAwards(ps, content.awards, content.fallbackAwards);
     expect(aw).toHaveLength(5);
     expect(new Set(aw.map((a) => a.playerId)).size).toBe(5);

@@ -24,7 +24,7 @@ DEBUG_SPEED=60 npm run dev
 - ⛏️ **Minerar**: segure E num bloco da Mina (5 tokens, +1 ⭐) para ganhar um arquivo bruto 📄. A mochila leva até 3 arquivos.
 - 🧹 **Limpar**: na Estação de Limpeza, aperte E e descubra o defeito em 5 s (teclas 1–3). Acertou: 💎 dados limpos e +5 ⭐. Errou: ⚠️ dados duvidosos (dá para tentar de novo).
 - 💧 **Regar com dados**: regar um canteiro com dados limpos faz o dashboard crescer 2× e dá +5 ⭐ na colheita. Com dados duvidosos: +5 ⭐ na hora, mas sai um "Dashboard com número errado" e a Moral cai 3.
-- 📋 O quadro tem 3 missões por dia: colheita, reunião e uma da Mina.
+- 📋 O quadro tem 2 missões por dia: uma de colheita e uma da Mina.
 
 ## Pântano dos Processos
 
@@ -35,15 +35,22 @@ DEBUG_SPEED=60 npm run dev
 - ✅ **Validar**: com os 5 espaços cheios, o quadro diz quantas estão certas (espera de 5 s entre tentativas). Acertou tudo: +5 ⭐ por post-it colocado, +10 de Moral, "só uma mudancinha" cai para 10% no resto do dia e a daily ganha a manchete do processo.
 - Quem cai tem 30 s para voltar com a mão cheia; depois os post-its voltam para os personagens.
 
+## Reunião de Alinhamento
+
+- 🔔 Uma vez por dia, a qualquer hora (sempre a pelo menos 1 h de uma palestra), todo mundo é chamado para a Sala de Reunião. Limpeza e entrevista em andamento fecham e devolvem os tokens.
+- 15 s para chegar, como na convocação: quem chega a tempo ganha uma peça; quem atrasa perde pontos e fica de fora.
+- 🧩 Cada peça cai sozinha; cada E a faz subir (não gasta tokens). Com todas as peças nas suas faixas, a barra enche; uma fora, ela para.
+- ✅ Barra cheia (4 s somados) em até 30 s: +10 ⭐ para cada peça, +8 de Moral, +1 entrega e o desenho se forma. ❌ Acabou o tempo: −5 de Moral e "nova reunião marcada".
+
 ## Tutoriais e ajuda
 
-- Cada assunto (começo do dia, Plantação, Tokens, Reunião, Convocação, Mina, Pântano) mostra um mini tutorial animado **na primeira vez** que a pessoa o encontra. O cartão fica no canto e não trava o jogo.
+- Cada assunto (começo do dia, Plantação, Tokens, Reunião de Alinhamento, Convocação, Mina, Pântano) mostra um mini tutorial animado **na primeira vez** que a pessoa o encontra. O cartão fica no canto e não trava o jogo.
 - **H** abre a Ajuda a qualquer hora: todos os tutoriais e a legenda dos ícones. Passar o mouse sobre o HUD também explica cada ícone.
 - Cada pessoa vê cada tutorial uma vez (fica guardado no navegador). Para ver tudo de novo, apague `vale-tutorials-seen` do localStorage ou use outra janela anônima.
 
 ## Pontos e Tokens
 
-- ⭐ **Pontos individuais**: colher dá 10 (+ até 10 de bônus se for rápido), regar o canteiro de outra pessoa dá 3, limpar dá 2, concluir a reunião do quadro dá 5 para cada presente.
+- ⭐ **Pontos individuais**: colher dá 10 (+ até 10 de bônus se for rápido), regar o canteiro de outra pessoa dá 3, limpar dá 2, alinhar a reunião dá 10 para cada peça.
 - 🪙 **Tokens do Claude**: andar e agir gastam tokens; parado por 1 s, eles recarregam (mais rápido com a Moral do time alta). Zerou? Fica travado até encher de novo.
 - 🚀 **Upgrade de plano**: a cada 50 ⭐ a barra máxima cresce 20 tokens (de 100 até 200). Os tokens renovam toda manhã.
 - 📣 **Convocação surpresa**: 1 ou 2 vezes por dia o Diretor chama todos ou 2 a 3 sorteados. 15 s para chegar à sala: +10, o primeiro ganha +5, quem atrasa perde 5. Convocado anda de graça até chegar.
@@ -56,7 +63,8 @@ Todos os textos ficam em `content/`:
 
 | Arquivo | O que tem |
 |---|---|
-| `missions.json` | missões do quadro (colheita e reunião) e o texto da "mudancinha" |
+| `missions.json` | missões do quadro (colheita e Mina) e o texto da "mudancinha" |
+| `alignment.json` | Reunião de Alinhamento: falas da chamada (`callTexts`) e frases de quando alinha (`doneTexts`) |
 | `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |
 | `defects.json` | defeitos de dados sujos do minijogo (nome da opção + tabelinha de exemplo) |
 | `files.json` | nomes dos arquivos que saem da Mina |

@@ -116,12 +116,15 @@ describe('loadContent', () => {
 describe('validação do conteúdo', () => {
   function withBroken(file: string, data: unknown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
-    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json']) {
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json']) {
       fs.copyFileSync(path.join('content', f), path.join(dir, f));
     }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
     return dir;
   }
+  it('alignment.json sem doneTexts falha', () => {
+    expect(() => loadContent(withBroken('alignment.json', { callTexts: ['a'] }))).toThrow(/alignment\.json/);
+  });
   it('interview.json com menos de 8 frases falha', () => {
     expect(() => loadContent(withBroken('interview.json', ['a', 'b']))).toThrow(/interview\.json/);
   });
@@ -198,6 +201,10 @@ describe('validação do conteúdo', () => {
   });
   it('precisa existir ao menos uma missão de cada tipo', () => {
     const m = missions().filter((x: { type: string }) => x.type === 'harvest');
-    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*meeting/);
+    expect(() => loadContent(withBroken('missions.json', m))).toThrow(/missions\.json.*clean/);
+  });
+  it('missions.json com type "meeting" falha', () => {
+    const m = missions();
+    expect(() => loadContent(withBroken('missions.json', [...m, { ...m[0], id: 'x', type: 'meeting' }]))).toThrow(/missions\.json.*type/);
   });
 });

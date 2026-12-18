@@ -53,12 +53,12 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('move', guard('move', (p) => game.move(socket.id, p)));
     socket.on('start', guard('start', () => game.start(socket.id)));
     socket.on('interact', guard('interact', (p) => game.interact(socket.id, p)));
-    socket.on('meetingHold', guard('meetingHold', (h) => game.meetingHold(socket.id, h)));
     socket.on('chat', guard('chat', (t) => { const m = game.chat(socket.id, t); if (m) io.emit('chat', m); }));
     socket.on('emote', guard('emote', (i) => { const m = game.emote(socket.id, i); if (m) io.emit('emote', m); }));
     socket.on('host', guard('host', (a) => game.host(socket.id, a)));
     socket.on('cleanAnswer', guard('cleanAnswer', (c) => game.cleanAnswer(socket.id, c)));
     socket.on('passPostits', guard('passPostits', () => game.passPostits(socket.id)));
+    socket.on('alignTap', guard('alignTap', () => game.alignTap(socket.id)));
     socket.on('boardAction', guard('boardAction', (a) => game.boardAction(socket.id, a)));
     socket.on('interviewResult', guard('interviewResult', (w) => game.interviewResult(socket.id, w === true)));
     socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));

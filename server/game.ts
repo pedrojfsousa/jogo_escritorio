@@ -1,7 +1,7 @@
 import {
   INTERVIEW_GOAL, INTERVIEW_TIME_MS, MORAL_PROCESS_DONE, PROCESS_HEADLINE, PTS_DISCARD_FAKE, PTS_INTERVIEW, PTS_PROCESS_PER_POSTIT, TOKENS_INTERVIEW,
   MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
-  EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_MEETING, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
+  EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
 import type { BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, Snapshot } from '../shared/types';
@@ -10,14 +10,14 @@ import { advanceClock, minuteOfDay, resetToLobby, skipDay, startSession, type Cl
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
-import { addMoral, dealMissions, meetingStatus, onClean, onCleanHarvest, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
+import { addMoral, dealMissions, onClean, onCleanHarvest, onHarvest, tickMissions, type MissionEmit } from './missions';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
 import {
   INTERVIEW_LOST, boardAction, cancelInterviews, dealProcess, finishInterview, handOf, hintsOf, passPostits, processPublic,
   startInterview, tickInterviews, tickProcess,
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
-import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
+import { alignTap, cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
 
@@ -68,7 +68,7 @@ export class Game {
       s.summonPlan = [];
       this.cancelCleaning();
       this.cancelInterviewing();
-      for (const p of s.players.values()) { p.frozen = false; p.holdingMeeting = false; }
+      for (const p of s.players.values()) { p.frozen = false; }
       const headlines = this.content.headlines;
       s.daily = {
         day: s.day,
@@ -121,6 +121,11 @@ export class Game {
   lectureTap(socketId: string): void {
     const p = this.bySocket(socketId);
     if (p && this.state.phase === 'day' && !this.state.paused) lectureTap(this.state, p.id, this.summonEmit);
+  }
+
+  alignTap(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p && this.state.phase === 'day' && !this.state.paused) alignTap(this.state, p.id);
   }
 
   join(socketId: string, p: JoinPayload): JoinOutcome {
@@ -287,11 +292,6 @@ export class Game {
     this.emit.banner('🗂️ Processo mapeado!', PROCESS_HEADLINE);
   }
 
-  meetingHold(socketId: string, holding: boolean): void {
-    const p = this.bySocket(socketId);
-    if (p) setMeetingHold(this.state, p.id, !!holding);
-  }
-
   chat(socketId: string, text: string): { playerId: string; name: string; text: string } | null {
     const p = this.bySocket(socketId);
     const t = typeof text === 'string' ? text.trim().slice(0, 140) : '';
@@ -332,8 +332,8 @@ export class Game {
         addMoral(s, MORAL_WITHERED);
         this.emit.toast(null, '🥀 Um dashboard murchou e virou "Dashboard que ninguém abre"');
       });
-      tickMissions(s, dtMs, this.rng, this.missionEmit, (ids) => ids.forEach((id) => this.award(id, PTS_MEETING)));
-      tickSummons(s, dtMs, this.content.events, this.rng, this.summonEmit);
+      tickMissions(s, dtMs, this.rng, this.missionEmit);
+      tickSummons(s, dtMs, this.content.events, this.content.alignment, this.rng, this.summonEmit);
       if (s.cleaning && s.summon?.calledIds.includes(s.cleaning.playerId)) this.cancelCleaning();
       for (const id of s.summon?.calledIds ?? []) if (s.interviews.has(id)) this.cancelInterviewing(id);
       const timedOut = tickMine(s, dtMs, this.content.defects);
@@ -366,7 +366,8 @@ export class Game {
       moral: s.moral,
       summon: sm
         ? {
-            phase: sm.phase, calledIds: [...sm.calledIds], arrivedIds: [...sm.arrivedIds],
+            kind: sm.kind, phase: sm.phase, calledIds: [...sm.calledIds], arrivedIds: [...sm.arrivedIds],
+            align: sm.align ? { heldMs: sm.align.heldMs, pieces: sm.align.pieces.map((x) => ({ ...x })) } : null,
             remainingMs: Math.max(0, sm.remainingMs), title: sm.title, teamTaps: sm.teamTaps,
             tapsPerCut: sm.tapsPerCut, taps: { ...sm.taps },
             text: sm.phase === 'calling'
@@ -374,7 +375,6 @@ export class Game {
               : sm.texts[Math.floor(sm.lectureElapsedMs / 5000) % sm.texts.length] ?? '',
           }
         : null,
-      meeting: meetingStatus(s),
       blocks: s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y, ready: b.respawnMs <= 0 })),
       station: { busyBy: s.cleaning?.playerId ?? null },
       process: processPublic(s, this.content.npcs),

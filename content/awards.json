@@ -80,9 +80,9 @@
     },
     {
       "id": "alinhamento",
-      "title": "Mestre do Alinhamento",
-      "description": "Esteve em todas as reuniões. Alinhadíssimo(a).",
-      "stat": "meetings"
+      "title": "Alinhador(a) Oficial",
+      "description": "Alinhou a peça como quem alinha expectativas: na marra.",
+      "stat": "alignments"
     },
     {
       "id": "email",

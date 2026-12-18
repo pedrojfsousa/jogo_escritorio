@@ -28,7 +28,10 @@ export interface Content {
   npcs: NpcTemplate[];
   /** Frases de enrolação da entrevista (cobrinha). */
   interview: string[];
+  /** Falas da Reunião de Alinhamento. */
+  alignment: AlignmentTexts;
 }
+export interface AlignmentTexts { callTexts: string[]; doneTexts: string[] }
 
 function read(dir: string, file: string): unknown {
   const full = path.join(dir, file);
@@ -63,7 +66,7 @@ function texts(data: unknown, file: string): string[] {
 }
 
 const STATS = Object.keys(emptyStats());
-const MISSION_TYPES: MissionType[] = ['harvest', 'meeting', 'clean', 'clean-harvest'];
+const MISSION_TYPES: MissionType[] = ['harvest', 'clean', 'clean-harvest'];
 
 function missions(data: unknown): MissionTemplate[] {
   const F = 'missions.json';
@@ -85,7 +88,7 @@ function missions(data: unknown): MissionTemplate[] {
       deadlineMin: d as number, perPlayer: o.perPlayer as number | undefined, fromDay: o.fromDay as number | undefined,
     };
   });
-  for (const kind of ['harvest', 'meeting', 'clean'] as const) {
+  for (const kind of ['harvest', 'clean'] as const) {
     if (!out.some((m) => m.type === kind && (m.fromDay ?? 1) === 1)) fail(F, null, `precisa de pelo menos uma missão do tipo "${kind}" disponível no dia 1`);
   }
   return out;
@@ -181,6 +184,18 @@ function interviewPhrases(data: unknown): string[] {
   return out;
 }
 
+function alignmentTexts(data: unknown): AlignmentTexts {
+  const F = 'alignment.json';
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) fail(F, null, 'precisa ser um objeto { "callTexts": [...], "doneTexts": [...] }');
+  const o = data as Record<string, unknown>;
+  const list2 = (k: string) => {
+    const v = o[k];
+    if (!Array.isArray(v) || v.length === 0 || !v.every(isText)) fail(F, null, `campo "${k}" precisa ser uma lista de textos`);
+    return v as string[];
+  };
+  return { callTexts: list2('callTexts'), doneTexts: list2('doneTexts') };
+}
+
 export function loadContent(dir = 'content'): Content {
   const aw = awardsFile(read(dir, 'awards.json'));
   return {
@@ -195,5 +210,6 @@ export function loadContent(dir = 'content'): Content {
     processes: processes(read(dir, 'processes.json')),
     npcs: npcs(read(dir, 'npcs.json')),
     interview: interviewPhrases(read(dir, 'interview.json')),
+    alignment: alignmentTexts(read(dir, 'alignment.json')),
   };
 }

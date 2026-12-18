@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAG_DATA_MAX, BOARD_RADIUS, GROW_MS, HINTS_PER_PLAYER, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MEETING_HOLD_MS, MOVE_SEND_HZ, TILE } from '../../shared/constants';
+import { BAG_DATA_MAX, BOARD_RADIUS, GROW_MS, HINTS_PER_PLAYER, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MOVE_SEND_HZ, TILE } from '../../shared/constants';
 import { MAP, isInside, type Rect } from '../../shared/map';
 import type { Dir, Plot, PlotState, PlayerPublic, Snapshot } from '../../shared/types';
 import { latestSnapshot, myId, onSnapshot, socket } from '../net';
@@ -14,6 +14,7 @@ import { currentPrompt, initHud, setPrompt, toast } from '../ui/hud';
 import { initRanking } from '../ui/ranking';
 import { cleanOpen, initClean } from '../ui/clean';
 import { initInterview, interviewOpen } from '../ui/interview';
+import { initAlign } from '../ui/align';
 import { closeProcess, initProcess, openProcess, processOpen } from '../ui/process';
 import { checkTutorials, initTutorials } from '../ui/tutorial';
 import { initTutorialArt } from '../ui/tutorialScenes';
@@ -22,7 +23,6 @@ import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
   | { kind: 'plot'; id: number; state: PlotState }
-  | { kind: 'meeting' }
   | { kind: 'block'; id: number }
   | { kind: 'station' }
   | { kind: 'board' }
@@ -60,7 +60,6 @@ export class WorldScene extends Phaser.Scene {
   private ePressed = false; // toque no E (evento DOM, à prova de tecla "presa")
   private holdStart = 0;
   private holdTarget: string | null = null;
-  private holdingMeeting = false;
   private holdBar!: Phaser.GameObjects.Graphics;
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>();
   private speaker!: Phaser.GameObjects.Image;
@@ -103,8 +102,9 @@ export class WorldScene extends Phaser.Scene {
       const sm = this.snap?.summon;
       const id = myId();
       if (sm?.phase === 'lecture' && id && sm.arrivedIds.includes(id) && !this.snap?.paused) socket.emit('lectureTap');
+      if (sm?.phase === 'align' && id && sm.align?.pieces.some((x) => x.playerId === id) && !this.snap?.paused) socket.emit('alignTap');
     };
-    const onBlur = () => { kb.resetKeys(); this.holdTarget = null; this.setMeetingHold(false); };
+    const onBlur = () => { kb.resetKeys(); this.holdTarget = null; };
     window.addEventListener('keydown', onKey);
     window.addEventListener('blur', onBlur);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -124,6 +124,7 @@ export class WorldScene extends Phaser.Scene {
     initRanking();
     initClean();
     initInterview();
+    initAlign();
     initBoard();
     initProcess();
     initTutorialArt((k) => this.textures.getBase64(k));
@@ -320,7 +321,6 @@ export class WorldScene extends Phaser.Scene {
     const me = this.me;
     const s = this.snap;
     if (!me || !s || s.phase !== 'day') return null;
-    if (this.inMeetingRoom()) return { kind: 'meeting' };
     let best: Target = null;
     let bestD = INTERACT_RADIUS;
     s.plots.forEach((pl) => {
@@ -351,12 +351,6 @@ export class WorldScene extends Phaser.Scene {
     return null;
   }
 
-  private setMeetingHold(on: boolean) {
-    if (on === this.holdingMeeting) return;
-    this.holdingMeeting = on;
-    socket.emit('meetingHold', on);
-  }
-
   private updateInteraction(time: number) {
     this.holdBar.clear();
     const blocked = uiState.typing || !this.canInteract();
@@ -368,7 +362,7 @@ export class WorldScene extends Phaser.Scene {
     if (cleanOpen() || interviewOpen()) { setPrompt(null); return; }
 
     // Ajuda aberta: o mundo não reage ao E.
-    if (helpOpen()) { setPrompt(null); this.holdTarget = null; this.setMeetingHold(false); return; }
+    if (helpOpen()) { setPrompt(null); this.holdTarget = null; return; }
 
     // Quadro do Processo aberto: E fecha; sair de perto fecha.
     if (processOpen()) {
@@ -385,16 +379,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
 
-    // Reunião: segurar E dentro da sala.
-    const meeting = this.snap?.meeting;
-    const meetingActive = this.snap?.missions.some((m) => m.type === 'meeting' && m.status === 'active');
-    this.setMeetingHold(target?.kind === 'meeting' && eDown && !!meetingActive);
-    if (target?.kind === 'meeting' && meeting) {
-      setPrompt(meetingActive
-        ? `Segure E: Reunião (${meeting.present}/${meeting.required} presentes)`
-        : 'Nenhuma reunião marcada agora. Aproveite o silêncio.');
-      if (meeting.heldMs > 0) this.drawBar(this.me!.x, this.me!.y - 44, meeting.heldMs / MEETING_HOLD_MS, 0x9b59b6);
-    } else if (target?.kind === 'plot') {
+    if (target?.kind === 'plot') {
       const bag = this.myPublic()?.bag ?? [];
       const plot = this.snap?.plots[target.id];
       const data = bag.find((f) => f.kind === 'clean') ?? bag.find((f) => f.kind === 'dubious');

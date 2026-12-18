@@ -2,17 +2,15 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createInitialState, type ServerPlayer, type ServerState } from '../../server/state';
 import { joinPlayer, disconnectPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
-import { addMoral, dealMissions, meetingStatus, onClean, onCleanHarvest, onHarvest, setMeetingHold, tickMissions } from '../../server/missions';
+import { addMoral, dealMissions, onClean, onCleanHarvest, onHarvest, tickMissions } from '../../server/missions';
 import type { MissionTemplate } from '../../server/content';
-import { DAY_REAL_MS, MEETING_HOLD_MS } from '../../shared/constants';
-import { MAP } from '../../shared/map';
+import { DAY_REAL_MS } from '../../shared/constants';
 import type { Mission } from '../../shared/types';
 
 const templates: MissionTemplate[] = [
   { id: 'h1', type: 'harvest', title: 'H1', description: '', perPlayer: 2, deadlineMin: 1080, mudancinhaText: 'm' },
   { id: 'h2', type: 'harvest', title: 'H2', description: '', perPlayer: 1, deadlineMin: 900, mudancinhaText: 'm' },
   { id: 'h3', type: 'harvest', title: 'H3', description: '', perPlayer: 3, deadlineMin: 1080, mudancinhaText: 'm', fromDay: 3 },
-  { id: 'm1', type: 'meeting', title: 'M1', description: '', deadlineMin: 900, mudancinhaText: 'm' },
   { id: 'c1', type: 'clean', title: 'C1', description: '', perPlayer: 1, deadlineMin: 1080, mudancinhaText: 'm' },
   { id: 'ch1', type: 'clean-harvest', title: 'CH1', description: '', perPlayer: 1, deadlineMin: 1080, mudancinhaText: 'm', fromDay: 2 },
 ];
@@ -30,18 +28,13 @@ function players(n: number): ServerPlayer[] {
     return s.players.get(r.playerId)!;
   });
 }
-const toMeeting = (p: ServerPlayer) => {
-  p.x = MAP.meetingRoom.x + 40; p.y = MAP.meetingRoom.y + 40;
-  setMeetingHold(s, p.id, true);
-};
-
 beforeEach(() => { s = createInitialState(); startSession(s); emitted = []; });
 
 describe('dealMissions', () => {
-  it('dia 1 com 4 conectados → 1 harvest (target = perPlayer*4) + 1 meeting + 1 clean', () => {
+  it('dia 1 com 4 conectados → 1 harvest (target = perPlayer*4) + 1 clean', () => {
     players(4);
     dealMissions(s, templates, () => 0);
-    expect(s.missions.map((m) => m.type).sort()).toEqual(['clean', 'harvest', 'meeting']);
+    expect(s.missions.map((m) => m.type).sort()).toEqual(['clean', 'harvest']);
     expect(s.missions.find((m) => m.type === 'clean')!.target).toBe(4);
     expect(s.missions.find((m) => m.type === 'harvest')!.target).toBe(8);
   });
@@ -56,7 +49,7 @@ describe('dealMissions', () => {
     const kinds = new Set<string>();
     for (const r of [0, 0.3, 0.6, 0.99]) {
       dealMissions(s, templates, () => r);
-      expect(s.missions).toHaveLength(3);
+      expect(s.missions).toHaveLength(2);
       kinds.add(s.missions.find((x) => x.type === 'clean' || x.type === 'clean-harvest')!.type);
     }
     expect([...kinds].sort()).toEqual(['clean', 'clean-harvest']);
@@ -65,7 +58,7 @@ describe('dealMissions', () => {
     players(2);
     s.day = 3;
     dealMissions(s, templates, () => 0.5);
-    expect(s.missions).toHaveLength(3);
+    expect(s.missions).toHaveLength(2);
     expect(s.missions.filter((x) => x.type === 'harvest')).toHaveLength(1);
   });
   it('onClean e onCleanHarvest avançam só o próprio tipo', () => {
@@ -128,49 +121,6 @@ describe('harvest', () => {
   });
 });
 
-describe('reunião', () => {
-  it('com 2 conectados exige 2 e conclui após 5 s', () => {
-    const [a, b] = players(2);
-    dealMissions(s, [templates[0], templates[3]], () => 0);
-    toMeeting(a); toMeeting(b);
-    expect(meetingStatus(s)).toEqual({ present: 2, required: 2, heldMs: 0 });
-    tickMissions(s, MEETING_HOLD_MS, NO, emit);
-    expect(s.missions.find((m) => m.type === 'meeting')!.status).toBe('done');
-    expect(a.stats.meetings).toBe(1);
-    expect(b.stats.meetings).toBe(1);
-  });
-  it('se um solta aos 3 s, a contagem zera', () => {
-    const [a, b] = players(2);
-    dealMissions(s, [templates[0], templates[3]], () => 0);
-    toMeeting(a); toMeeting(b);
-    tickMissions(s, 3000, NO, emit);
-    setMeetingHold(s, b.id, false);
-    tickMissions(s, 100, NO, emit);
-    expect(s.meetingHeldMs).toBe(0);
-  });
-  it('com 5 conectados exige 3', () => {
-    const ps = players(5);
-    dealMissions(s, [templates[0], templates[3]], () => 0);
-    ps.slice(0, 3).forEach(toMeeting);
-    expect(meetingStatus(s).required).toBe(3);
-    tickMissions(s, MEETING_HOLD_MS, NO, emit);
-    expect(s.missions.find((m) => m.type === 'meeting')!.status).toBe('done');
-  });
-  it('jogador desconectado não conta', () => {
-    const [a, b, c] = players(3);
-    dealMissions(s, [templates[0], templates[3]], () => 0);
-    toMeeting(a); toMeeting(b); toMeeting(c);
-    disconnectPlayer(s, c.socketId!);
-    expect(meetingStatus(s).present).toBe(2);
-  });
-  it('segurar E fora da sala não conta', () => {
-    const [a] = players(1);
-    dealMissions(s, [templates[0], templates[3]], () => 0);
-    setMeetingHold(s, a.id, true);
-    expect(meetingStatus(s).present).toBe(0);
-  });
-});
-
 describe('prazo e moral', () => {
   it('prazo vencido marca failed e tira 10 de moral', () => {
     players(1);
@@ -185,19 +135,5 @@ describe('prazo e moral', () => {
     expect(s.moral).toBe(100);
     addMoral(s, -1000);
     expect(s.moral).toBe(0);
-  });
-});
-
-describe('onMeetingDone', () => {
-  it('chama com os presentes ao concluir; não chama na mudancinha', () => {
-    const [a, b] = players(2);
-    dealMissions(s, [templates[0], templates[3]], () => 0);
-    toMeeting(a); toMeeting(b);
-    const done: string[][] = [];
-    tickMissions(s, MEETING_HOLD_MS, YES, emit, (ids) => done.push(ids));
-    expect(done).toEqual([]);
-    toMeeting(a); toMeeting(b);
-    tickMissions(s, MEETING_HOLD_MS, YES, emit, (ids) => done.push(ids));
-    expect(done).toEqual([[a.id, b.id]]);
   });
 });

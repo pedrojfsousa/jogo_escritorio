@@ -15,11 +15,11 @@ export interface ClientToServer {
   move(p: MovePayload): void;
   start(): void;
   interact(p: InteractPayload): void;
-  meetingHold(holding: boolean): void;
   chat(text: string): void;
   emote(i: number): void;
   host(a: HostAction): void;
   lectureTap(): void;
+  alignTap(): void;
   cleanAnswer(choice: number): void;
   passPostits(): void;
   boardAction(a: BoardAction): void;
