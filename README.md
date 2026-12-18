@@ -21,7 +21,7 @@ DEBUG_SPEED=60 npm run dev
 
 ## Daily e regras da sprint
 
-- ⚙️ No lobby, em **Regras da sprint**, quem vai começar escolhe: quais áreas viram tarefas do time (📊 Plantação, 💎 Mina, 💻 Laboratório, 📝 Pântano, 🧩 Reunião), quantas tarefas individuais cada pessoa recebe por dia (0 a 3), quantas dailies tem a sprint (1 a 10) e quanto dura um dia (3 a 20 min). Padrão: as 5 áreas, 2 tarefas, 5 dailies, 10 min.
+- ⚙️ No lobby, em **Regras da sprint**, quem vai começar escolhe: quais áreas viram tarefas do time (📊 Plantação, 💎 Mina, 💻 Laboratório, 📝 Pântano, 🧩 Reunião), quantas tarefas individuais cada pessoa recebe por dia (0 a 3), quantas dailies tem a sprint (1 a 10) e quanto dura um dia (3 a 20 min) e quantas 🎲 surpresas por dia (0 a 12; 0 desliga). Padrão: as 5 áreas, 2 tarefas, 5 dailies, 10 min, 8 surpresas.
 - ☕ Todo dia começa na **Daily**, com o time sentado na Sala de Reunião: na primeira, o "Como funciona"; nas outras, o resumo de ontem. O expediente começa quando todos clicam **Bora!** (ou em 30 s).
 - 👥 **Tarefas do time**: uma por área marcada. Cumprida: +10 de Moral e +1 entrega. Perdida: −10. No Pântano é mapear o processo do dia; na Reunião, sair alinhado da reunião de alinhamento.
 - 🤫 **Tarefas individuais**: sorteadas para cada pessoa (entregar dashboards, acertar na Mina, entregar um app, arrancar uma previsão do Head de Dados) e só ela vê, acima da barra de baixo. Cumprida: +3 de Moral e +5 ⭐. Esquecida no fim do dia: −2 de Moral.
@@ -97,11 +97,12 @@ DEBUG_SPEED=60 npm run dev
 
 ## Surpresas no escritório
 
-- 🎲 No expediente, a cada **45 a 90 s** (a primeira vem entre 30 e 60 s depois de o dia começar) algo engraçado acontece com o personagem de **uma pessoa sorteada**: sai voando na cadeira, desmaia, "instala atualização 1 de 247", fica sem internet, escorrega na banana… O boneco faz a animação na tela de todo mundo, um emoji grande aparece em cima dele e a frase vai para o time inteiro. A pessoa fica parada de 2 a 6 s e volta a andar.
+- 🎲 No expediente, **até N vezes por dia** (N é uma regra do lobby, "🎲 Surpresas por dia": de 0 a 12, padrão 8; **0 desliga**) algo engraçado acontece com o personagem de **uma pessoa sorteada**: sai voando na cadeira, desmaia, "instala atualização 1 de 247", fica sem internet, escorrega na banana… O boneco faz a animação na tela de todo mundo, um emoji grande aparece em cima dele e a frase vai para o time inteiro. A pessoa fica parada de 2 a 6 s e volta a andar.
 - 🙅 **Nunca sorteia** quem está em jogo ou fila da Sala de Descompressão, no laboratório, em entrevista, em limpeza ou numa convocação; também não rola na Daily, no lobby nem com o jogo pausado.
 - 🎁 A maioria é **só diversão**. Algumas têm efeito leve: ☕ café (+20 🪙), 😴 soneca (+15 🪙), 🪟 atualização (−8 🪙, nunca abaixo de 1 e nunca trava) e 💰 ⭐ debaixo da mesa (+5 ⭐). A Moral nunca muda. Quem recebe o efeito vê um aviso só para si.
-- 👑 O host liga e desliga no **Menu do host** (P), no botão **🎲 Surpresas** (ligado por padrão). Desligar no meio deixa a surpresa atual terminar.
-- Os textos ficam em `content/surpresas.json` (o carregamento exige `{nome}` em cada frase, recusa número de 4 dígitos e valida os efeitos). Tempos e limites em `shared/constants.ts` (`MISHAP_*`).
+- ⏱️ As N surpresas se espalham pelo dia (dia de 10 min com 8: uma a cada ~65 s, com sorteio; nunca menos de 10 s entre duas). Se na hora ninguém pode receber, a surpresa é adiada; se o dia acabar antes, o total fica abaixo de N.
+- 👑 O host também liga e desliga no **Menu do host** (P), no botão **🎲 Surpresas** (ligado por padrão), sem mudar o número. Desligar no meio deixa a surpresa atual terminar.
+- Os textos ficam em `content/surpresas.json` (o carregamento exige `{nome}` em cada frase, recusa número de 4 dígitos e valida os efeitos). Tempos e limites em `shared/constants.ts` (`MISHAP_*`, `SURPRISES_*`).
 
 ## Tutoriais e ajuda
 

@@ -149,6 +149,7 @@ export const LAKE_ASK_COST = 2, LAKE_COOLDOWN_MS = 3000, LAKE_APPEAR_TILES = 4;
 /** Surpresas no escritório: algo engraçado acontece com o personagem de alguém. */
 export const MISHAP_ANIMS = ['fly', 'faint', 'progress', 'grey', 'spin', 'vibrate', 'shrink', 'mute', 'look'] as const;
 export type MishapAnim = typeof MISHAP_ANIMS[number];
-export const MISHAP_GAP_MIN_MS = 45000, MISHAP_GAP_MAX_MS = 90000, MISHAP_FIRST_MIN_MS = 30000, MISHAP_FIRST_MAX_MS = 60000;
+/** Surpresas por dia (regra do lobby; 0 desliga) e o menor intervalo entre duas, em dias curtos com muitas. */
+export const SURPRISES_DEFAULT = 8, SURPRISES_MAX = 12, MISHAP_MIN_GAP_MS = 10000;
 export const MISHAP_MIN_MS = 2000, MISHAP_MAX_MS = 6000, MISHAP_RETRY_MS = 5000;
 export const MISHAP_TOKENS_MIN = -15, MISHAP_TOKENS_MAX = 25, MISHAP_POINTS_MAX = 10, MISHAP_WEIGHT_MAX = 5;
