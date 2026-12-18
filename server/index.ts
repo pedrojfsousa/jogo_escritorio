@@ -36,6 +36,9 @@ export function createApp(opts: AppOptions = {}) {
       cleanResult: (playerId, r) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('cleanResult', r); },
       interviewStart: (playerId, i) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('interviewStart', i); },
       interviewEnd: (playerId, e) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('interviewEnd', e); },
+      labRaceStart: (playerId, r) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('labRaceStart', r); },
+      labBoxResult: (playerId, b) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('labBoxResult', b); },
+      labRaceEnd: (playerId) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('labRaceEnd'); },
     },
   });
 
@@ -61,6 +64,10 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('alignTap', guard('alignTap', () => game.alignTap(socket.id)));
     socket.on('boardAction', guard('boardAction', (a) => game.boardAction(socket.id, a)));
     socket.on('interviewResult', guard('interviewResult', (w) => game.interviewResult(socket.id, w === true)));
+    socket.on('labBox', guard('labBox', () => game.labBox(socket.id)));
+    socket.on('labRaceEnd', guard('labRaceEnd', () => game.labRaceEnd(socket.id)));
+    socket.on('labAction', guard('labAction', (a) => game.labAction(socket.id, a)));
+    socket.on('labLeave', guard('labLeave', () => game.labLeave(socket.id)));
     socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));
     socket.on('disconnect', guard('disconnect', () => game.disconnect(socket.id)));
   });

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, DAYS, NPC_COUNT, PROCESS_FAKES, PROCESS_STEPS } from '../shared/constants';
+import { LAB_FAKES, LAB_MIN_REQUESTS, LAB_SLOTS, CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, DAYS, NPC_COUNT, PROCESS_FAKES, PROCESS_STEPS } from '../shared/constants';
 import type { MissionType } from '../shared/types';
 import { emptyStats, type Stats } from './state';
 
@@ -30,8 +30,14 @@ export interface Content {
   interview: string[];
   /** Falas da Reunião de Alinhamento. */
   alignment: AlignmentTexts;
+  /** Pedidos e respostas do Laboratório de Vibecoding. */
+  prompts: Prompts;
 }
 export interface AlignmentTexts { callTexts: string[]; doneTexts: string[] }
+/** phrases: 5 frases na ordem certa (Persona, Pedido, Detalhe, Exigência, Reclamação final); fakes: 2 intrusas. */
+export interface PromptRequest { id: string; title: string; phrases: string[]; fakes: string[] }
+export interface PromptReplies { low: string[]; mid: string[]; high: string[]; win: string[]; giveUp: string[] }
+export interface Prompts { requests: PromptRequest[]; replies: PromptReplies }
 
 function read(dir: string, file: string): unknown {
   const full = path.join(dir, file);
@@ -66,7 +72,7 @@ function texts(data: unknown, file: string): string[] {
 }
 
 const STATS = Object.keys(emptyStats());
-const MISSION_TYPES: MissionType[] = ['harvest', 'clean', 'clean-harvest'];
+const MISSION_TYPES: MissionType[] = ['harvest', 'clean', 'clean-harvest', 'vibe'];
 
 function missions(data: unknown): MissionTemplate[] {
   const F = 'missions.json';
@@ -196,6 +202,31 @@ function alignmentTexts(data: unknown): AlignmentTexts {
   return { callTexts: list2('callTexts'), doneTexts: list2('doneTexts') };
 }
 
+function prompts(data: unknown): Prompts {
+  const F = 'prompts.json';
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) fail(F, null, 'precisa ser um objeto { "requests": [...], "replies": {...} }');
+  const o = data as Obj;
+  const requests = list(o.requests, F).map((v, i): PromptRequest => {
+    const r = obj(v, F, i);
+    const ph = r.phrases, fk = r.fakes;
+    if (!Array.isArray(ph) || ph.length !== LAB_SLOTS || !ph.every(isText)) fail(F, i, `campo "phrases" precisa ter exatamente ${LAB_SLOTS} frases`);
+    if (!Array.isArray(fk) || fk.length !== LAB_FAKES || !fk.every(isText)) fail(F, i, `campo "fakes" precisa ter exatamente ${LAB_FAKES} frases`);
+    const all = [...(ph as string[]), ...(fk as string[])];
+    if (new Set(all.map((x) => x.trim())).size !== all.length) fail(F, i, 'as frases do pedido não podem se repetir');
+    return { id: text(r, 'id', F, i), title: text(r, 'title', F, i), phrases: ph as string[], fakes: fk as string[] };
+  });
+  if (requests.length < LAB_MIN_REQUESTS) fail(F, null, `precisa de pelo menos ${LAB_MIN_REQUESTS} pedidos`);
+  if (new Set(requests.map((r) => r.id)).size !== requests.length) fail(F, null, 'os "id" dos pedidos precisam ser diferentes');
+  if (typeof o.replies !== 'object' || o.replies === null || Array.isArray(o.replies)) fail(F, null, 'campo "replies" precisa ser um objeto');
+  const rp = o.replies as Obj;
+  const one = (k: string) => {
+    const v = rp[k];
+    if (!Array.isArray(v) || v.length === 0 || !v.every(isText)) fail(F, null, `campo "replies.${k}" precisa ser uma lista de textos`);
+    return v as string[];
+  };
+  return { requests, replies: { low: one('low'), mid: one('mid'), high: one('high'), win: one('win'), giveUp: one('giveUp') } };
+}
+
 export function loadContent(dir = 'content'): Content {
   const aw = awardsFile(read(dir, 'awards.json'));
   return {
@@ -211,5 +242,6 @@ export function loadContent(dir = 'content'): Content {
     npcs: npcs(read(dir, 'npcs.json')),
     interview: interviewPhrases(read(dir, 'interview.json')),
     alignment: alignmentTexts(read(dir, 'alignment.json')),
+    prompts: prompts(read(dir, 'prompts.json')),
   };
 }

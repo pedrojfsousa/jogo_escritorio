@@ -8,8 +8,8 @@ it('mapa tem 10 canteiros dentro da zona dashboards', () => {
   MAP.plots.forEach((p) => expect(isInside(z.rect, p.x, p.y)).toBe(true));
 });
 
-it('dashboards, central, mina e processos estão abertas', () => {
-  expect(MAP.zones.filter((z) => z.open).map((z) => z.id).sort()).toEqual(['central', 'dashboards', 'mina', 'processos']);
+it('dashboards, central, mina, processos e vibecoding estão abertas', () => {
+  expect(MAP.zones.filter((z) => z.open).map((z) => z.id).sort()).toEqual(['central', 'dashboards', 'mina', 'processos', 'vibecoding']);
   expect(MAP.zones.find((z) => z.id === 'mina')!.sign).toBeUndefined();
 });
 
@@ -67,4 +67,21 @@ it('cada personagem a mais de BOARD_RADIUS do quadro', () => {
 it('boca do pântano (13,23) não colide; (13,26) colide', () => {
   expect(collides(13.5 * TILE, 23.5 * TILE, 8)).toBe(false);
   expect(collides(13.5 * TILE, 26.5 * TILE, 8)).toBe(true);
+});
+
+it('Laboratório aberto, sem placa, com passagem em (26,7)', () => {
+  const z = MAP.zones.find((z) => z.id === 'vibecoding')!;
+  expect(z.open).toBe(true);
+  expect(z.sign).toBeUndefined();
+  expect(collides(26.5 * TILE, 7.5 * TILE, 8)).toBe(false);
+  expect(collides(26.5 * TILE, 4.5 * TILE, 8)).toBe(true);
+});
+
+it('3 terminais dentro do Laboratório, sem colidir', () => {
+  const z = MAP.zones.find((z) => z.id === 'vibecoding')!;
+  expect(MAP.labTerminals).toHaveLength(3);
+  for (const p of MAP.labTerminals) {
+    expect(isInside(z.rect, p.x, p.y)).toBe(true);
+    expect(collides(p.x, p.y + TILE, 12)).toBe(false);
+  }
 });

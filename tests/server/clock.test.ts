@@ -116,7 +116,7 @@ describe('loadContent', () => {
 describe('validação do conteúdo', () => {
   function withBroken(file: string, data: unknown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
-    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json']) {
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json', 'prompts.json']) {
       fs.copyFileSync(path.join('content', f), path.join(dir, f));
     }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
@@ -124,6 +124,23 @@ describe('validação do conteúdo', () => {
   }
   it('alignment.json sem doneTexts falha', () => {
     expect(() => loadContent(withBroken('alignment.json', { callTexts: ['a'] }))).toThrow(/alignment\.json/);
+  });
+  const prompts = () => JSON.parse(fs.readFileSync('content/prompts.json', 'utf8'));
+  it('prompts.json com pedido de 4 frases falha', () => {
+    const p = prompts(); p.requests[0].phrases = p.requests[0].phrases.slice(0, 4);
+    expect(() => loadContent(withBroken('prompts.json', p))).toThrow(/prompts\.json/);
+  });
+  it('prompts.json sem replies.giveUp falha', () => {
+    const p = prompts(); delete p.replies.giveUp;
+    expect(() => loadContent(withBroken('prompts.json', p))).toThrow(/prompts\.json/);
+  });
+  it('prompts.json com só 2 pedidos falha', () => {
+    const p = prompts(); p.requests = p.requests.slice(0, 2);
+    expect(() => loadContent(withBroken('prompts.json', p))).toThrow(/prompts\.json/);
+  });
+  it('prompts.json com frase repetida no pedido falha', () => {
+    const p = prompts(); p.requests[0].fakes[0] = p.requests[0].phrases[0];
+    expect(() => loadContent(withBroken('prompts.json', p))).toThrow(/prompts\.json/);
   });
   it('interview.json com menos de 8 frases falha', () => {
     expect(() => loadContent(withBroken('interview.json', ['a', 'b']))).toThrow(/interview\.json/);

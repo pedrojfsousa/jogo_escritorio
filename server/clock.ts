@@ -1,6 +1,6 @@
 import { DAILY_MS, DAY_END_MIN, DAY_REAL_MS, DAY_START_MIN, DAYS, MORAL_START } from '../shared/constants';
 import { MAP } from '../shared/map';
-import { emptyStats, freshPlayerScore, initialPlots, type ServerState, initialBlocks } from './state';
+import { emptyLab, emptyStats, freshPlayerScore, initialPlots, type ServerState, initialBlocks } from './state';
 
 export interface ClockHooks {
   onDayEnd(s: ServerState): void;
@@ -67,6 +67,6 @@ export function resetToLobby(s: ServerState): void {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START, summon: null,
     summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0, blocks: initialBlocks(), cleaning: null,
-    process: null, usedProcesses: [],
+    process: null, usedProcesses: [], lab: emptyLab(),
   });
 }

@@ -102,3 +102,12 @@ export const HINTS_PER_PLAYER = 2;
 export const BOARD_RADIUS = 80; // px; o quadro é maior que um canteiro
 export const ASIDE_CHANCE = 0.3;
 export const PROCESS_HEADLINE = 'Processo mapeado com sucesso: ninguém o segue';
+
+// Laboratório de Vibecoding
+export const LAB_RACE_COST = 10, LAB_RACE_MS = 30_000, LAB_BUG_PENALTY_MS = 3_000;
+export const LAB_BOX_TOKENS = 15, LAB_BOX_POINTS = 3, LAB_BOX_TIME_MS = 5_000, LAB_ALL_REVEALED_PTS = 5;
+export const LAB_SEND_COST = 5, LAB_MAX_SENDS = 6;
+export const LAB_PTS_BY_TRY = [30, 25, 20, 15, 10, 5];
+export const LAB_BOX_GAP_MS = 400, LAB_MAX_BOXES = 40, LAB_RACE_GRACE_MS = 2_000, LAB_TIME_BOX_MAX = 6;
+export const LAB_BOX_WEIGHTS = { phrase: 55, tokens: 15, points: 15, time: 15 } as const;
+export const LAB_SLOTS = 5, LAB_FAKES = 2, LAB_MIN_REQUESTS = 3;

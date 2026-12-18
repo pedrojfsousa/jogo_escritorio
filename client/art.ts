@@ -159,6 +159,15 @@ export function generateTextures(scene: Phaser.Scene): void {
   });
   make(scene, 'glow-clean', 32, 32, (g) => { g.lineStyle(2, 0x5ab3e8, 0.9); g.strokeRoundedRect(1, 1, 30, 30, 6); px(g, 0x5ab3e8, 26, 2, 4, 4); });
   make(scene, 'glow-dubious', 32, 32, (g) => { g.lineStyle(2, 0xf2c94c, 0.9); g.strokeRoundedRect(1, 1, 30, 30, 6); px(g, 0xf2c94c, 26, 2, 4, 4); });
+  // Laboratório de Vibecoding
+  make(scene, 'lab-floor', 32, 32, (g) => { px(g, 0x2a2f3a, 0, 0, 32, 32); px(g, 0x323846, 0, 0, 16, 16); px(g, 0x323846, 16, 16, 16, 16); px(g, 0x3fd28b, 0, 31, 32, 1, 0.25); });
+  make(scene, 'lab-terminal', 40, 44, (g) => {
+    px(g, 0x000000, 4, 40, 32, 4, 0.25);
+    px(g, 0x4a4f5c, 6, 28, 28, 12); px(g, 0x5d6372, 6, 28, 28, 2);
+    px(g, 0x1e2129, 2, 2, 36, 26); px(g, 0x0e3b24, 5, 5, 30, 20);
+    px(g, 0x3fd28b, 8, 8, 14, 2); px(g, 0x3fd28b, 8, 12, 20, 2); px(g, 0x3fd28b, 8, 16, 10, 2); px(g, 0xf2c94c, 20, 16, 4, 2);
+    px(g, 0x8a90a0, 12, 32, 16, 3);
+  });
   // Pântano dos Processos
   make(scene, 'swamp-floor', 32, 32, (g) => { px(g, 0x3d5a3a, 0, 0, 32, 32); specks(g, 0x2f4a2d, 7, 14); specks(g, 0x557a4f, 13, 8); px(g, 0x4b6f6a, 6, 20, 10, 3, 0.6); });
   make(scene, 'process-board', 64, 48, (g) => {

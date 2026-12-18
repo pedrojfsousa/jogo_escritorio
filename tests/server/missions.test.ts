@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createInitialState, type ServerPlayer, type ServerState } from '../../server/state';
 import { joinPlayer, disconnectPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
-import { addMoral, dealMissions, onClean, onCleanHarvest, onHarvest, tickMissions } from '../../server/missions';
+import { addMoral, dealMissions, onClean, onCleanHarvest, onHarvest, onVibe, tickMissions } from '../../server/missions';
 import type { MissionTemplate } from '../../server/content';
 import { DAY_REAL_MS } from '../../shared/constants';
 import type { Mission } from '../../shared/types';
@@ -13,6 +13,7 @@ const templates: MissionTemplate[] = [
   { id: 'h3', type: 'harvest', title: 'H3', description: '', perPlayer: 3, deadlineMin: 1080, mudancinhaText: 'm', fromDay: 3 },
   { id: 'c1', type: 'clean', title: 'C1', description: '', perPlayer: 1, deadlineMin: 1080, mudancinhaText: 'm' },
   { id: 'ch1', type: 'clean-harvest', title: 'CH1', description: '', perPlayer: 1, deadlineMin: 1080, mudancinhaText: 'm', fromDay: 2 },
+  { id: 'v1', type: 'vibe', title: 'V1', description: '', perPlayer: 0.6, deadlineMin: 1080, mudancinhaText: 'm' },
 ];
 const NO = () => 0.99; // nunca mudancinha
 const YES = () => 0.1; // sempre mudancinha
@@ -34,7 +35,7 @@ describe('dealMissions', () => {
   it('dia 1 com 4 conectados → 1 harvest (target = perPlayer*4) + 1 clean', () => {
     players(4);
     dealMissions(s, templates, () => 0);
-    expect(s.missions.map((m) => m.type).sort()).toEqual(['clean', 'harvest']);
+    expect(s.missions.map((m) => m.type).sort()).toEqual(['clean', 'harvest', 'vibe']);
     expect(s.missions.find((m) => m.type === 'clean')!.target).toBe(4);
     expect(s.missions.find((m) => m.type === 'harvest')!.target).toBe(8);
   });
@@ -49,7 +50,7 @@ describe('dealMissions', () => {
     const kinds = new Set<string>();
     for (const r of [0, 0.3, 0.6, 0.99]) {
       dealMissions(s, templates, () => r);
-      expect(s.missions).toHaveLength(2);
+      expect(s.missions).toHaveLength(3);
       kinds.add(s.missions.find((x) => x.type === 'clean' || x.type === 'clean-harvest')!.type);
     }
     expect([...kinds].sort()).toEqual(['clean', 'clean-harvest']);
@@ -58,7 +59,7 @@ describe('dealMissions', () => {
     players(2);
     s.day = 3;
     dealMissions(s, templates, () => 0.5);
-    expect(s.missions).toHaveLength(2);
+    expect(s.missions).toHaveLength(3);
     expect(s.missions.filter((x) => x.type === 'harvest')).toHaveLength(1);
   });
   it('onClean e onCleanHarvest avançam só o próprio tipo', () => {
@@ -135,5 +136,62 @@ describe('prazo e moral', () => {
     expect(s.moral).toBe(100);
     addMoral(s, -1000);
     expect(s.moral).toBe(0);
+  });
+});
+
+describe('missão do Laboratório (vibe)', () => {
+  it('quadro tem 3 missões: colheita, Mina e Laboratório', () => {
+    players(3);
+    dealMissions(s, templates, () => 0);
+    expect(s.missions.map((m) => m.type).sort()).toEqual(['clean', 'harvest', 'vibe']);
+  });
+  it('alvo da vibe com perPlayer 0.6 e 5 conectados é 3', () => {
+    players(5);
+    dealMissions(s, templates, () => 0);
+    expect(s.missions.find((m) => m.type === 'vibe')!.target).toBe(3);
+  });
+  it('alvo da vibe nunca passa dos conectados (perPlayer 2, 2 conectados → 2)', () => {
+    players(2);
+    dealMissions(s, [templates[0], templates[3], { ...templates[5], perPlayer: 2 }], () => 0);
+    expect(s.missions.find((m) => m.type === 'vibe')!.target).toBe(2);
+  });
+  it('alvo da vibe é pelo menos 1', () => {
+    players(1);
+    dealMissions(s, [templates[0], templates[3], { ...templates[5], perPlayer: 0.1 }], () => 0);
+    expect(s.missions.find((m) => m.type === 'vibe')!.target).toBe(1);
+  });
+  it('mudancinha da vibe não passa dos conectados', () => {
+    players(2);
+    dealMissions(s, [templates[0], templates[3], { ...templates[5], perPlayer: 1 }], () => 0);
+    const v = s.missions.find((m) => m.type === 'vibe')!;
+    v.progress = v.target;
+    tickMissions(s, 100, YES, emit);
+    expect(v.target).toBe(2);
+  });
+  it('mudancinha da vibe não acontece quando todos os conectados já fizeram o Laboratório', () => {
+    const ps = players(5);
+    dealMissions(s, templates, () => 0);
+    const v = s.missions.find((m) => m.type === 'vibe')!;
+    v.progress = v.target;
+    for (const p of ps) s.lab.runs.set(p.id, { stage: 'done' } as never);
+    tickMissions(s, 100, YES, emit);
+    expect(v.target).toBe(3);
+    expect(v.status).toBe('done');
+  });
+  it('mudancinha da vibe acontece se alguém ainda pode entregar', () => {
+    const ps = players(5);
+    dealMissions(s, templates, () => 0);
+    const v = s.missions.find((m) => m.type === 'vibe')!;
+    v.progress = v.target;
+    for (const p of ps.slice(0, 4)) s.lab.runs.set(p.id, { stage: 'done' } as never);
+    tickMissions(s, 100, YES, emit);
+    expect(v.target).toBe(4);
+  });
+  it('onVibe soma progresso só na missão vibe', () => {
+    players(2);
+    dealMissions(s, templates, () => 0);
+    onVibe(s);
+    expect(s.missions.find((m) => m.type === 'vibe')!.progress).toBe(1);
+    expect(s.missions.filter((m) => m.type !== 'vibe').every((m) => m.progress === 0)).toBe(true);
   });
 });

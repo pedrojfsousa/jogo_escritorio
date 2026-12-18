@@ -1,6 +1,6 @@
 import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
-import type { CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
+import type { LabColor, CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
@@ -19,6 +19,20 @@ export interface ActiveProcess {
   hints: Record<string, string[]>;
 }
 export interface ActiveInterview { npcId: number; elapsedMs: number }
+/** order 0..4 frase verdadeira (lugar certo); -1 intrusa. Nunca sai do servidor. */
+export interface LabCardServer { id: number; text: string; order: number; revealed: boolean }
+export interface LabRun {
+  requestId: string; title: string;
+  cards: LabCardServer[];
+  /** ids na ordem em que as caixas de frase revelam (embaralhada). */
+  revealQueue: number[];
+  stage: 'race' | 'build' | 'done';
+  race: { elapsedMs: number; deadlineMs: number; boxes: number; timeBoxes: number; lastBoxAt: number } | null;
+  slots: (number | null)[]; sends: number; colors: LabColor[] | null; reply: string | null; won: boolean | null;
+}
+/** history: pedidos que cada pessoa já recebeu na sessão (não repetir enquanto houver inéditos para ela). */
+export interface LabState { runs: Map<string, LabRun>; terminals: (string | null)[]; usedToday: string[]; history: Record<string, string[]> }
+export const emptyLab = (): LabState => ({ runs: new Map(), terminals: MAP.labTerminals.map(() => null), usedToday: [], history: {} });
 export interface ServerBlock { id: number; x: number; y: number; respawnMs: number }
 
 export interface Stats {
@@ -27,10 +41,11 @@ export interface Stats {
   lectureTaps: number; lockouts: number; summonsFirst: number; summonsLate: number;
   blocksMined: number; cleansOk: number; dubiousUsed: number;
   interviews: number; fakesDiscarded: number; realsDiscarded: number;
+  apps: number; chamados: number;
 }
 
 /** A mão de post-its não fica no jogador: vem de ServerState.process (handOf). */
-export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints'> {
+export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints' | 'lab'> {
   socketId: string | null;
   token: string | null;
   stats: Stats;
@@ -78,12 +93,14 @@ export interface ServerState {
   interviews: Map<string, ActiveInterview>;
   /** Processos já sorteados nesta sessão (não repetir enquanto houver inéditos). */
   usedProcesses: string[];
+  /** Laboratório de Vibecoding: desafio do dia de cada pessoa e terminais ocupados. */
+  lab: LabState;
 }
 
 export const emptyStats = (): Stats => ({
   plants: 0, waterings: 0, wateredOthers: 0, harvests: 0, withered: 0, cleared: 0, alignments: 0, emotes: 0, chats: 0,
   lectureTaps: 0, lockouts: 0, summonsFirst: 0, summonsLate: 0, blocksMined: 0, cleansOk: 0, dubiousUsed: 0,
-  interviews: 0, fakesDiscarded: 0, realsDiscarded: 0,
+  interviews: 0, fakesDiscarded: 0, realsDiscarded: 0, apps: 0, chamados: 0,
 });
 
 /** Campos de pontos e tokens de um jogador zerado. */
@@ -102,6 +119,6 @@ export function createInitialState(): ServerState {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
     summon: null, summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
-    blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(),
+    blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(), lab: emptyLab(),
   };
 }

@@ -55,5 +55,23 @@
     "deadlineMin": 1080,
     "mudancinhaText": "A diretoria quer o mesmo número, mas \"por região\".",
     "fromDay": 2
+  },
+  {
+    "id": "apps-vibecodados",
+    "type": "vibe",
+    "title": "Entregar apps vibecodados",
+    "description": "A diretoria quer apps. Ninguém sabe para quê, mas quer.",
+    "perPlayer": 0.6,
+    "deadlineMin": 1080,
+    "mudancinhaText": "Pediram \"só mais um app\", igual ao outro, mas diferente."
+  },
+  {
+    "id": "mvp-sexta",
+    "type": "vibe",
+    "title": "MVP até sexta (desta semana)",
+    "description": "É só um MVP. Mas com tudo que o produto final teria.",
+    "perPlayer": 0.6,
+    "deadlineMin": 1020,
+    "mudancinhaText": "O MVP ganhou \"só mais uma funcionalidade essencial\"."
   }
 ]

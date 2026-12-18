@@ -15,6 +15,7 @@ import { initRanking } from '../ui/ranking';
 import { cleanOpen, initClean } from '../ui/clean';
 import { initInterview, interviewOpen } from '../ui/interview';
 import { initAlign } from '../ui/align';
+import { initLab, labOpen } from '../ui/lab';
 import { closeProcess, initProcess, openProcess, processOpen } from '../ui/process';
 import { checkTutorials, initTutorials } from '../ui/tutorial';
 import { initTutorialArt } from '../ui/tutorialScenes';
@@ -28,6 +29,7 @@ type Target =
   | { kind: 'board' }
   | { kind: 'npc'; id: number }
   | { kind: 'process' }
+  | { kind: 'terminal'; id: number }
   | { kind: 'sign' }
   | null;
 
@@ -125,6 +127,7 @@ export class WorldScene extends Phaser.Scene {
     initClean();
     initInterview();
     initAlign();
+    initLab();
     initBoard();
     initProcess();
     initTutorialArt((k) => this.textures.getBase64(k));
@@ -181,6 +184,18 @@ export class WorldScene extends Phaser.Scene {
     this.add.text(MAP.station.x, MAP.station.y - 28, 'Estação de Limpeza', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
     }).setOrigin(0.5).setDepth(5000);
+    const lab = MAP.zones.find((z) => z.id === 'vibecoding')!;
+    this.tiles(lab.rect, 'lab-floor', -7);
+    this.tiles({ x: 26 * TILE, y: 7 * TILE, w: TILE, h: TILE }, 'lab-floor', -7);
+    this.add.text(lab.rect.x + lab.rect.w / 2, lab.rect.y + lab.rect.h - 14, '💻 Laboratório de Vibecoding', {
+      fontFamily: 'monospace', fontSize: '10px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(-4);
+    MAP.labTerminals.forEach((p, i) => {
+      this.add.image(p.x, p.y - 6, 'lab-terminal').setDepth(p.y);
+      this.add.text(p.x, p.y - 34, `Terminal ${i + 1}`, {
+        fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+      }).setOrigin(0.5).setDepth(5000);
+    });
     const pantano = MAP.zones.find((z) => z.id === 'processos')!;
     this.tiles(pantano.rect, 'swamp-floor', -7);
     this.tiles({ x: 13 * TILE, y: 23 * TILE, w: TILE, h: TILE }, 'swamp-floor', -7);
@@ -336,6 +351,12 @@ export class WorldScene extends Phaser.Scene {
     if (best) return best;
     if (Phaser.Math.Distance.Between(me.x, me.y, MAP.station.x, MAP.station.y) <= INTERACT_RADIUS) return { kind: 'station' };
     if (Phaser.Math.Distance.Between(me.x, me.y, MAP.board.x, MAP.board.y + 12) <= INTERACT_RADIUS) return { kind: 'board' };
+    bestD = INTERACT_RADIUS;
+    MAP.labTerminals.forEach((p, id) => {
+      const d = Phaser.Math.Distance.Between(me.x, me.y, p.x, p.y);
+      if (d <= bestD) { bestD = d; best = { kind: 'terminal', id }; }
+    });
+    if (best) return best;
     if (s.process) {
       bestD = INTERACT_RADIUS;
       MAP.npcs.forEach((n) => {
@@ -359,7 +380,7 @@ export class WorldScene extends Phaser.Scene {
     const eJust = this.ePressed;
     this.ePressed = false;
 
-    if (cleanOpen() || interviewOpen()) { setPrompt(null); return; }
+    if (cleanOpen() || interviewOpen() || labOpen()) { setPrompt(null); return; }
 
     // Ajuda aberta: o mundo não reage ao E.
     if (helpOpen()) { setPrompt(null); this.holdTarget = null; return; }
@@ -402,6 +423,13 @@ export class WorldScene extends Phaser.Scene {
       const hints = this.myPublic()?.hints.length ?? 0;
       const worth = !!pr && !pr.mapped && ((n?.left ?? 0) > 0 || hints < HINTS_PER_PLAYER);
       setPrompt(worth ? `E: Entrevistar ${n?.name ?? 'personagem'} (5 🪙)` : `E: Conversar com ${n?.name ?? 'personagem'}`);
+    } else if (target?.kind === 'terminal') {
+      const busy = this.snap?.labTerminals[target.id];
+      const lab = this.myPublic()?.lab;
+      setPrompt(busy && busy !== myId() ? '💻 Terminal ocupado, pegue outro'
+        : lab?.stage === 'done' ? '💻 Você já vibecodou hoje. Volte amanhã.'
+        : lab?.stage === 'build' ? 'E: Voltar ao seu prompt'
+        : 'E: Terminal de Vibecoding (10 🪙)');
     } else if (target?.kind === 'process') {
       setPrompt('E: Abrir o Quadro');
     } else if (target?.kind === 'sign') {
@@ -435,6 +463,7 @@ export class WorldScene extends Phaser.Scene {
     if (eJust && target?.kind === 'process') openProcess();
     if (eJust && target?.kind === 'npc') socket.emit('interact', { kind: 'npc', id: target.id });
     if (eJust && target?.kind === 'station') socket.emit('interact', { kind: 'station' });
+    if (eJust && target?.kind === 'terminal') socket.emit('interact', { kind: 'terminal', id: target.id });
     if (eJust && target?.kind === 'sign') toast('🚧 Zona em construção. Previsão de entrega: próxima sprint™');
   }
 

@@ -19,19 +19,36 @@ export type BoardAction =
   | { type: 'return'; slot: number }
   | { type: 'discard'; postitId: number }
   | { type: 'validate' };
+export type LabColor = 'green' | 'yellow' | 'black';
+/** text null = frase corrompida (não revelada na corrida). */
+export interface LabCard { id: number; text: string | null }
+export interface LabPublic {
+  stage: 'race' | 'build' | 'done'; title: string; terminal: number | null;
+  cards: LabCard[];
+  slots: (number | null)[];
+  sends: number; colors: LabColor[] | null; reply: string | null; won: boolean | null;
+}
+export type LabBox = { kind: 'phrase'; text: string } | { kind: 'tokens'; n: number } | { kind: 'points'; n: number } | { kind: 'time'; ms: number };
+export type LabAction =
+  | { type: 'place'; cardId: number; slot: number }
+  | { type: 'swap'; a: number; b: number }
+  | { type: 'return'; slot: number }
+  | { type: 'send' };
 export interface PlayerPublic {
   id: string; name: string; avatar: number; x: number; y: number; dir: Dir; moving: boolean;
   connected: boolean; isHost: boolean; frozen: boolean; inventory: Item[];
   points: number; tokens: number; tokensMax: number; locked: boolean; bag: DataFile[]; hand: Postit[];
   /** Dicas de ordem do próprio jogador (os outros clientes não exibem). */
   hints: string[];
+  /** Desafio do Laboratório do próprio jogador (os outros clientes não exibem). */
+  lab: LabPublic | null;
 }
 export type PlotState = 'empty' | 'growing' | 'ready' | 'withered';
 export interface Plot {
   id: number; x: number; y: number; state: PlotState; growthMs: number; wetMs: number; dryMs: number;
   plantedBy: string | null; name: string | null; plantedAtMs: number; boost: 'clean' | 'dubious' | null;
 }
-export type MissionType = 'harvest' | 'clean' | 'clean-harvest';
+export type MissionType = 'harvest' | 'clean' | 'clean-harvest' | 'vibe';
 export interface Mission {
   id: string; templateId: string; type: MissionType; title: string; description: string;
   target: number; progress: number; deadlineMin: number; status: 'active' | 'done' | 'failed'; mudancinha: boolean;
@@ -55,6 +72,8 @@ export interface Snapshot {
   missions: Mission[]; entregas: number; moral: number; summon: SummonPublic | null;
   blocks: MineBlock[]; station: { busyBy: string | null }; process: ProcessPublic | null;
   daily: DailySummary | null; ceremony: CeremonyResult | null;
+  /** Quem ocupa cada terminal do Laboratório. */
+  labTerminals: (string | null)[];
 }
 export type JoinError = 'codigo' | 'cheio' | 'nome-em-uso' | 'nome-invalido';
 export type HostAction = 'pause' | 'resume' | 'skip-day' | 'reset';
