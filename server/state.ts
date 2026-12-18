@@ -1,6 +1,6 @@
 import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
-import type { CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
+import type { LabColor, CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
@@ -19,6 +19,19 @@ export interface ActiveProcess {
   hints: Record<string, string[]>;
 }
 export interface ActiveInterview { npcId: number; elapsedMs: number }
+/** order 0..4 frase verdadeira (lugar certo); -1 intrusa. Nunca sai do servidor. */
+export interface LabCardServer { id: number; text: string; order: number; revealed: boolean }
+export interface LabRun {
+  requestId: string; title: string;
+  cards: LabCardServer[];
+  /** ids na ordem em que as caixas de frase revelam (embaralhada). */
+  revealQueue: number[];
+  stage: 'race' | 'build' | 'done';
+  race: { elapsedMs: number; deadlineMs: number; boxes: number; timeBoxes: number; lastBoxAt: number } | null;
+  slots: (number | null)[]; sends: number; colors: LabColor[] | null; reply: string | null; won: boolean | null;
+}
+export interface LabState { runs: Map<string, LabRun>; terminals: (string | null)[]; usedToday: string[] }
+export const emptyLab = (): LabState => ({ runs: new Map(), terminals: MAP.labTerminals.map(() => null), usedToday: [] });
 export interface ServerBlock { id: number; x: number; y: number; respawnMs: number }
 
 export interface Stats {
@@ -79,6 +92,8 @@ export interface ServerState {
   interviews: Map<string, ActiveInterview>;
   /** Processos já sorteados nesta sessão (não repetir enquanto houver inéditos). */
   usedProcesses: string[];
+  /** Laboratório de Vibecoding: desafio do dia de cada pessoa e terminais ocupados. */
+  lab: LabState;
 }
 
 export const emptyStats = (): Stats => ({
@@ -103,6 +118,6 @@ export function createInitialState(): ServerState {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
     summon: null, summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
-    blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(),
+    blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(), lab: emptyLab(),
   };
 }
