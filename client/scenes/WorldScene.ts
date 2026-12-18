@@ -26,6 +26,8 @@ import { inRelax, initRelax } from '../ui/relax';
 import { initPongScreen } from '../ui/pongScreen';
 import { initArcadeScreen } from '../ui/arcadeScreen';
 import { initPotatoScreen } from '../ui/potatoScreen';
+import { initLakeBubble, lakeAsked } from '../ui/lakeBubble';
+import { headAlpha, lakePrompt } from '../ui/lakeLogic';
 import { ballAt } from '../../shared/pong';
 import { inputBlocked, uiState } from '../ui/state';
 
@@ -38,6 +40,7 @@ type Target =
   | { kind: 'process' }
   | { kind: 'terminal'; id: number }
   | { kind: 'sign' }
+  | { kind: 'head' }
   | { kind: 'shop' }
   | { kind: 'pong' }
   | { kind: 'radio' }
@@ -82,6 +85,8 @@ export class WorldScene extends Phaser.Scene {
   private speakerText!: Phaser.GameObjects.Text;
   private arrow!: Phaser.GameObjects.Graphics;
   private npcLabels: Phaser.GameObjects.Text[] = [];
+  private headSprite?: Phaser.GameObjects.Image;
+  private headMark?: Phaser.GameObjects.Text;
   private chairImgs: Phaser.GameObjects.Image[] = [];
   private pongBall!: Phaser.GameObjects.Graphics;
   /** Quando chegou o último snapshot (para animar a bolinha entre um e outro). */
@@ -152,6 +157,7 @@ export class WorldScene extends Phaser.Scene {
     initPongScreen();
     initArcadeScreen();
     initPotatoScreen();
+    initLakeBubble();
     initInterview();
     initAlign();
     initLab();
@@ -279,6 +285,15 @@ export class WorldScene extends Phaser.Scene {
     this.add.text(MAP.shop.x, MAP.shop.y - 26, '🃏 Orçamento da Diretoria', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
     }).setOrigin(0.5).setDepth(5000);
+    // Data lake em obras: porta trancada no corredor leste e o Head de Dados na frente (só "aparece" de perto)
+    this.add.image(MAP.lake.door.x, MAP.lake.door.y, 'lake-door').setDepth(MAP.lake.door.y);
+    this.add.text(MAP.lake.door.x, MAP.lake.door.y - 22, '🚧 Data lake', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
+    this.headSprite = this.add.image(MAP.lake.head.x, MAP.lake.head.y, 'head-dados').setOrigin(0.5, 0.75).setDepth(MAP.lake.head.y).setAlpha(0);
+    this.headMark = this.add.text(MAP.lake.head.x, MAP.lake.head.y - 30, '❗ Head de Dados', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000).setAlpha(0);
     this.add.image(MAP.directorDoor.x, MAP.directorDoor.y, 'door').setDepth(MAP.directorDoor.y);
     this.add.text(MAP.directorDoor.x, MAP.directorDoor.y - 22, 'Diretoria', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
@@ -433,6 +448,7 @@ export class WorldScene extends Phaser.Scene {
     if (Phaser.Math.Distance.Between(me.x, me.y, MAP.shop.x, MAP.shop.y) <= INTERACT_RADIUS) return { kind: 'shop' };
     const relax = this.relaxTarget(me);
     if (relax) return relax;
+    if (Phaser.Math.Distance.Between(me.x, me.y, MAP.lake.head.x, MAP.lake.head.y) <= INTERACT_RADIUS) return { kind: 'head' };
     for (const z of MAP.zones) {
       if (z.sign && Phaser.Math.Distance.Between(me.x, me.y, z.sign.x, z.sign.y) <= INTERACT_RADIUS) return { kind: 'sign' };
     }
@@ -503,6 +519,8 @@ export class WorldScene extends Phaser.Scene {
       setPrompt('E: Orçamento da Diretoria');
     } else if (target?.kind === 'pong' || target?.kind === 'radio' || target?.kind === 'arcade' || target?.kind === 'potato') {
       setPrompt(this.relaxPrompt(target.kind));
+    } else if (target?.kind === 'head') {
+      setPrompt(lakePrompt(lakeAsked()));
     } else if (target?.kind === 'sign') {
       setPrompt('E: Ler placa');
     } else {
@@ -537,6 +555,7 @@ export class WorldScene extends Phaser.Scene {
     if (eJust && target?.kind === 'terminal') socket.emit('interact', { kind: 'terminal', id: target.id });
     if (eJust && target?.kind === 'shop') openShop();
     if (eJust && (target?.kind === 'pong' || target?.kind === 'radio' || target?.kind === 'arcade' || target?.kind === 'potato')) this.relaxAction(target.kind);
+    if (eJust && target?.kind === 'head') socket.emit('lakeAsk');
     if (eJust && target?.kind === 'sign') toast('🚧 Data lake em obras. A outra metade virou sala de descompressão. Previsão: até o final do ano. Qual ano? Não perguntaram.');
   }
 
@@ -662,6 +681,10 @@ export class WorldScene extends Phaser.Scene {
 
   update(time: number) {
     this.updateInteraction(time);
+    if (this.headSprite && this.headMark && this.me) {
+      const al = headAlpha(Phaser.Math.Distance.Between(this.me.x, this.me.y, MAP.lake.head.x, MAP.lake.head.y));
+      this.headSprite.setAlpha(al); this.headMark.setAlpha(al);
+    }
     this.drawPongBall();
     if (time - this.lastTutorialCheck >= 250) {
       this.lastTutorialCheck = time;

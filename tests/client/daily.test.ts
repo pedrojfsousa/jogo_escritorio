@@ -32,6 +32,8 @@ describe('textos da Daily', () => {
   it('taskLabel descreve cada tarefa individual', () => {
     expect(taskLabel({ type: 'harvest', target: 3, progress: 1, done: false })).toBe('📊 Entregar 3 dashboards (1/3)');
     expect(taskLabel({ type: 'harvest', target: 1, progress: 0, done: false })).toBe('📊 Entregar 1 dashboard (0/1)');
+    expect(taskLabel({ type: 'lake', target: 4, progress: 1, done: false })).toBe('🧑‍💼 Arrancar uma previsão do Head de Dados (1/4)');
+    expect(taskLabel({ type: 'vibe', target: 1, progress: 0, done: false })).toContain('Laboratório');
     expect(taskLabel({ type: 'clean', target: 2, progress: 2, done: true })).toBe('💎 Acertar 2 na Mina (2/2)');
     expect(taskLabel({ type: 'vibe', target: 1, progress: 0, done: false })).toBe('💻 Entregar 1 app no Laboratório (0/1)');
   });
