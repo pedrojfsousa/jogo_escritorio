@@ -86,6 +86,8 @@ export interface ServerState {
   summon: ActiveSummon | null;
   /** Cartas de Escopo congeladas ainda não usadas (zeram no fim do dia). */
   scopeFrozen: number;
+  /** Sala de Descompressão (filas, partidas e relógio próprio, que anda no lobby e no expediente). */
+  relax: RelaxState;
   /** Minutos do dia das convocações ainda por vir, em ordem crescente. */
   summonPlan: PlannedSummon[];
   daily: DailySummary | null;
@@ -124,6 +126,22 @@ export const freshPlayerScore = () => ({
   bag: [] as ServerDataFile[], offlineMs: 0, pendingCard: null as CardId | null,
 });
 
+export interface PongMatch {
+  players: [string, string]; score: [number, number]; rally: number; bestRally: number;
+  flight: { from: 0 | 1; startMs: number; durMs: number; done?: boolean } | null;
+  serveAtMs: number; nextServe: 0 | 1; worth: boolean;
+}
+export interface ChairsMatch {
+  players: string[]; out: string[]; phase: 'music' | 'grab'; phaseEndMs: number; chairs: number;
+  seated: (string | null)[]; round: number; worth: boolean;
+}
+export interface RelaxState {
+  clockMs: number; moralToday: number;
+  pong: { queue: string[]; match: PongMatch | null };
+  chairs: { queue: string[]; match: ChairsMatch | null };
+}
+export const emptyRelax = (): RelaxState => ({ clockMs: 0, moralToday: 0, pong: { queue: [], match: null }, chairs: { queue: [], match: null } });
+
 export const initialBlocks = (): ServerBlock[] => MAP.mineBlocks.map((b) => ({ ...b, respawnMs: 0 }));
 
 export const initialPlots = (): Plot[] =>
@@ -133,7 +151,7 @@ export function createInitialState(): ServerState {
   return {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
-    summon: null, scopeFrozen: 0, summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
+    summon: null, scopeFrozen: 0, relax: emptyRelax(), summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
     blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(), lab: emptyLab(),
   };
 }

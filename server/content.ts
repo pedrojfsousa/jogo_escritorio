@@ -34,9 +34,11 @@ export interface Content {
   prompts: Prompts;
   /** Textos das cartas da loja da Diretoria (um por carta). */
   cards: CardInfo[];
+  relax: RelaxTexts;
 }
 export interface AlignmentTexts { callTexts: string[]; doneTexts: string[] }
 /** phrases: 5 frases na ordem certa (Persona, Pedido, Detalhe, Exigência, Reclamação final); fakes: 2 intrusas. */
+export interface RelaxTexts { warnings: string[]; welcome: string; pongLines: string[]; rhLines: string[] }
 export interface PromptRequest { id: string; title: string; phrases: string[]; fakes: string[] }
 export interface PromptReplies { low: string[]; mid: string[]; high: string[]; win: string[]; giveUp: string[] }
 export interface Prompts { requests: PromptRequest[]; replies: PromptReplies }
@@ -194,6 +196,18 @@ function interviewPhrases(data: unknown): string[] {
 
 const CARD_IDS: CardId[] = ['cafe', 'recarga', 'email', 'escopo', 'brinde', 'bonus'];
 
+function relaxFile(data: unknown): RelaxTexts {
+  const F = 'relax.json';
+  const o = obj(data, F, 0);
+  const many = (key: string) => {
+    const v = o[key];
+    if (!Array.isArray(v) || v.length === 0 || !v.every(isText)) fail(F, null, `campo "${key}" precisa ser uma lista de textos não vazia`);
+    return v as string[];
+  };
+  if (!isText(o.welcome)) fail(F, null, 'campo "welcome" precisa ser um texto não vazio');
+  return { warnings: many('warnings'), welcome: o.welcome as string, pongLines: many('pongLines'), rhLines: many('rhLines') };
+}
+
 function cardsFile(data: unknown): CardInfo[] {
   const F = 'cards.json';
   const out = list(data, F).map((v, i): CardInfo => {
@@ -260,5 +274,6 @@ export function loadContent(dir = 'content'): Content {
     alignment: alignmentTexts(read(dir, 'alignment.json')),
     prompts: prompts(read(dir, 'prompts.json')),
     cards: cardsFile(read(dir, 'cards.json')),
+    relax: relaxFile(read(dir, 'relax.json')),
   };
 }

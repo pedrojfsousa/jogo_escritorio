@@ -1,7 +1,7 @@
 import { MAP_H, MAP_W, TILE } from './constants';
 
 export interface Rect { x: number; y: number; w: number; h: number }
-export type ZoneId = 'dashboards' | 'mina' | 'processos' | 'vibecoding' | 'design' | 'central' | 'diretoria';
+export type ZoneId = 'dashboards' | 'mina' | 'processos' | 'vibecoding' | 'design' | 'central' | 'diretoria' | 'descompressao';
 export interface Zone { id: ZoneId; name: string; rect: Rect; open: boolean; sign?: { x: number; y: number } }
 
 /** Retângulo em tiles → px de mundo. */
@@ -15,7 +15,9 @@ const walls: Rect[] = [
   // zonas fechadas à esquerda (Mina em cima, Processos embaixo)
   t(1, 7, 12, 1), t(1, 22, 12, 1),
   // zonas à direita (Vibecoding com passagem na linha 7; Design fechado)
-  t(26, 1, 1, 6), t(26, 8, 1, 21), t(27, 14, 12, 1),
+  t(26, 1, 1, 6), t(26, 8, 1, 10), t(26, 19, 1, 10), t(27, 14, 12, 1),
+  // Sala de Descompressão (porta a oeste no tile (26,18)); embaixo, o Data lake continua em obras
+  t(27, 22, 12, 1),
   // lateral da Mina: a boca fica na coluna 13, linha 6
   t(13, 1, 1, 5),
   // lateral do Pântano: a boca fica na coluna 13, linha 23
@@ -42,7 +44,8 @@ export const MAP = {
     { id: 'mina', name: 'Mina de Dados', rect: t(1, 1, 12, 6), open: true },
     { id: 'processos', name: 'Pântano dos Processos', rect: t(1, 23, 12, 6), open: true },
     { id: 'vibecoding', name: 'Laboratório de Vibecoding', rect: t(27, 1, 12, 13), open: true },
-    { id: 'design', name: 'Data lake em obras (até o final do ano fica pronto)', rect: t(27, 15, 12, 14), open: false, sign: c(25, 18) },
+    { id: 'descompressao', name: 'Sala de Descompressão', rect: t(27, 15, 12, 7), open: true },
+    { id: 'design', name: 'Data lake em obras (até o final do ano fica pronto)', rect: t(27, 23, 12, 6), open: false, sign: c(38, 21) },
   ] as Zone[],
   plots,
   mineBlocks,
@@ -54,6 +57,15 @@ export const MAP = {
   directorRoom: t(20, 21, 6, 8),
   /** Balcão do Orçamento da Diretoria (loja de cartas). */
   shop: c(23, 27),
+  /** Sala de Descompressão: equipamentos dos jogos. */
+  relax: {
+    room: t(27, 15, 12, 7),
+    door: c(26, 18),
+    pong: c(31, 17),
+    pongSides: [c(29, 17), c(33, 17)] as [{ x: number; y: number }, { x: number; y: number }],
+    radio: c(37, 16),
+    chairs: [c(30, 20), c(32, 20), c(34, 20), c(36, 20)],
+  },
   board: c(19, 12),
   directorDoor: c(22, 20),
   spawn: c(19, 16),

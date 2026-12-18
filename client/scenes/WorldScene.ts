@@ -71,6 +71,7 @@ export class WorldScene extends Phaser.Scene {
   private speakerText!: Phaser.GameObjects.Text;
   private arrow!: Phaser.GameObjects.Graphics;
   private npcLabels: Phaser.GameObjects.Text[] = [];
+  private chairImgs: Phaser.GameObjects.Image[] = [];
   private lastTutorialCheck = 0;
 
   constructor() { super('World'); }
@@ -204,6 +205,21 @@ export class WorldScene extends Phaser.Scene {
         fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
       }).setOrigin(0.5).setDepth(5000);
     });
+    const relax = MAP.relax;
+    this.tiles(relax.room, 'relax-floor', -7);
+    this.tiles({ x: 26 * TILE, y: 18 * TILE, w: TILE, h: TILE }, 'relax-floor', -7);
+    this.add.text(relax.room.x + relax.room.w / 2, relax.room.y + 12, '🛋️ Sala de Descompressão', {
+      fontFamily: 'monospace', fontSize: '10px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(-4);
+    this.add.image(relax.pong.x, relax.pong.y, 'pong-table').setDepth(relax.pong.y);
+    this.add.text(relax.pong.x, relax.pong.y - 30, '🏓 Ping-pong da copa', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
+    this.add.image(relax.radio.x, relax.radio.y, 'radio').setDepth(relax.radio.y);
+    this.add.text(relax.radio.x, relax.radio.y - 24, '🪑 Reestruturação', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
+    this.chairImgs = relax.chairs.map((ch) => this.add.image(ch.x, ch.y, 'chair').setDepth(ch.y - 1));
     const pantano = MAP.zones.find((z) => z.id === 'processos')!;
     this.tiles(pantano.rect, 'swamp-floor', -7);
     this.tiles({ x: 13 * TILE, y: 23 * TILE, w: TILE, h: TILE }, 'swamp-floor', -7);

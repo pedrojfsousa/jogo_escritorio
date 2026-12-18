@@ -560,6 +560,7 @@ export class Game {
       blocks: s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y, ready: b.respawnMs <= 0 })),
       station: { busyBy: s.cleaning?.playerId ?? null },
       topSpenderId: topSpender(s.players.values()),
+      relax: { worth: false, moralLeft: 10, pong: { queue: [], match: null }, chairs: { queue: [], match: null } },
       process: processPublic(s, this.content.npcs),
       daily: s.daily && s.phase === 'daily' ? { ...s.daily } : null,
       rules: { ...s.rules, groupAreas: [...s.rules.groupAreas] },

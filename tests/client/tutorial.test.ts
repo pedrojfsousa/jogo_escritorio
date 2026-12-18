@@ -17,6 +17,7 @@ function snap(over: Partial<Snapshot> = {}, me: Partial<PlayerPublic> = {}): Sna
     })),
     missions: [], entregas: 0, moral: 50, summon: null, blocks: [], station: { busyBy: null }, process: null,
     daily: null, ceremony: null, dailyRemainingMs: 0, dailyReady: [], topSpenderId: null,
+    relax: { worth: false, moralLeft: 10, pong: { queue: [], match: null }, chairs: { queue: [], match: null } },
     rules: { groupAreas: ['plantacao', 'mina', 'lab', 'pantano', 'reuniao'], individualTasks: 2, days: 5, dayMinutes: 10 }, ...over,
   };
 }
