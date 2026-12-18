@@ -7,7 +7,7 @@ import { advanceClock, endDailyNow, minuteOfDay, resetToLobby, skipDay, startSes
 import { DEFAULT_RULES } from '../../server/rules';
 import { loadContent } from '../../server/content';
 import { joinPlayer, disconnectPlayer } from '../../server/room';
-import { DAILY_MS, DAY_REAL_MS, MORAL_START } from '../../shared/constants';
+import { DAILY_MS, DAY_REAL_MS, MORAL_START, MISHAP_ANIMS, MISHAP_MIN_MS, MISHAP_MAX_MS, MISHAP_WEIGHT_MAX } from '../../shared/constants';
 import { MAP } from '../../shared/map';
 
 let s: ServerState;
@@ -139,7 +139,7 @@ describe('loadContent', () => {
 describe('validação do conteúdo', () => {
   function withBroken(file: string, data: unknown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
-    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json', 'prompts.json', 'cards.json', 'relax.json', 'lake.json']) {
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json', 'prompts.json', 'cards.json', 'relax.json', 'lake.json', 'surpresas.json']) {
       fs.copyFileSync(path.join('content', f), path.join(dir, f));
     }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
@@ -199,6 +199,38 @@ describe('validação do conteúdo', () => {
     expect(() => loadContent(withBroken('relax.json', c))).toThrow(/relax\.json.*rhLines/);
     const d = relax(); delete d.potatoLines;
     expect(() => loadContent(withBroken('relax.json', d))).toThrow(/relax\.json.*potatoLines/);
+  });
+  const surp = () => JSON.parse(fs.readFileSync('content/surpresas.json', 'utf8'));
+  it('surpresas.json: faixas, textos com {nome}, sem ano, todas as animações, poucos efeitos', () => {
+    const m = loadContent().mishaps;
+    expect(m.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(m.map((x) => x.id)).size).toBe(m.length);
+    for (const x of m) {
+      expect(MISHAP_ANIMS).toContain(x.anim);
+      expect(x.ms).toBeGreaterThanOrEqual(MISHAP_MIN_MS); expect(x.ms).toBeLessThanOrEqual(MISHAP_MAX_MS);
+      expect(x.weight).toBeGreaterThanOrEqual(1); expect(x.weight).toBeLessThanOrEqual(MISHAP_WEIGHT_MAX);
+      expect(x.texts.length).toBeGreaterThan(0);
+      for (const s of x.texts) { expect(s).toContain('{nome}'); expect(s).not.toMatch(/\d{4}/); expect(s.trim()).not.toBe(''); }
+    }
+    expect(new Set(m.map((x) => x.anim))).toEqual(new Set(MISHAP_ANIMS));
+    const withEffect = m.filter((x) => x.effect).length;
+    expect(withEffect).toBeGreaterThanOrEqual(3); expect(withEffect).toBeLessThanOrEqual(5);
+  });
+  it('surpresas.json quebrado falha citando o arquivo e o campo', () => {
+    const bad = (mut: (a: any[]) => void, re: RegExp) => { const a = surp(); mut(a); expect(() => loadContent(withBroken('surpresas.json', a))).toThrow(re); };
+    bad((a) => { a[0].anim = 'dança'; }, /surpresas\.json.*anim/);
+    bad((a) => { a[0].ms = 500; }, /surpresas\.json.*ms/);
+    bad((a) => { a[0].ms = 9000; }, /surpresas\.json.*ms/);
+    bad((a) => { a[0].texts = []; }, /surpresas\.json.*texts/);
+    bad((a) => { a[0].texts = ['sem nome aqui']; }, /surpresas\.json.*texts/);
+    bad((a) => { a[0].texts = ['{nome} em 2027']; }, /surpresas\.json.*texts/);
+    bad((a) => { a[0].weight = 9; }, /surpresas\.json.*weight/);
+    bad((a) => { a[0].effect = { tokens: -40 }; }, /surpresas\.json.*effect/);
+    bad((a) => { a[0].effect = { tokens: 99 }; }, /surpresas\.json.*effect/);
+    bad((a) => { a[0].effect = { points: 11 }; }, /surpresas\.json.*effect/);
+    bad((a) => { a[0].effect = { points: 2.5 }; }, /surpresas\.json.*effect/);
+    bad((a) => { a[0].effect = {}; }, /surpresas\.json.*effect/);
+    bad((a) => { a[1].id = a[0].id; }, /surpresas\.json.*id/);
   });
   const lake = () => JSON.parse(fs.readFileSync('content/lake.json', 'utf8'));
   it('lake.json traz perguntas, respostas e avisos; nada com ano (4 dígitos), nada vazio, sem respostas repetidas', () => {

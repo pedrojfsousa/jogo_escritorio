@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { LAB_FAKES, LAB_MIN_REQUESTS, LAB_SLOTS, CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, SPRINT_DAYS_MAX, NPC_COUNT, PROCESS_FAKES, PROCESS_STEPS } from '../shared/constants';
+import { MISHAP_ANIMS, MISHAP_MIN_MS, MISHAP_MAX_MS, MISHAP_TOKENS_MIN, MISHAP_TOKENS_MAX, MISHAP_POINTS_MAX, MISHAP_WEIGHT_MAX, type MishapAnim, LAB_FAKES, LAB_MIN_REQUESTS, LAB_SLOTS, CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, SPRINT_DAYS_MAX, NPC_COUNT, PROCESS_FAKES, PROCESS_STEPS } from '../shared/constants';
 import type { CardId, CardInfo, MissionType } from '../shared/types';
 import { emptyStats, type Stats } from './state';
 
@@ -15,6 +15,10 @@ export interface ProcessTemplate { id: string; name: string; steps: string[]; fa
 export interface NpcTemplate { name: string; lines: string[]; asides: string[] }
 export interface DefectTemplate { id: string; label: string; header: string[]; rows: string[][] }
 
+export interface MishapTemplate {
+  id: string; anim: MishapAnim; emoji: string; ms: number; weight: number; texts: string[];
+  effect?: { tokens?: number; points?: number };
+}
 export interface Content {
   missions: MissionTemplate[];
   events: EventTemplate[];
@@ -36,6 +40,8 @@ export interface Content {
   cards: CardInfo[];
   relax: RelaxTexts;
   lake: LakeTexts;
+  /** Surpresas no escritório (animações engraçadas com o personagem). */
+  mishaps: MishapTemplate[];
 }
 export interface AlignmentTexts { callTexts: string[]; doneTexts: string[] }
 /** phrases: 5 frases na ordem certa (Persona, Pedido, Detalhe, Exigência, Reclamação final); fakes: 2 intrusas. */
@@ -231,6 +237,39 @@ function lakeFile(data: unknown): LakeTexts {
   return { questions: many('questions'), answers: many('answers'), busy: one('busy'), closed: one('closed') };
 }
 
+function mishapsFile(data: unknown): MishapTemplate[] {
+  const F = 'surpresas.json';
+  const ids = new Set<string>();
+  return list(data, F).map((v, i): MishapTemplate => {
+    const o = obj(v, F, i);
+    const id = text(o, 'id', F, i);
+    if (ids.has(id)) fail(F, i, `campo "id" repetido: ${id}`);
+    ids.add(id);
+    if (!MISHAP_ANIMS.includes(o.anim as MishapAnim)) fail(F, i, `campo "anim" precisa ser um destes: ${MISHAP_ANIMS.join(', ')}`);
+    const emoji = text(o, 'emoji', F, i);
+    const int = (x: unknown, min: number, max: number) => typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max;
+    if (!int(o.ms, MISHAP_MIN_MS, MISHAP_MAX_MS)) fail(F, i, `campo "ms" precisa ser um inteiro de ${MISHAP_MIN_MS} a ${MISHAP_MAX_MS}`);
+    const weight = o.weight === undefined ? 1 : o.weight;
+    if (!int(weight, 1, MISHAP_WEIGHT_MAX)) fail(F, i, `campo "weight" precisa ser um inteiro de 1 a ${MISHAP_WEIGHT_MAX}`);
+    const tx = o.texts;
+    if (!Array.isArray(tx) || tx.length === 0 || !tx.every(isText)) fail(F, i, 'campo "texts" precisa ser uma lista de textos não vazia');
+    for (const s of tx as string[]) {
+      if (!s.includes('{nome}')) fail(F, i, `campo "texts" precisa ter {nome} em cada frase: "${s}"`);
+      if (/\d{4}/.test(s)) fail(F, i, `campo "texts" não pode ter número de 4 dígitos (o ano nunca aparece): "${s}"`);
+    }
+    let effect: MishapTemplate['effect'];
+    if (o.effect !== undefined) {
+      const e = obj(o.effect, F, i);
+      const hasT = e.tokens !== undefined, hasP = e.points !== undefined;
+      if (!hasT && !hasP) fail(F, i, 'campo "effect" precisa ter tokens e/ou points');
+      if (hasT && !int(e.tokens, MISHAP_TOKENS_MIN, MISHAP_TOKENS_MAX)) fail(F, i, `campo "effect.tokens" precisa ser um inteiro de ${MISHAP_TOKENS_MIN} a ${MISHAP_TOKENS_MAX}`);
+      if (hasP && !int(e.points, 0, MISHAP_POINTS_MAX)) fail(F, i, `campo "effect.points" precisa ser um inteiro de 0 a ${MISHAP_POINTS_MAX}`);
+      effect = { ...(hasT ? { tokens: e.tokens as number } : {}), ...(hasP ? { points: e.points as number } : {}) };
+    }
+    return { id, anim: o.anim as MishapAnim, emoji, ms: o.ms as number, weight: weight as number, texts: tx as string[], ...(effect ? { effect } : {}) };
+  });
+}
+
 function cardsFile(data: unknown): CardInfo[] {
   const F = 'cards.json';
   const out = list(data, F).map((v, i): CardInfo => {
@@ -299,5 +338,6 @@ export function loadContent(dir = 'content'): Content {
     cards: cardsFile(read(dir, 'cards.json')),
     relax: relaxFile(read(dir, 'relax.json')),
     lake: lakeFile(read(dir, 'lake.json')),
+    mishaps: mishapsFile(read(dir, 'surpresas.json')),
   };
 }
