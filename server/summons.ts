@@ -1,6 +1,6 @@
 import {
   ALIGN_CENTER_MAX, ALIGN_CENTER_MIN, ALIGN_FALL_PER_S, ALIGN_GAP_MIN, ALIGN_HOLD_MS, ALIGN_MARGIN, ALIGN_SHOW_MS, ALIGN_START_Y,
-  ALIGN_TAP_LIFT, ALIGN_TIME_MS, MORAL_ALIGN, MORAL_ALIGN_FAIL, PTS_ALIGN,
+  ALIGN_TAP_LIFT, ALIGN_TIME_MS, MORAL_ALIGN, MORAL_ALIGN_FAIL, PTS_ALIGN, MORAL_LECTURE_LATE, MORAL_LECTURE_ON_TIME,
   LECTURE_CUT_MS, LECTURE_MAX_TAPS_PER_S, LECTURE_MIN_MS, LECTURE_MS, LECTURE_TAPS_PER_CUT, LECTURE_TAPS_PER_POINT,
   PTS_SUMMON_ARRIVE, PTS_SUMMON_FIRST, PTS_SUMMON_LATE, SUMMON_ALL_CHANCE, SUMMON_CALL_MS, SUMMON_MIN_GAP_MIN,
   SUMMON_WINDOW_MIN, TILE, TOKEN_TAP_COST,
@@ -8,7 +8,7 @@ import {
 import { MAP, isInside } from '../shared/map';
 import { minuteOfDay } from './clock';
 import type { AlignmentTexts, EventTemplate } from './content';
-import { addMoral } from './missions';
+import { addMoral, failAlign, hasMission, onAligned } from './missions';
 import type { PlannedSummon, ServerPlayer, ServerState } from './state';
 import { spendTokens } from './tokens';
 
@@ -46,9 +46,24 @@ function seat(i: number): { x: number; y: number } {
   return { x: r.x + TILE * (1 + (i % cols)), y: r.y + TILE * (1 + Math.floor(i / cols) % 3) };
 }
 
-function sit(s: ServerState, p: ServerPlayer): void {
-  const others = [...s.players.values()].filter((o) => o !== p && o.frozen).length;
-  Object.assign(p, seat(others), { frozen: true, freeWalk: false, moving: false, dir: 'up' });
+/** Senta na primeira cadeira livre (quem já está sentado mantém a sua). */
+export function sit(s: ServerState, p: ServerPlayer): void {
+  const taken = [...s.players.values()].filter((o) => o !== p && o.frozen).map((o) => `${o.x},${o.y}`);
+  let i = 0;
+  while (taken.includes(`${seat(i).x},${seat(i).y}`)) i++;
+  Object.assign(p, seat(i), { frozen: true, freeWalk: false, moving: false, dir: 'up' });
+}
+
+/** Daily: todos os conectados sentados na sala de reunião. */
+export function seatAll(s: ServerState): void {
+  for (const p of s.players.values()) p.frozen = false;
+  for (const p of s.players.values()) if (p.connected) sit(s, p);
+}
+
+/** Reunião terminou sem alinhar. */
+function alignFailed(s: ServerState): void {
+  if (hasMission(s, 'align')) failAlign(s);
+  else addMoral(s, MORAL_ALIGN_FAIL);
 }
 
 function startAlignment(s: ServerState, texts: AlignmentTexts, rng: () => number, emit: SummonEmit): void {
@@ -130,6 +145,7 @@ export function tickSummons(
       emit.toast(p.id, `⏰ Atrasado(a) para a reunião: ${PTS_SUMMON_LATE} ⭐`);
     }
     if (sm.kind === 'alignment') { beginAlign(s, rng); return; }
+    addMoral(s, pending.length === 0 ? MORAL_LECTURE_ON_TIME : MORAL_LECTURE_LATE * pending.length);
     Object.assign(sm, { phase: 'lecture', remainingMs: LECTURE_MS, lectureElapsedMs: 0 });
     return;
   }
@@ -165,7 +181,7 @@ export function lectureTap(s: ServerState, playerId: string, emit: SummonEmit): 
 function beginAlign(s: ServerState, rng: () => number): void {
   const sm = s.summon!;
   const ids = sm.onTimeIds.filter((id) => s.players.get(id)?.connected);
-  if (ids.length === 0) { cancelSummon(s); return; }
+  if (ids.length === 0) { if (hasMission(s, 'align')) failAlign(s); cancelSummon(s); return; }
   sm.phase = 'align';
   sm.remainingMs = ALIGN_TIME_MS;
   sm.align = {
@@ -193,15 +209,15 @@ function tickAlign(s: ServerState, dtMs: number, texts: AlignmentTexts, rng: () 
       s.players.get(x.playerId)!.stats.alignments++;
       emit.points(x.playerId, PTS_ALIGN);
     }
-    addMoral(s, MORAL_ALIGN);
-    s.entregas++;
+    if (hasMission(s, 'align')) onAligned(s);
+    else { addMoral(s, MORAL_ALIGN); s.entregas++; }
     sm.phase = 'aligned';
     sm.remainingMs = ALIGN_SHOW_MS;
     emit.banner('🤝 Alinhados!', pickOf(texts.doneTexts, rng) ?? '');
     return;
   }
   if (sm.remainingMs <= 0 || al.pieces.length === 0) {
-    addMoral(s, MORAL_ALIGN_FAIL);
+    alignFailed(s);
     cancelSummon(s);
     emit.banner('🤝 Reunião de Alinhamento', 'Reunião terminou sem alinhamento. Nova reunião marcada.');
   }

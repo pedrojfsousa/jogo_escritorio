@@ -54,7 +54,7 @@ describe('payloads malformados não derrubam o servidor', () => {
     a.emit('start');
     const junk: unknown[] = [null, 1, 'x', {}, [], { kind: 'plot', id: 'length' }, { kind: 'plot', id: 'constructor' },
       { x: 'a', y: null }, { code: 1, name: 2 }, { code: 'vale', name: { a: 1 } }];
-    const events = ['move', 'interact', 'chat', 'emote', 'host', 'start', 'lectureTap', 'cleanAnswer', 'passPostits', 'boardAction', 'interviewResult', 'alignTap', 'labBox', 'labRaceEnd', 'labAction', 'labLeave'];
+    const events = ['move', 'interact', 'chat', 'emote', 'host', 'start', 'lectureTap', 'cleanAnswer', 'passPostits', 'boardAction', 'interviewResult', 'alignTap', 'labBox', 'labRaceEnd', 'labAction', 'labLeave', 'dailyReady'];
     for (const j of junk) for (const ev of events) (a as unknown as { emit: (e: string, p: unknown) => void }).emit(ev, j);
     for (const j of junk) {
       const r = await (a as unknown as { emitWithAck: (e: string, p: unknown) => Promise<unknown> }).emitWithAck('join', j);
@@ -93,6 +93,7 @@ describe('limpeza pelo socket', () => {
     const ra = await a.emitWithAck('join', { code: 'vale', name: 'A', avatar: 0 });
     await b.emitWithAck('join', { code: 'vale', name: 'B', avatar: 0 });
     a.emit('start');
+    a.emit('dailyReady'); b.emit('dailyReady');
     await new Promise((r) => setTimeout(r, 100));
     const pa = game.state.players.get((ra as { playerId: string }).playerId)!;
     const { MAP } = await import('../../shared/map');

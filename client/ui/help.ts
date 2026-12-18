@@ -1,5 +1,7 @@
 import { ICON_LEGEND, TUTORIAL_ORDER } from '../tutorial/logic';
-import { el, uiRoot } from './dom';
+import { howItWorks } from '../daily/text';
+import { latestSnapshot } from '../net';
+import { el, esc, uiRoot } from './dom';
 import { uiState } from './state';
 import { closeHelpCard, showTutorial, tutorialCardOpen } from './tutorial';
 import { renderTutorial } from './tutorialScenes';
@@ -22,8 +24,13 @@ export function openHelp(): void {
   if (panel) return;
   const cards = TUTORIAL_ORDER.map((id) => `<button class="btn secondary" data-t="${id}">${renderTutorial(id).title}</button>`).join('');
   const legend = ICON_LEGEND.map((i) => `<tr><td class="hicon">${i.icon}</td><td><b>${i.label}</b></td><td>${i.desc}</td></tr>`).join('');
+  const s = latestSnapshot();
+  const rules = s && s.phase !== 'lobby'
+    ? `<h3>📋 Regras da sprint</h3><ul class="howto">${howItWorks(s.rules).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
+    : '';
   panel = el('div', 'panel help center', `
     <h2>❓ Ajuda</h2>
+    ${rules}
     <p class="hint">Clique num assunto para ver o mini tutorial.</p>
     <div class="hcards">${cards}</div>
     <h3>O que significa cada ícone</h3>

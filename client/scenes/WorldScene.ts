@@ -169,7 +169,8 @@ export class WorldScene extends Phaser.Scene {
       if (zone.open) continue;
       this.tiles(zone.rect, 'tile-grass-dark', -7);
       const cx = zone.rect.x + zone.rect.w / 2, cy = zone.rect.y + zone.rect.h / 2;
-      this.add.text(cx, cy, `🚧 ${zone.name}\nEm obras`, {
+      const label = /em obras/i.test(zone.name) ? zone.name.replace(' (', '\n(') : `${zone.name}\nEm obras`;
+      this.add.text(cx, cy, `🚧 ${label}`, {
         fontFamily: 'monospace', fontSize: '12px', color: '#f2c94c', align: 'center', resolution: 4,
       }).setOrigin(0.5).setDepth(-6).setAlpha(0.9);
       if (zone.sign) this.add.image(zone.sign.x, zone.sign.y, 'sign-obras').setDepth(zone.sign.y);
@@ -464,7 +465,7 @@ export class WorldScene extends Phaser.Scene {
     if (eJust && target?.kind === 'npc') socket.emit('interact', { kind: 'npc', id: target.id });
     if (eJust && target?.kind === 'station') socket.emit('interact', { kind: 'station' });
     if (eJust && target?.kind === 'terminal') socket.emit('interact', { kind: 'terminal', id: target.id });
-    if (eJust && target?.kind === 'sign') toast('🚧 Zona em construção. Previsão de entrega: próxima sprint™');
+    if (eJust && target?.kind === 'sign') toast('🚧 Data lake em obras. Previsão: até o final do ano. Qual ano? Não perguntaram.');
   }
 
   private drawBar(x: number, y: number, frac: number, color: number) {

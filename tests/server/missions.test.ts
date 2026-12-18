@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createInitialState, type ServerPlayer, type ServerState } from '../../server/state';
 import { joinPlayer, disconnectPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
-import { addMoral, dealMissions, onClean, onCleanHarvest, onHarvest, onVibe, tickMissions } from '../../server/missions';
+import { addMoral, dealMissions, hasMission, onAligned, onClean, onCleanHarvest, onHarvest, onProcessMapped, onVibe, tickMissions } from '../../server/missions';
+import { DEFAULT_RULES } from '../../server/rules';
 import type { MissionTemplate } from '../../server/content';
 import { DAY_REAL_MS } from '../../shared/constants';
 import type { Mission } from '../../shared/types';
@@ -14,6 +15,11 @@ const templates: MissionTemplate[] = [
   { id: 'c1', type: 'clean', title: 'C1', description: '', perPlayer: 1, deadlineMin: 1080, mudancinhaText: 'm' },
   { id: 'ch1', type: 'clean-harvest', title: 'CH1', description: '', perPlayer: 1, deadlineMin: 1080, mudancinhaText: 'm', fromDay: 2 },
   { id: 'v1', type: 'vibe', title: 'V1', description: '', perPlayer: 0.6, deadlineMin: 1080, mudancinhaText: 'm' },
+];
+const groupTemplates: MissionTemplate[] = [
+  ...templates,
+  { id: 'p1', type: 'process', title: 'P1', description: '', deadlineMin: 1080, mudancinhaText: 'm' },
+  { id: 'a1', type: 'align', title: 'A1', description: '', deadlineMin: 1080, mudancinhaText: 'm' },
 ];
 const NO = () => 0.99; // nunca mudancinha
 const YES = () => 0.1; // sempre mudancinha
@@ -193,5 +199,33 @@ describe('missão do Laboratório (vibe)', () => {
     onVibe(s);
     expect(s.missions.find((m) => m.type === 'vibe')!.progress).toBe(1);
     expect(s.missions.filter((m) => m.type !== 'vibe').every((m) => m.progress === 0)).toBe(true);
+  });
+});
+
+describe('tarefas em grupo por área', () => {
+  it('padrão: uma missão de cada uma das 5 áreas, na ordem', () => {
+    players(3);
+    dealMissions(s, groupTemplates, () => 0);
+    expect(s.missions.map((m) => m.type)).toEqual(['harvest', 'clean', 'vibe', 'process', 'align']);
+  });
+  it('só as áreas marcadas viram missão (plantacao + pantano)', () => {
+    players(3);
+    s.rules = { ...DEFAULT_RULES, groupAreas: ['plantacao', 'pantano'] };
+    dealMissions(s, groupTemplates, () => 0);
+    expect(s.missions.map((m) => m.type)).toEqual(['harvest', 'process']);
+  });
+  it('missão de processo tem meta 1 e conclui ao mapear, sem mudancinha', () => {
+    players(5);
+    s.rules = { ...DEFAULT_RULES, groupAreas: ['pantano', 'reuniao'] };
+    dealMissions(s, groupTemplates, () => 0);
+    expect(s.missions.map((m) => m.target)).toEqual([1, 1]);
+    expect(hasMission(s, 'process')).toBe(true);
+    expect(hasMission(s, 'vibe')).toBe(false);
+    onProcessMapped(s);
+    onAligned(s);
+    const moral = s.moral;
+    tickMissions(s, 0, YES, emit);
+    expect(s.missions.every((m) => m.status === 'done' && !m.mudancinha)).toBe(true);
+    expect(s.moral).toBe(moral + 20);
   });
 });

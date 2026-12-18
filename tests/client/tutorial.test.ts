@@ -7,7 +7,7 @@ const ME = 'me';
 function player(over: Partial<PlayerPublic> = {}): PlayerPublic {
   return {
     id: ME, name: 'Eu', avatar: 0, x: 0, y: 0, dir: 'down', moving: false, connected: true, isHost: false, frozen: false,
-    inventory: [], points: 0, tokens: 100, tokensMax: 100, locked: false, bag: [], hand: [], hints: [], lab: null, ...over,
+    inventory: [], points: 0, tokens: 100, tokensMax: 100, locked: false, bag: [], hand: [], hints: [], lab: null, tasks: [], ...over,
   };
 }
 function snap(over: Partial<Snapshot> = {}, me: Partial<PlayerPublic> = {}): Snapshot {
@@ -16,7 +16,8 @@ function snap(over: Partial<Snapshot> = {}, me: Partial<PlayerPublic> = {}): Sna
       ...p, state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0, boost: null,
     })),
     missions: [], entregas: 0, moral: 50, summon: null, blocks: [], station: { busyBy: null }, process: null,
-    daily: null, ceremony: null, ...over,
+    daily: null, ceremony: null, dailyRemainingMs: 0, dailyReady: [],
+    rules: { groupAreas: ['plantacao', 'mina', 'lab', 'pantano', 'reuniao'], individualTasks: 2, days: 5, dayMinutes: 10 }, ...over,
   };
 }
 const FAR = { x: 19.5 * 32, y: 16.5 * 32 }; // spawn, longe de tudo
@@ -79,8 +80,8 @@ describe('textos', () => {
     expect(dueTutorials(snap(), center('vibecoding'), ME, ALL_BUT('laboratorio'))).toEqual(['laboratorio']);
     expect(dueTutorials(snap(), FAR, ME, ALL_BUT('laboratorio'))).toEqual([]);
   });
-  it('missionHowTo cobre os 4 tipos e tipo desconhecido não quebra', () => {
-    for (const t of ['harvest', 'clean', 'clean-harvest', 'vibe']) {
+  it('missionHowTo cobre os 6 tipos e tipo desconhecido não quebra', () => {
+    for (const t of ['harvest', 'clean', 'clean-harvest', 'vibe', 'process', 'align']) {
       const h = missionHowTo(t);
       expect(h.howTo.length).toBeGreaterThan(0);
       expect(h.unit.length).toBeGreaterThan(0);

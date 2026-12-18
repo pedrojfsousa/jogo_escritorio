@@ -8,6 +8,15 @@ export const DAY_START_MIN = 9 * 60; // 9h
 export const DAY_END_MIN = 18 * 60; // 18h
 export const DAY_REAL_MS = 600_000; // 10 min reais por dia
 export const DAILY_MS = 30_000;
+// Regras da sprint (lobby)
+export const INDIVIDUAL_TASKS_DEFAULT = 2, INDIVIDUAL_TASKS_MAX = 3;
+export const SPRINT_DAYS_DEFAULT = 5, SPRINT_DAYS_MAX = 10;
+export const DAY_MINUTES_DEFAULT = 10, DAY_MINUTES_MIN = 3, DAY_MINUTES_MAX = 20;
+// Palestra do Diretor: Moral da chegada
+export const MORAL_LECTURE_ON_TIME = 3, MORAL_LECTURE_LATE = -2;
+// Tarefas individuais
+export const MORAL_TASK_DONE = 3, MORAL_TASK_FAILED = -2, PTS_TASK_DONE = 5;
+export const TASK_AMOUNTS: Record<'harvest' | 'clean' | 'vibe', [number, number]> = { harvest: [1, 3], clean: [1, 2], vibe: [1, 1] };
 export const SNAPSHOT_HZ = 10;
 export const MOVE_SEND_HZ = 12;
 export const INTERACT_RADIUS = 48;

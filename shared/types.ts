@@ -42,18 +42,32 @@ export interface PlayerPublic {
   hints: string[];
   /** Desafio do Laboratório do próprio jogador (os outros clientes não exibem). */
   lab: LabPublic | null;
+  /** Tarefas individuais do dia (só o dono exibe). */
+  tasks: IndividualTask[];
 }
+export type TaskType = 'harvest' | 'clean' | 'vibe';
+export interface IndividualTask { type: TaskType; target: number; progress: number; done: boolean }
 export type PlotState = 'empty' | 'growing' | 'ready' | 'withered';
 export interface Plot {
   id: number; x: number; y: number; state: PlotState; growthMs: number; wetMs: number; dryMs: number;
   plantedBy: string | null; name: string | null; plantedAtMs: number; boost: 'clean' | 'dubious' | null;
 }
-export type MissionType = 'harvest' | 'clean' | 'clean-harvest' | 'vibe';
+export type MissionType = 'harvest' | 'clean' | 'clean-harvest' | 'vibe' | 'process' | 'align';
+/** Áreas que o admin marca como tarefas em grupo da Daily. */
+export type GroupArea = 'plantacao' | 'mina' | 'lab' | 'pantano' | 'reuniao';
+export interface SprintRules { groupAreas: GroupArea[]; individualTasks: number; days: number; dayMinutes: number }
 export interface Mission {
   id: string; templateId: string; type: MissionType; title: string; description: string;
   target: number; progress: number; deadlineMin: number; status: 'active' | 'done' | 'failed'; mudancinha: boolean;
 }
-export interface DailySummary { day: number; done: number; failed: number; harvests: number; headline: string; remainingMs: number }
+/** Resumo do dia anterior, mostrado na Daily seguinte. */
+export interface DailySummary {
+  day: number; done: number; failed: number; harvests: number; headline: string;
+  /** Quanto a Moral do time mudou ao longo do dia (da Daily ao fim do expediente). */
+  moralDelta: number;
+  /** Tarefas individuais de ontem, por pessoa. */
+  tasks: Record<string, { done: number; total: number }>;
+}
 export interface Award { playerId: string; playerName: string; title: string; description: string }
 export interface PodiumEntry { playerId: string; playerName: string; avatar: number; points: number }
 export interface CeremonyResult { entregas: number; moral: number; awards: Award[]; podium: PodiumEntry[] }
@@ -72,6 +86,7 @@ export interface Snapshot {
   missions: Mission[]; entregas: number; moral: number; summon: SummonPublic | null;
   blocks: MineBlock[]; station: { busyBy: string | null }; process: ProcessPublic | null;
   daily: DailySummary | null; ceremony: CeremonyResult | null;
+  rules: SprintRules; dailyRemainingMs: number; dailyReady: string[];
   /** Quem ocupa cada terminal do Laboratório. */
   labTerminals: (string | null)[];
 }
