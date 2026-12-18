@@ -2,20 +2,22 @@
 import {
   CHAIRS_GRAB_MS, CHAIRS_MAX, CHAIRS_MIN, CHAIRS_MUSIC_MAX_MS, CHAIRS_MUSIC_MIN_MS, INTERACT_RADIUS, MORAL_CHAIRS, MORAL_PONG,
   MORAL_PONG_RALLY, PONG_EARLY_MS, PONG_FIRST_MS, PONG_LATE_MS, PONG_LONG_RALLY, PONG_MIN_MS, PONG_POINTS, PONG_SERVE_DY, PONG_SERVE_MS,
-  PONG_SPEEDUP, POTATO_MAX, ARCADE_GRACE_MS, ARCADE_MIN_MS, ARCADE_MS, ARCADE_TARGET, MORAL_ARCADE, RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
+  PONG_SPEEDUP, POTATO_MAX, POTATO_MIN, POTATO_MIN_MS, POTATO_MAX_MS, POTATO_FLY_MS, MORAL_POTATO, ARCADE_GRACE_MS, ARCADE_MIN_MS, ARCADE_MS, ARCADE_TARGET, MORAL_ARCADE, RELAX_MORAL_CAP_PER_DAY, RELAX_QUEUE_RADIUS,
 } from '../shared/constants';
 import { MAP, isInside } from '../shared/map';
-import type { RelaxGame, RelaxPublic } from '../shared/types';
+import type { PotatoPublic, RelaxGame, RelaxPublic } from '../shared/types';
 import { addMoral } from './missions';
 import { arriveY, bounceDy, reaches } from '../shared/pong';
 import { arcadeMaxScore } from '../shared/arcade';
-import type { ChairsMatch, PongMatch, ServerPlayer, ServerState } from './state';
+import type { ChairsMatch, PongMatch, PotatoMatch, ServerPlayer, ServerState } from './state';
 
 export interface RelaxEmit {
   toast(playerId: string | null, text: string): void;
   banner(title: string, text: string): void;
   /** Fala sorteada do RH (Reestruturação). Opcional: sem ela, uma fala padrão. */
   rh?(): string;
+  /** Fala sorteada para quem assume a demanda na batata quente. Opcional. */
+  potato?(): string;
   /** Fala sorteada do ping-pong. Opcional. */
   pong?(): string;
 }
@@ -62,7 +64,7 @@ function award(s: ServerState, amount: number): number {
   return delta;
 }
 
-export function joinQueue(s: ServerState, playerId: string, game: RelaxGame): JoinResult {
+export function joinQueue(s: ServerState, playerId: string, game: RelaxGame, rng: () => number = Math.random): JoinResult {
   const p = s.players.get(playerId);
   if (!p || !p.connected || !relaxOpen(s) || !(typeof game === 'string' && game in SPOT)) return 'closed';
   if (dist(p, SPOT[game]) > RELAX_QUEUE_RADIUS) return 'far';
@@ -77,6 +79,7 @@ export function joinQueue(s: ServerState, playerId: string, game: RelaxGame): Jo
   if (q.length >= MAX[game]) return 'full';
   q.push(playerId);
   if (game === 'pong' && q.length === 2) startPong(s);
+  if (game === 'potato' && q.length === POTATO_MAX) startPotato(s, rng);
   return 'ok';
 }
 
@@ -106,6 +109,83 @@ export function startChairs(s: ServerState, playerId: string, rng: () => number)
     seated: Array<string | null>(n).fill(null), round: 1, worth: relaxWorth(s),
   };
   return true;
+}
+
+/** "Começar" da fila em que a pessoa está (Reestruturação ou Batata quente). */
+export function startQueued(s: ServerState, playerId: string, rng: () => number): boolean {
+  if (s.relax.chairs.queue.includes(playerId)) return startChairs(s, playerId, rng);
+  const q = s.relax.potato.queue;
+  if (!relaxOpen(s) || s.relax.potato.match || !q.includes(playerId) || q.length < POTATO_MIN) return false;
+  startPotato(s, rng);
+  return true;
+}
+
+// ---------- batata quente ----------
+
+function startPotato(s: ServerState, rng: () => number): void {
+  const players = s.relax.potato.queue.splice(0);
+  for (const id of players) { const p = s.players.get(id); if (p) Object.assign(p, { frozen: true, moving: false }); }
+  const now = s.relax.clockMs;
+  s.relax.potato.match = {
+    players, holder: players[Math.min(players.length - 1, Math.floor(rng() * players.length))], flying: null, lastFrom: null,
+    startMs: now, boomMs: now + POTATO_MIN_MS + Math.floor(rng() * (POTATO_MAX_MS - POTATO_MIN_MS + 1)), worth: relaxWorth(s),
+  };
+}
+
+function endPotato(s: ServerState, emit: RelaxEmit, loser: string | null): void {
+  const m = s.relax.potato.match!;
+  s.relax.potato.match = null;
+  m.players.forEach((id) => release(s, id));
+  if (!loser) {
+    for (const id of m.players) emit.toast(id, '🔥 A batata esfriou: gente de menos.');
+    return;
+  }
+  const line = emit.potato?.() ?? 'Quem pegou, resolve.';
+  const moral = m.worth ? award(s, MORAL_POTATO) : 0;
+  const text = `🔥 ${nameOf(s, loser)} assumiu a demanda. "${line}"${moral > 0 ? ` · +${moral} de Moral para o time` : ''}`;
+  for (const id of [...m.players, ...(m.players.includes(loser) ? [] : [loser])]) emit.toast(id, text);
+}
+
+/** Quem está com o chamado passa: 'next' (direita; se for o remetente, esquerda), 'left' ou 'right'. */
+export function potatoPass(s: ServerState, playerId: string, dir: unknown, emit: RelaxEmit): boolean {
+  const m = s.relax.potato.match;
+  if (!m || !relaxOpen(s) || m.flying || m.holder !== playerId || (dir !== 'next' && dir !== 'left' && dir !== 'right')) return false;
+  const n = m.players.length;
+  const i = m.players.indexOf(playerId);
+  const right = m.players[(i + 1) % n], left = m.players[(i - 1 + n) % n];
+  const guard = n > 2 ? m.lastFrom : null; // com 2, devolver é o único jeito
+  let to: string;
+  if (dir === 'next') to = right === guard ? left : right;
+  else {
+    to = dir === 'right' ? right : left;
+    if (to === guard) { emit.toast(playerId, '🔥 Devolver pro remetente não vale.'); return false; }
+  }
+  m.holder = null;
+  m.flying = { from: playerId, to, landMs: s.relax.clockMs + POTATO_FLY_MS };
+  return true;
+}
+
+function tickPotato(s: ServerState, emit: RelaxEmit): void {
+  const m = s.relax.potato.match;
+  if (!m) return;
+  const now = s.relax.clockMs;
+  if (now >= m.boomMs) { endPotato(s, emit, m.holder ?? m.flying?.to ?? null); return; }
+  if (m.flying && now >= m.flying.landMs) {
+    m.holder = m.flying.to;
+    m.lastFrom = m.flying.from;
+    m.flying = null;
+  }
+}
+
+/** Tira alguém da roda; o chamado que estava com ele (ou voando para ele) vai para o próximo. */
+function leavePotato(s: ServerState, m: PotatoMatch, playerId: string, emit: RelaxEmit): void {
+  const i = m.players.indexOf(playerId);
+  const next = m.players[(i + 1) % m.players.length];
+  m.players.splice(i, 1);
+  release(s, playerId);
+  if (m.players.length < 2) { endPotato(s, emit, null); return; }
+  if (m.holder === playerId || m.flying?.to === playerId) { m.holder = next; m.flying = null; }
+  if (m.lastFrom === playerId) m.lastFrom = null;
 }
 
 // ---------- fliperama ----------
@@ -342,6 +422,8 @@ export function leaveRelax(s: ServerState, playerId: string, emit: RelaxEmit, rn
     afterLeave(s, cm, rng, emit);
   }
   if (r.arcade.player === playerId) stopArcade(s);
+  r.potato.queue = r.potato.queue.filter((id) => id !== playerId);
+  if (r.potato.match?.players.includes(playerId)) leavePotato(s, r.potato.match, playerId, emit);
 }
 
 export function tickRelax(s: ServerState, dtMs: number, rng: () => number, emit: RelaxEmit): void {
@@ -356,12 +438,14 @@ export function tickRelax(s: ServerState, dtMs: number, rng: () => number, emit:
   tickPong(s, rng, emit);
   tickChairs(s, rng, emit);
   tickArcade(s);
+  tickPotato(s, emit);
   holdFlags(s);
 }
 
 /** Enquanto a partida roda, frozen/freeWalk de quem joga são da sala (o fim de uma convocação não os apaga). */
 function holdFlags(s: ServerState): void {
   for (const id of s.relax.pong.match?.players ?? []) { const p = s.players.get(id); if (p) p.frozen = true; }
+  for (const id of s.relax.potato.match?.players ?? []) { const p = s.players.get(id); if (p) p.frozen = true; }
   const ap = s.relax.arcade.player && s.players.get(s.relax.arcade.player);
   if (ap) ap.frozen = true;
   const m = s.relax.chairs.match;
@@ -382,10 +466,24 @@ export function cancelAllRelax(s: ServerState): void {
   r.pong = { queue: [], match: null };
   r.chairs = { queue: [], match: null };
   stopArcade(s);
+  for (const id of r.potato.match?.players ?? []) release(s, id);
+  r.potato = { queue: [], match: null };
 }
 
 export const relaxBusy = (s: ServerState): boolean =>
-  !!(s.relax.pong.queue.length || s.relax.pong.match || s.relax.chairs.queue.length || s.relax.chairs.match || s.relax.arcade.player);
+  !!(s.relax.pong.queue.length || s.relax.pong.match || s.relax.chairs.queue.length || s.relax.chairs.match || s.relax.arcade.player || s.relax.potato.queue.length || s.relax.potato.match);
+
+function potatoPublic(s: ServerState): PotatoPublic | null {
+  const m = s.relax.potato.match;
+  if (!m) return null;
+  const now = s.relax.clockMs;
+  const left = (m.boomMs - now) / Math.max(1, m.boomMs - m.startMs);
+  return {
+    players: [...m.players], holder: m.holder, lastFrom: m.lastFrom, worth: m.worth,
+    flying: m.flying && { from: m.flying.from, to: m.flying.to, progress: Math.min(1, Math.max(0, 1 - (m.flying.landMs - now) / POTATO_FLY_MS)) },
+    spark: left > 0.5 ? 0 : left > 0.2 ? 1 : 2,
+  };
+}
 
 export function relaxPublic(s: ServerState): RelaxPublic {
   const r = s.relax;
@@ -412,6 +510,6 @@ export function relaxPublic(s: ServerState): RelaxPublic {
       player: r.arcade.player, elapsedMs: r.arcade.player ? r.clockMs - r.arcade.startedMs : 0, worth: r.arcade.worth,
       record: r.arcade.record && { ...r.arcade.record },
     },
-    potato: { queue: [], match: null },
+    potato: { queue: [...r.potato.queue], match: potatoPublic(s) },
   };
 }
