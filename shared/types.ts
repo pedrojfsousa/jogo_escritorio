@@ -45,7 +45,7 @@ export interface PlayerPublic {
   /** Tarefas individuais do dia (só o dono exibe). */
   tasks: IndividualTask[];
 }
-export type TaskType = 'harvest' | 'clean' | 'vibe';
+export type TaskType = 'harvest' | 'clean' | 'vibe' | 'lake';
 export interface IndividualTask { type: TaskType; target: number; progress: number; done: boolean }
 export type PlotState = 'empty' | 'growing' | 'ready' | 'withered';
 export interface Plot {

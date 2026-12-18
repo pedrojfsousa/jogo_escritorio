@@ -32,7 +32,8 @@ export function howItWorks(r: SprintRules): string[] {
 export function taskLabel(t: IndividualTask): string {
   const what = t.type === 'harvest'
     ? `📊 Entregar ${plural(t.target, 'dashboard', 'dashboards')}`
-    : t.type === 'clean' ? `💎 Acertar ${t.target} na Mina` : `💻 Entregar ${t.target} app no Laboratório`;
+    : t.type === 'clean' ? `💎 Acertar ${t.target} na Mina`
+    : t.type === 'lake' ? '🧑‍💼 Arrancar uma previsão do Head de Dados' : `💻 Entregar ${t.target} app no Laboratório`;
   return `${what} (${Math.min(t.progress, t.target)}/${t.target})`;
 }
 

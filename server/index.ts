@@ -34,6 +34,7 @@ export function createApp(opts: AppOptions = {}) {
       banner: (title, text) => io.emit('banner', { title, text }),
       cleanCase: (playerId, c) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('cleanCase', c); },
       cleanResult: (playerId, r) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('cleanResult', r); },
+      lakeSay: (playerId, m) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('lakeSay', m); },
       interviewStart: (playerId, i) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('interviewStart', i); },
       interviewEnd: (playerId, e) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('interviewEnd', e); },
       labRaceStart: (playerId, r) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('labRaceStart', r); },
@@ -73,6 +74,7 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('labAction', guard('labAction', (a) => game.labAction(socket.id, a)));
     socket.on('labLeave', guard('labLeave', () => game.labLeave(socket.id)));
     socket.on('shopOpen', guard('shopOpen', () => game.shopOpen(socket.id)));
+    socket.on('lakeAsk', guard('lakeAsk', () => game.lakeAsk(socket.id)));
     socket.on('shopBuy', guard('shopBuy', () => game.shopBuy(socket.id)));
     socket.on('shopPick', guard('shopPick', (slot) => game.shopPick(socket.id, slot)));
     socket.on('relaxJoin', guard('relaxJoin', (gm) => game.relaxJoin(socket.id, gm)));

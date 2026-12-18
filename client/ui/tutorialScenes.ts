@@ -133,6 +133,18 @@ export function renderTutorial(id: TutorialId): TutorialCard {
         lines: ['<b>E</b> num terminal abre a corrida (10 🪙): <b>← →</b> trocam de faixa. Desvie dos 🐛 e pegue as 🎁, que revelam as frases do prompt.',
           'Depois arraste as frases na ordem <b>Persona → Pedido → Detalhe → Exigência → Reclamação final</b> e envie (5 🪙). 🟩 certo, 🟨 lugar errado, ⬛ intrusa. Uma vez por dia!'],
       };
+    case 'datalake':
+      return {
+        title: '🧑‍💼 Data lake em obras',
+        html: `<div class="tstage">
+          <span class="temoji" style="left:30px;top:30px">🧑‍💼</span>
+          ${key('E', 'press', 'left:90px;top:34px')}
+          <span class="temoji" style="left:160px;top:30px">💬</span>
+          <span class="temoji" style="left:230px;top:30px">🚧🚪</span>
+        </div>`,
+        lines: ['No corredor, na porta do Data lake, está o <b>Head de Dados</b>. <b>E</b> para perguntar sobre o Data lake: cada pergunta custa <b>2 🪙</b> e ele precisa de uns 3 segundos entre uma e outra.',
+          'Pode cair como <b>tarefa individual</b> do dia ("Arrancar uma previsão do Head de Dados"). A previsão é sempre a mesma, mas ele diz de jeitos diferentes. 😉'],
+      };
     case 'descompressao':
       return {
         title: '🛋️ Sala de Descompressão',

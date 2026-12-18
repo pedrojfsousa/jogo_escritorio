@@ -125,6 +125,22 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 0x3b2a1a, 4, 0, 24, 32); px(g, 0x5b3a1e, 6, 2, 20, 30);
     px(g, 0xf2c94c, 21, 16, 3, 3); px(g, 0xd4af37, 9, 5, 14, 5);
   });
+  make(scene, 'lake-door', 32, 32, (g) => {
+    px(g, 0x3b2a1a, 4, 0, 24, 32); px(g, 0x5b3a1e, 6, 2, 20, 30);
+    px(g, 0xf2c94c, 21, 16, 3, 3); px(g, 0xd4af37, 9, 5, 14, 5);
+    // fita de obra cruzando a porta
+    px(g, 0xf39c12, 2, 12, 28, 5); for (let x = 2; x < 30; x += 8) px(g, 0x222222, x, 12, 4, 5);
+    px(g, 0xf39c12, 2, 21, 28, 5); for (let x = 6; x < 30; x += 8) px(g, 0x222222, x, 21, 4, 5);
+  });
+  make(scene, 'head-dados', 32, 32, (g) => {
+    px(g, 0x000000, 8, 28, 16, 3, 0.25);
+    px(g, 0x1f2a36, 11, 23, 4, 6); px(g, 0x1f2a36, 17, 23, 4, 6);
+    px(g, 0x1f2a36, 9, 14, 14, 10); px(g, 0xffffff, 14, 14, 4, 6); px(g, 0x2c7be5, 15, 15, 2, 8); // terno, camisa e gravata azul
+    px(g, 0xf1c27d, 7, 15, 2, 7); px(g, 0xf1c27d, 23, 15, 2, 7);
+    px(g, 0xf1c27d, 10, 3, 12, 11); px(g, 0x7f8c8d, 9, 1, 14, 5);
+    px(g, 0x1b1b1b, 11, 7, 4, 3); px(g, 0x1b1b1b, 17, 7, 4, 3); px(g, 0xbfe3ff, 12, 8, 2, 1); px(g, 0xbfe3ff, 18, 8, 2, 1); // óculos
+    px(g, 0xffffff, 20, 17, 5, 7); px(g, 0x2b2118, 21, 19, 3, 1); px(g, 0x2b2118, 21, 21, 3, 1); // prancheta
+  });
   make(scene, 'table', 96, 40, (g) => {
     px(g, 0x000000, 4, 34, 88, 5, 0.2);
     px(g, 0x7a4a24, 0, 6, 96, 26); px(g, 0x93602f, 0, 6, 96, 4);

@@ -306,6 +306,11 @@ input.field {
 .lobby.compact .rules { margin: 0; text-align: left; }
 .lobby.compact .lobby-action p { margin: 0 0 4px; }
 
+/* Data lake em obras: conversa com o Head de Dados */
+.lake-bubble { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); width: min(520px, 92vw); z-index: 5; }
+.lake-q { opacity: .8; margin-bottom: 4px; }
+.lake-a { font-weight: 700; }
+
 /* Entrevista (cobrinha) */
 .interview { width: min(520px, 96vw); text-align: center; }
 .iv-head { font-size: 18px; }

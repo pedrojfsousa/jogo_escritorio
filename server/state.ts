@@ -3,6 +3,7 @@ import { MAP } from '../shared/map';
 import { DEFAULT_RULES } from './rules';
 import type { CardId, IndividualTask, SprintRules, LabColor, CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
 import type { PongFlight } from '../shared/pong';
+import type { LakeMemory } from './lake';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
@@ -100,6 +101,8 @@ export interface ServerState {
   moralAtDayStart: number;
   /** Tarefas individuais de hoje, por jogador (ficam com quem cai e volta). */
   tasks: Map<string, IndividualTask[]>;
+  /** O que o Head de Dados já respondeu a cada pessoa hoje (frases e intervalo). */
+  lake: Map<string, LakeMemory>;
   ceremony: CeremonyResult | null;
   harvestsToday: number;
   /** Relógio ativo da sessão: só anda na fase day, despausado. */
@@ -164,7 +167,7 @@ export function createInitialState(): ServerState {
   return {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
-    summon: null, scopeFrozen: 0, relax: emptyRelax(), summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
+    summon: null, scopeFrozen: 0, relax: emptyRelax(), summonPlan: [], daily: null, rules: { ...DEFAULT_RULES, groupAreas: [...DEFAULT_RULES.groupAreas] }, dailyReady: [], moralAtDayStart: MORAL_START, tasks: new Map(), lake: new Map(), ceremony: null, harvestsToday: 0, activeMs: 0,
     blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(), lab: emptyLab(),
   };
 }

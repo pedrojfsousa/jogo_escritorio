@@ -112,13 +112,38 @@ it('Sala da Diretoria: dentro do Escritório Central, porta passável, parede ao
   }
 });
 
-it('a placa do Data lake fica dentro da Sala de Descompressão e fora da Sala da Diretoria', () => {
-  const sign = MAP.zones.find((z) => z.id === 'design')!.sign!;
-  expect(isInside(MAP.directorRoom, sign.x, sign.y)).toBe(false);
-  expect(isInside(MAP.relax.room, sign.x, sign.y)).toBe(true);
-  expect(collides(sign.x, sign.y, 10)).toBe(false);
-  // encostada na parede do data lake (linha 22)
-  expect(collides(sign.x, sign.y + TILE, 10)).toBe(true);
+it('Sala da Diretoria fica centralizada no Escritório Central, com corredores dos dois lados', () => {
+  const central = MAP.zones.find((z) => z.id === 'central')!.rect;
+  const room = MAP.directorRoom;
+  const left = room.x - central.x, right = central.x + central.w - (room.x + room.w);
+  expect(Math.abs(left - right)).toBeLessThan(TILE);
+});
+
+it('porta do Data lake: parede sólida no corredor leste; Head e placa em chão livre e perto dela', () => {
+  const central = MAP.zones.find((z) => z.id === 'central')!.rect;
+  const { door, head, sign } = MAP.lake;
+  expect(collides(door.x, door.y, 10)).toBe(true);
+  for (const p of [head, sign]) {
+    expect(isInside(central, p.x, p.y)).toBe(true);
+    expect(collides(p.x, p.y, 10)).toBe(false);
+    expect(isInside(MAP.directorRoom, p.x, p.y)).toBe(false);
+    expect(isInside(MAP.relax.room, p.x, p.y)).toBe(false);
+  }
+  expect(Math.hypot(head.x - door.x, head.y - door.y)).toBeLessThanOrEqual(1.5 * TILE);
+  expect(Math.hypot(sign.x - door.x, sign.y - door.y)).toBeLessThanOrEqual(3 * TILE);
+  expect(MAP.zones.find((z) => z.id === 'design')!.sign).toEqual(sign);
+});
+
+it('corredores: cinco jogadores passam de cima a baixo dos dois lados da Diretoria', () => {
+  for (const tx of [24, 25]) for (let ty = 1.5; ty <= 28.5; ty += 0.5) expect(collides((tx + 0.5) * TILE, ty * TILE, 10)).toBe(false);
+  for (const tx of [14, 15]) for (let ty = 9.5; ty <= 28.5; ty += 0.5) expect(collides((tx + 0.5) * TILE, ty * TILE, 10)).toBe(false);
+});
+
+it('do ponto de nascimento até o Head de Dados o caminho é livre', () => {
+  const via = { x: MAP.lake.head.x, y: 12.5 * TILE };
+  for (const [p, q] of [[MAP.spawn, via], [via, MAP.lake.head]] as const) {
+    for (let i = 0; i <= 60; i++) expect(collides(p.x + ((q.x - p.x) * i) / 60, p.y + ((q.y - p.y) * i) / 60, 10)).toBe(false);
+  }
 });
 
 it('Sala de Descompressão: zona aberta, porta (26,18) passável, (26,16) parede, caminho livre da porta até o centro', () => {

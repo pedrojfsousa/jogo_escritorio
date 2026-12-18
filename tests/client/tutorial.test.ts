@@ -86,6 +86,13 @@ describe('dueTutorials', () => {
     expect(dueTutorials(snap(), center('descompressao'), ME, ALL_BUT('descompressao'))).toEqual(['descompressao']);
     expect(dueTutorials(snap(), FAR, ME, ALL_BUT('descompressao'))).toEqual([]);
   });
+  it('perto do Head de Dados dispara datalake; longe, não', () => {
+    const near = { x: MAP.lake.head.x - 40, y: MAP.lake.head.y };
+    expect(dueTutorials(snap(), near, ME, ALL_BUT('datalake'))).toEqual(['datalake']);
+    expect(dueTutorials(snap(), { x: MAP.lake.head.x - 150, y: MAP.lake.head.y }, ME, ALL_BUT('datalake'))).toEqual([]);
+    expect(dueTutorials(snap(), FAR, ME, ALL_BUT('datalake'))).toEqual([]);
+    expect(TUTORIAL_ORDER.at(-1)).toBe('datalake');
+  });
   it('vários devidos saem na ordem de TUTORIAL_ORDER', () => {
     const due = dueTutorials(snap({ summon: summon([ME]) }, { tokens: 50 }), center('mina'), ME, new Set());
     expect(due).toEqual(['inicio', 'tokens', 'convocacao', 'mina']);
@@ -106,12 +113,12 @@ describe('textos', () => {
     expect(missionHowTo('clean').unit).toContain('dados limpos');
     expect(missionHowTo('xyz')).toEqual({ howTo: '', unit: 'feitos' });
   });
-  it('ICON_LEGEND tem os 24 ícones sem repetir, incluindo 🔎, 🃏, 💸, 🏓, 🪑, 🕹️, 🔥 e os do Laboratório', () => {
-    expect(ICON_LEGEND).toHaveLength(24);
+  it('ICON_LEGEND tem os 25 ícones sem repetir, incluindo 🔎, 🃏, 💸, 🏓, 🪑, 🕹️, 🔥, 🧑‍💼 e os do Laboratório', () => {
+    expect(ICON_LEGEND).toHaveLength(25);
     expect(ICON_LEGEND.map((i) => i.icon)).toContain('🔎');
-    for (const ic of ['🃏', '💸', '🏓', '🪑', '🕹️', '🔥']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
+    for (const ic of ['🃏', '💸', '🏓', '🪑', '🕹️', '🔥', '🧑‍💼']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
     for (const ic of ['🐛', '🎁', '🟩', '🟨', '⬛']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
-    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(24);
+    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(25);
     for (const i of ICON_LEGEND) expect(i.desc.length).toBeGreaterThan(0);
   });
 });

@@ -1,5 +1,5 @@
 import {
-  LAB_ALL_REVEALED_PTS, LAB_PTS_BY_TRY, LAB_RACE_COST, LAB_SEND_COST,
+  LAB_ALL_REVEALED_PTS, LAB_PTS_BY_TRY, LAB_RACE_COST, LAB_SEND_COST, LAKE_ASK_COST,
   INTERVIEW_GOAL, INTERVIEW_TIME_MS, MORAL_PROCESS_DONE, PROCESS_HEADLINE, PTS_DISCARD_FAKE, PTS_INTERVIEW, PTS_PROCESS_PER_POSTIT, TOKENS_INTERVIEW,
   MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
   CARD_CHOICES, CARD_PRICE, INTERACT_RADIUS, EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_TASK_DONE, PTS_TASK_DONE, MORAL_WITHERED, TILE,
@@ -10,6 +10,7 @@ import type { TaskType, SprintRules, BoardAction, CleanCase, CleanResult, HostAc
 import { computeAwards } from './awards';
 import { advanceClock, endDailyNow, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import { sanitizeRules } from './rules';
+import { lakeAsk } from './lake';
 import { dealAllTasks, dealTasks, progressTask, settleTasks } from './tasks';
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
@@ -44,6 +45,7 @@ export interface Emitter {
   labRaceEnd(playerId: string): void;
   shopDeal(playerId: string): void;
   shopReveal(playerId: string, r: { slot: number; card: CardInfo }): void;
+  lakeSay(playerId: string, m: { question: string; answer: string }): void;
 }
 
 export const LAB_DRAFT = 'O expediente acabou e o prompt ficou no rascunho.';
@@ -229,7 +231,8 @@ export class Game {
     addMoral(this.state, MORAL_TASK_DONE);
     this.award(playerId, PTS_TASK_DONE);
     p.stats.tasksDone++;
-    const what = type === 'harvest' ? `Entregar ${t.target} dashboard(s)` : type === 'clean' ? `Acertar ${t.target} na Mina` : 'Entregar um app';
+    const what = type === 'harvest' ? `Entregar ${t.target} dashboard(s)` : type === 'clean' ? `Acertar ${t.target} na Mina`
+      : type === 'lake' ? 'Arrancar uma previsão do Head de Dados' : 'Entregar um app';
     this.emit.toast(playerId, `✅ Tarefa individual concluída: ${what} (+${PTS_TASK_DONE} ⭐)`);
   }
 
@@ -512,6 +515,23 @@ export class Game {
   }
 
   /** Convocado que ainda não chegou à sala. */
+  /** Data lake em obras: pergunta ao Head de Dados (custa tokens, tem intervalo e conta para a tarefa 'lake'). */
+  lakeAsk(socketId: string): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p || !p.connected || p.frozen || s.cleaning?.playerId === p.id || this.interviewing(p.id) || this.atTerminal(p.id) || this.pendingSummon(p.id)) return;
+    const r = lakeAsk(s, p, this.content.lake, this.rng, { canAct: canAct(p) });
+    if (!r.ok) {
+      if (r.why === 'busy') this.emit.toast(p.id, this.content.lake.busy);
+      else if (r.why === 'closed') this.emit.toast(p.id, this.content.lake.closed);
+      else if (r.why === 'tired') this.emit.toast(p.id, LIMIT_TOAST);
+      return;
+    }
+    spendTokens(p, LAKE_ASK_COST);
+    this.emit.lakeSay(p.id, { question: r.question, answer: r.answer });
+    this.taskStep(p.id, 'lake');
+  }
+
   private pendingSummon(playerId: string): boolean {
     const sm = this.state.summon;
     return !!sm && sm.phase === 'calling' && sm.calledIds.includes(playerId) && !sm.arrivedIds.includes(playerId);

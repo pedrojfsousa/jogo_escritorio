@@ -24,8 +24,9 @@ const walls: Rect[] = [
   t(13, 24, 1, 5),
   // sala de reunião (porta embaixo, no tile x=19)
   t(15, 2, 9, 1), t(15, 2, 1, 7), t(23, 2, 1, 7), t(15, 8, 4, 1), t(20, 8, 4, 1),
-  // Sala da Diretoria (porta em cima, no tile x=22)
-  t(19, 20, 3, 1), t(23, 20, 3, 1), t(19, 20, 1, 9),
+  // Sala da Diretoria, centralizada no Escritório Central (porta em cima, no tile x=19); corredores de 2 tiles dos dois lados.
+  // A parede leste (x=26) segue inteira: a porta do Data lake, no tile (26,25), é trancada.
+  t(16, 20, 3, 1), t(20, 20, 4, 1), t(16, 20, 1, 9), t(23, 20, 1, 9),
 ];
 
 const plots: { id: number; x: number; y: number }[] = [];
@@ -40,12 +41,12 @@ export const MAP = {
   zones: [
     { id: 'dashboards', name: 'Plantação de Dashboards', rect: t(1, 8, 13, 14), open: true },
     { id: 'central', name: 'Escritório Central', rect: t(14, 1, 12, 28), open: true },
-    { id: 'diretoria', name: 'Sala da Diretoria', rect: t(20, 21, 6, 8), open: true },
+    { id: 'diretoria', name: 'Sala da Diretoria', rect: t(17, 21, 6, 8), open: true },
     { id: 'mina', name: 'Mina de Dados', rect: t(1, 1, 12, 6), open: true },
     { id: 'processos', name: 'Pântano dos Processos', rect: t(1, 23, 12, 6), open: true },
     { id: 'vibecoding', name: 'Laboratório de Vibecoding', rect: t(27, 1, 12, 13), open: true },
     { id: 'descompressao', name: 'Sala de Descompressão', rect: t(27, 15, 12, 7), open: true },
-    { id: 'design', name: 'Data lake em obras (até o final do ano fica pronto)', rect: t(27, 23, 12, 6), open: false, sign: c(38, 21) },
+    { id: 'design', name: 'Data lake em obras (até o final do ano fica pronto)', rect: t(27, 23, 12, 6), open: false, sign: c(25, 23) },
   ] as Zone[],
   plots,
   mineBlocks,
@@ -54,9 +55,11 @@ export const MAP = {
   processBoard: c(7, 24),
   labTerminals: [c(30, 3), c(33, 3), c(36, 3)],
   meetingRoom: t(16, 3, 7, 5),
-  directorRoom: t(20, 21, 6, 8),
+  directorRoom: t(17, 21, 6, 8),
   /** Balcão do Orçamento da Diretoria (loja de cartas). */
-  shop: c(23, 27),
+  shop: c(20, 27),
+  /** Data lake em obras: porta trancada na parede leste, o Head de Dados na frente e a placa de obras no corredor. */
+  lake: { door: c(26, 25), head: c(25, 25), sign: c(25, 23) },
   /** Sala de Descompressão: equipamentos dos jogos. */
   relax: {
     room: t(27, 15, 12, 7),
@@ -69,7 +72,7 @@ export const MAP = {
     potato: c(35, 18),
   },
   board: c(19, 12),
-  directorDoor: c(22, 20),
+  directorDoor: c(19, 20),
   spawn: c(19, 16),
 };
 
