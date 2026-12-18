@@ -307,7 +307,7 @@ input.field {
 .lobby.compact .lobby-action p { margin: 0 0 4px; }
 
 /* Data lake em obras: conversa com o Head de Dados */
-.lake-bubble { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); width: min(520px, 92vw); z-index: 5; }
+.lake-bubble { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); width: min(520px, 92vw); z-index: 5; }
 .lake-q { opacity: .8; margin-bottom: 4px; }
 .lake-a { font-weight: 700; }
 
