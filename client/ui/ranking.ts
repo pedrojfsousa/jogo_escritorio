@@ -1,6 +1,7 @@
 import type { Snapshot } from '../../shared/types';
 import { myId, onSnapshot } from '../net';
-import { el, esc, patchHtml, rightCol } from './dom';
+import { el, patchHtml, rightCol } from './dom';
+import { rankingHtml } from './rankingView';
 
 let panel: HTMLDivElement;
 
@@ -17,11 +18,6 @@ export function initRanking(): void {
 function render(s: Snapshot): void {
   panel.hidden = s.phase === 'lobby' || s.phase === 'ceremony';
   if (panel.hidden) return;
-  const rows = s.players
-    .filter((p) => p.connected)
-    .sort((a, b) => b.points - a.points)
-    .map((p, i) => `<li class="${p.id === myId() ? 'me' : ''}"><span>${i + 1}. ${esc(p.name)}</span><span>⭐ ${p.points}</span></li>`)
-    .join('');
-  const html = `<div class="ranking-title">🏁 Ranking</div><ol>${rows}</ol>`;
+  const html = rankingHtml(s.players, s.topSpenderId, myId());
   patchHtml(panel, html);
 }

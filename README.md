@@ -36,6 +36,15 @@ DEBUG_SPEED=60 npm run dev
 - Resultado: medidor **cheio** cancela a mudança; **na marca da metade** o extra cai pela metade (+1); **abaixo**, a mudança vem inteira (+2; no Laboratório o extra é +1, então a metade já cancela). Ninguém na sala: a mudança vem inteira.
 - Durante a negociação a demanda aparece como "🗣️ em negociação" no quadro e as outras convocações esperam.
 
+
+## Orçamento da Diretoria (loja de cartas)
+
+- 🃏 No balcão da **Sala da Diretoria**, aperte **E**: **20 ⭐** compram uma carta surpresa. Aparecem 3 cartas viradas; escolha uma com o mouse ou com as teclas **1–3** e o servidor revela o que saiu. Só funciona durante o expediente, sem pausa e sem convocação ativa.
+- As cartas (peso do sorteio): ☕ Café pra todos 25 (+5 de Moral) · 🔋 Recarga de tokens 25 · 📧 Reunião que poderia ser e-mail 20 (cancela a próxima palestra; sem palestra pendente, devolve os 20 ⭐) · 🧊 Escopo congelado 15 (a próxima demanda fecha sem mudancinha, até o fim do dia) · 🎁 Brinde corporativo 10 (nada) · 💰 Bônus de produtividade 5 (devolve 30 ⭐).
+- Gastar ⭐ baixa o seu ranking. Quem mais gastou fica com o 💸 ao lado do nome e leva o prêmio **Maior Cliente da Diretoria** na cerimônia (empate: o primeiro da lista).
+- A carta paga fica guardada no servidor: se você fechar o painel ou der F5, ao abrir o balcão de novo as 3 cartas voltam.
+- Os textos ficam em `content/cards.json`; preço, pesos e valores em `shared/constants.ts`.
+
 ## Mina de Dados
 
 - ⛏️ **Minerar**: segure E num bloco da Mina (5 tokens, +1 ⭐) para ganhar um arquivo bruto 📄. A mochila leva até 3 arquivos.
@@ -89,6 +98,7 @@ Todos os textos ficam em `content/`:
 | Arquivo | O que tem |
 |---|---|
 | `missions.json` | demandas do Jira (colheita, Mina e Laboratório) e o texto da "mudancinha" |
+| `cards.json` | as 6 cartas da loja do Orçamento da Diretoria (emoji, título e texto de cada uma) |
 | `prompts.json` | Laboratório: pedidos (5 frases na ordem certa + 2 intrusas) e respostas da IA |
 | `alignment.json` | Reunião de Alinhamento: falas da chamada (`callTexts`) e frases de quando alinha (`doneTexts`) |
 | `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |

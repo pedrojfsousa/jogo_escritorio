@@ -2,10 +2,11 @@ import {
   LAB_ALL_REVEALED_PTS, LAB_PTS_BY_TRY, LAB_RACE_COST, LAB_SEND_COST,
   INTERVIEW_GOAL, INTERVIEW_TIME_MS, MORAL_PROCESS_DONE, PROCESS_HEADLINE, PTS_DISCARD_FAKE, PTS_INTERVIEW, PTS_PROCESS_PER_POSTIT, TOKENS_INTERVIEW,
   MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
-  EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_TASK_DONE, PTS_TASK_DONE, MORAL_WITHERED, TILE,
+  CARD_CHOICES, CARD_PRICE, INTERACT_RADIUS, EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_TASK_DONE, PTS_TASK_DONE, MORAL_WITHERED, TILE,
 } from '../shared/constants';
+import { MAP } from '../shared/map';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
-import type { TaskType, SprintRules, BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, LabAction, LabBox, Snapshot } from '../shared/types';
+import type { TaskType, SprintRules, BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, LabAction, LabBox, CardInfo, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
 import { advanceClock, endDailyNow, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import { sanitizeRules } from './rules';
@@ -23,6 +24,7 @@ import {
   startInterview, tickInterviews, tickProcess,
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
+import { buyCard, pickCard, shopOpen, topSpender } from './shop';
 import { alignTap, cancelSummon, lectureTap, negotiateTap, planSummons, resolveChange, seatAll, sit, startChange, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
@@ -39,6 +41,8 @@ export interface Emitter {
   labRaceStart(playerId: string, r: { timeMs: number }): void;
   labBoxResult(playerId: string, b: LabBox): void;
   labRaceEnd(playerId: string): void;
+  shopDeal(playerId: string): void;
+  shopReveal(playerId: string, r: { slot: number; card: CardInfo }): void;
 }
 
 export const LAB_DRAFT = 'O expediente acabou e o prompt ficou no rascunho.';
@@ -81,6 +85,7 @@ export class Game {
       }
       cancelSummon(s);
       s.summonPlan = [];
+      s.scopeFrozen = 0;
       this.cancelCleaning();
       this.cancelInterviewing();
       for (const id of endLabDay(s)) { this.emit.labRaceEnd(id); this.emit.toast(id, LAB_DRAFT); }
@@ -103,6 +108,14 @@ export class Game {
       for (const p of s.players.values()) p.frozen = false;
     },
     onCeremony: (s) => {
+      // Carta paga e não escolhida até o fim da sessão: devolve as ⭐ (e o gasto) antes do ranking e dos prêmios.
+      for (const p of s.players.values()) {
+        if (!p.pendingCard) continue;
+        p.pendingCard = null;
+        p.stats.spent = Math.max(0, p.stats.spent - CARD_PRICE);
+        this.award(p.id, CARD_PRICE);
+        this.emit.toast(p.id, `🃏 A carta que você não escolheu foi estornada: +${CARD_PRICE} ⭐`);
+      }
       s.ceremony = {
         entregas: s.entregas, moral: s.moral,
         awards: computeAwards([...s.players.values()], this.content.awards, this.content.fallbackAwards),
@@ -166,6 +179,30 @@ export class Game {
   negotiateTap(socketId: string): void {
     const p = this.bySocket(socketId);
     if (p && this.state.phase === 'day' && !this.state.paused) negotiateTap(this.state, p.id);
+  }
+
+  /** Abre o balcão: com carta já paga (F5, queda), as 3 cartas voltam viradas. */
+  shopOpen(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p?.pendingCard) this.emit.shopDeal(p.id);
+  }
+
+  shopBuy(socketId: string): void {
+    const p = this.bySocket(socketId);
+    const s = this.state;
+    if (!p || !shopOpen(s)) { if (p) this.emit.toast(p.id, 'A Diretoria está em reunião'); return; }
+    if (Math.hypot(p.x - MAP.shop.x, p.y - MAP.shop.y) > INTERACT_RADIUS) { this.emit.toast(p.id, 'Chegue mais perto do balcão'); return; }
+    const r = buyCard(s, p.id, this.rng);
+    if (r === 'noStars') this.emit.toast(p.id, `Faltam ⭐ para uma carta (${CARD_PRICE})`);
+    else if (r === 'closed') this.emit.toast(p.id, 'A Diretoria está em reunião');
+    else this.emit.shopDeal(p.id);
+  }
+
+  shopPick(socketId: string, slot: unknown): void {
+    const p = this.bySocket(socketId);
+    if (!p || typeof slot !== 'number' || !Number.isInteger(slot) || slot < 0 || slot >= CARD_CHOICES) return;
+    const card = pickCard(this.state, p.id, this.content.cards, (id, d) => this.award(id, d), (id, t) => this.emit.toast(id, t));
+    if (card) this.emit.shopReveal(p.id, { slot, card });
   }
 
   alignTap(socketId: string): void {
@@ -522,6 +559,7 @@ export class Game {
         : null,
       blocks: s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y, ready: b.respawnMs <= 0 })),
       station: { busyBy: s.cleaning?.playerId ?? null },
+      topSpenderId: topSpender(s.players.values()),
       process: processPublic(s, this.content.npcs),
       daily: s.daily && s.phase === 'daily' ? { ...s.daily } : null,
       rules: { ...s.rules, groupAreas: [...s.rules.groupAreas] },

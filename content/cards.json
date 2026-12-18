@@ -1,0 +1,8 @@
+[
+  { "id": "cafe", "emoji": "☕", "title": "Café pra todos", "text": "Alguém pagou o café da copa. A Moral sobe; o açúcar, não volta." },
+  { "id": "recarga", "emoji": "🔋", "title": "Recarga de tokens", "text": "A Diretoria liberou mais um mês de plano só para você. Tokens lá em cima." },
+  { "id": "email", "emoji": "📧", "title": "Reunião que poderia ser e-mail", "text": "A próxima palestra do Diretor virou e-mail. Ninguém vai ler, mas ninguém precisa assistir." },
+  { "id": "escopo", "emoji": "🧊", "title": "Escopo congelado", "text": "A próxima demanda fecha sem mudancinha. A Diretoria jura que o escopo agora é definitivo." },
+  { "id": "brinde", "emoji": "🎁", "title": "Brinde corporativo", "text": "Uma caneca com o logo antigo da empresa. Não faz nada, mas é sua." },
+  { "id": "bonus", "emoji": "💰", "title": "Bônus de produtividade", "text": "O RH aprovou um bônus de 30 ⭐. Foi aprovado numa planilha de 2019." }
+]

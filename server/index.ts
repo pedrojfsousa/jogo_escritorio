@@ -39,6 +39,8 @@ export function createApp(opts: AppOptions = {}) {
       labRaceStart: (playerId, r) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('labRaceStart', r); },
       labBoxResult: (playerId, b) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('labBoxResult', b); },
       labRaceEnd: (playerId) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('labRaceEnd'); },
+      shopDeal: (playerId) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('shopDeal'); },
+      shopReveal: (playerId, r) => { const sid = game.state.players.get(playerId)?.socketId; if (sid) io.to(sid).emit('shopReveal', r); },
     },
   });
 
@@ -70,6 +72,9 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('labRaceEnd', guard('labRaceEnd', () => game.labRaceEnd(socket.id)));
     socket.on('labAction', guard('labAction', (a) => game.labAction(socket.id, a)));
     socket.on('labLeave', guard('labLeave', () => game.labLeave(socket.id)));
+    socket.on('shopOpen', guard('shopOpen', () => game.shopOpen(socket.id)));
+    socket.on('shopBuy', guard('shopBuy', () => game.shopBuy(socket.id)));
+    socket.on('shopPick', guard('shopPick', (slot) => game.shopPick(socket.id, slot)));
     socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));
     socket.on('disconnect', guard('disconnect', () => game.disconnect(socket.id)));
   });

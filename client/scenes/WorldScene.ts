@@ -21,6 +21,7 @@ import { closeProcess, initProcess, openProcess, processOpen } from '../ui/proce
 import { checkTutorials, initTutorials } from '../ui/tutorial';
 import { initTutorialArt } from '../ui/tutorialScenes';
 import { helpOpen, initHelp } from '../ui/help';
+import { initShop, openShop, shopPanelOpen } from '../ui/shop';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
@@ -32,6 +33,7 @@ type Target =
   | { kind: 'process' }
   | { kind: 'terminal'; id: number }
   | { kind: 'sign' }
+  | { kind: 'shop' }
   | null;
 
 const PLOT_VERB: Record<PlotState, string> = { empty: 'Plantar', growing: 'Regar', ready: 'Colher', withered: 'Limpar' };
@@ -127,6 +129,7 @@ export class WorldScene extends Phaser.Scene {
     initHud();
     initRanking();
     initClean();
+    initShop();
     initInterview();
     initAlign();
     initLab();
@@ -227,6 +230,10 @@ export class WorldScene extends Phaser.Scene {
     this.add.text(MAP.directorRoom.x + MAP.directorRoom.w / 2, MAP.directorRoom.y + 10, 'Sala da Diretoria', {
       fontFamily: 'monospace', fontSize: '9px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
     }).setOrigin(0.5).setDepth(-4);
+    this.add.image(MAP.shop.x, MAP.shop.y, 'table').setDepth(MAP.shop.y);
+    this.add.text(MAP.shop.x, MAP.shop.y - 26, '🃏 Orçamento da Diretoria', {
+      fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
+    }).setOrigin(0.5).setDepth(5000);
     this.add.image(MAP.directorDoor.x, MAP.directorDoor.y, 'door').setDepth(MAP.directorDoor.y);
     this.add.text(MAP.directorDoor.x, MAP.directorDoor.y - 22, 'Diretoria', {
       fontFamily: 'monospace', fontSize: '8px', color: '#ffffff', stroke: '#2b2118', strokeThickness: 3, resolution: 4,
@@ -374,6 +381,7 @@ export class WorldScene extends Phaser.Scene {
       if (best) return best;
       if (Phaser.Math.Distance.Between(me.x, me.y, MAP.processBoard.x, MAP.processBoard.y) <= BOARD_RADIUS) return { kind: 'process' };
     }
+    if (Phaser.Math.Distance.Between(me.x, me.y, MAP.shop.x, MAP.shop.y) <= INTERACT_RADIUS) return { kind: 'shop' };
     for (const z of MAP.zones) {
       if (z.sign && Phaser.Math.Distance.Between(me.x, me.y, z.sign.x, z.sign.y) <= INTERACT_RADIUS) return { kind: 'sign' };
     }
@@ -391,7 +399,7 @@ export class WorldScene extends Phaser.Scene {
     if (cleanOpen() || interviewOpen() || labOpen()) { setPrompt(null); return; }
 
     // Ajuda aberta: o mundo não reage ao E.
-    if (helpOpen() || hostMenuOpen()) { setPrompt(null); this.holdTarget = null; return; }
+    if (helpOpen() || hostMenuOpen() || shopPanelOpen()) { setPrompt(null); this.holdTarget = null; return; }
 
     // Quadro do Processo aberto: E fecha; sair de perto fecha.
     if (processOpen()) {
@@ -440,6 +448,8 @@ export class WorldScene extends Phaser.Scene {
         : 'E: Terminal de Vibecoding (10 🪙)');
     } else if (target?.kind === 'process') {
       setPrompt('E: Abrir as Demandas do Jira');
+    } else if (target?.kind === 'shop') {
+      setPrompt('E: Orçamento da Diretoria');
     } else if (target?.kind === 'sign') {
       setPrompt('E: Ler placa');
     } else {
@@ -472,6 +482,7 @@ export class WorldScene extends Phaser.Scene {
     if (eJust && target?.kind === 'npc') socket.emit('interact', { kind: 'npc', id: target.id });
     if (eJust && target?.kind === 'station') socket.emit('interact', { kind: 'station' });
     if (eJust && target?.kind === 'terminal') socket.emit('interact', { kind: 'terminal', id: target.id });
+    if (eJust && target?.kind === 'shop') openShop();
     if (eJust && target?.kind === 'sign') toast('🚧 Data lake em obras. Previsão: até o final do ano. Qual ano? Não perguntaram.');
   }
 

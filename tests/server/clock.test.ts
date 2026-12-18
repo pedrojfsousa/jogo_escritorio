@@ -165,6 +165,22 @@ describe('validação do conteúdo', () => {
     const p = prompts(); p.requests[0].fakes[0] = p.requests[0].phrases[0];
     expect(() => loadContent(withBroken('prompts.json', p))).toThrow(/prompts\.json/);
   });
+  const cards = () => JSON.parse(fs.readFileSync('content/cards.json', 'utf8'));
+  it('cards.json traz as 6 cartas, cada id uma vez', () => {
+    const c = loadContent().cards;
+    expect(c.map((x) => x.id).sort()).toEqual(['bonus', 'brinde', 'cafe', 'email', 'escopo', 'recarga']);
+    c.forEach((x) => { expect(x.emoji).toBeTruthy(); expect(x.title).toBeTruthy(); expect(x.text).toBeTruthy(); });
+  });
+  it('cards.json com id repetido ou faltando falha citando o arquivo', () => {
+    const dup = cards(); dup[1].id = dup[0].id;
+    expect(() => loadContent(withBroken('cards.json', dup))).toThrow(/cards\.json/);
+    const miss = cards().slice(1);
+    expect(() => loadContent(withBroken('cards.json', miss))).toThrow(/cards\.json/);
+  });
+  it('cards.json com carta sem texto falha apontando a posição', () => {
+    const c = cards(); delete c[2].text;
+    expect(() => loadContent(withBroken('cards.json', c))).toThrow(/cards\.json.*#3.*text/);
+  });
   it('interview.json com menos de 8 frases falha', () => {
     expect(() => loadContent(withBroken('interview.json', ['a', 'b']))).toThrow(/interview\.json/);
   });

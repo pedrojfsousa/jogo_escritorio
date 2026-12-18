@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { LAB_FAKES, LAB_MIN_REQUESTS, LAB_SLOTS, CLEAN_OPTIONS, DAY_END_MIN, DAY_START_MIN, SPRINT_DAYS_MAX, NPC_COUNT, PROCESS_FAKES, PROCESS_STEPS } from '../shared/constants';
-import type { MissionType } from '../shared/types';
+import type { CardId, CardInfo, MissionType } from '../shared/types';
 import { emptyStats, type Stats } from './state';
 
 export interface MissionTemplate {
@@ -32,6 +32,8 @@ export interface Content {
   alignment: AlignmentTexts;
   /** Pedidos e respostas do Laboratório de Vibecoding. */
   prompts: Prompts;
+  /** Textos das cartas da loja da Diretoria (um por carta). */
+  cards: CardInfo[];
 }
 export interface AlignmentTexts { callTexts: string[]; doneTexts: string[] }
 /** phrases: 5 frases na ordem certa (Persona, Pedido, Detalhe, Exigência, Reclamação final); fakes: 2 intrusas. */
@@ -190,6 +192,20 @@ function interviewPhrases(data: unknown): string[] {
   return out;
 }
 
+const CARD_IDS: CardId[] = ['cafe', 'recarga', 'email', 'escopo', 'brinde', 'bonus'];
+
+function cardsFile(data: unknown): CardInfo[] {
+  const F = 'cards.json';
+  const out = list(data, F).map((v, i): CardInfo => {
+    const o = obj(v, F, i);
+    if (!CARD_IDS.includes(o.id as CardId)) fail(F, i, `campo "id" precisa ser um destes: ${CARD_IDS.join(', ')}`);
+    return { id: o.id as CardId, emoji: text(o, 'emoji', F, i), title: text(o, 'title', F, i), text: text(o, 'text', F, i) };
+  });
+  const ids = out.map((c) => c.id);
+  for (const id of CARD_IDS) if (ids.filter((x) => x === id).length !== 1) fail(F, null, `precisa de exatamente uma carta com id "${id}"`);
+  return out;
+}
+
 function alignmentTexts(data: unknown): AlignmentTexts {
   const F = 'alignment.json';
   if (typeof data !== 'object' || data === null || Array.isArray(data)) fail(F, null, 'precisa ser um objeto { "callTexts": [...], "doneTexts": [...] }');
@@ -243,5 +259,6 @@ export function loadContent(dir = 'content'): Content {
     interview: interviewPhrases(read(dir, 'interview.json')),
     alignment: alignmentTexts(read(dir, 'alignment.json')),
     prompts: prompts(read(dir, 'prompts.json')),
+    cards: cardsFile(read(dir, 'cards.json')),
   };
 }

@@ -52,6 +52,8 @@ export const MAP = {
   labTerminals: [c(30, 3), c(33, 3), c(36, 3)],
   meetingRoom: t(16, 3, 7, 5),
   directorRoom: t(20, 21, 6, 8),
+  /** Balcão do Orçamento da Diretoria (loja de cartas). */
+  shop: c(23, 27),
   board: c(19, 12),
   directorDoor: c(22, 20),
   spawn: c(19, 16),

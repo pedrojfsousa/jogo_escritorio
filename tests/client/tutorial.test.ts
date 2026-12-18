@@ -16,7 +16,7 @@ function snap(over: Partial<Snapshot> = {}, me: Partial<PlayerPublic> = {}): Sna
       ...p, state: 'empty', growthMs: 0, wetMs: 0, dryMs: 0, plantedBy: null, name: null, plantedAtMs: 0, boost: null,
     })),
     missions: [], entregas: 0, moral: 50, summon: null, blocks: [], station: { busyBy: null }, process: null,
-    daily: null, ceremony: null, dailyRemainingMs: 0, dailyReady: [],
+    daily: null, ceremony: null, dailyRemainingMs: 0, dailyReady: [], topSpenderId: null,
     rules: { groupAreas: ['plantacao', 'mina', 'lab', 'pantano', 'reuniao'], individualTasks: 2, days: 5, dayMinutes: 10 }, ...over,
   };
 }
@@ -74,6 +74,13 @@ describe('dueTutorials', () => {
     expect(dueTutorials(snap(), center('processos'), ME, ALL_BUT('pantano'))).toEqual(['pantano']);
     expect(dueTutorials(snap(), FAR, ME, ALL_BUT('mina', 'pantano'))).toEqual([]);
   });
+  it('perto do balcão da Diretoria dispara loja; longe, não', () => {
+    const near = { x: MAP.shop.x, y: MAP.shop.y + 40 };
+    expect(dueTutorials(snap(), near, ME, ALL_BUT('loja'))).toEqual(['loja']);
+    expect(dueTutorials(snap(), { x: MAP.shop.x, y: MAP.shop.y + 120 }, ME, ALL_BUT('loja'))).toEqual([]);
+    expect(dueTutorials(snap(), FAR, ME, ALL_BUT('loja'))).toEqual([]);
+    expect(TUTORIAL_ORDER.indexOf('loja')).toBe(TUTORIAL_ORDER.indexOf('mudanca') + 1);
+  });
   it('vários devidos saem na ordem de TUTORIAL_ORDER', () => {
     const due = dueTutorials(snap({ summon: summon([ME]) }, { tokens: 50 }), center('mina'), ME, new Set());
     expect(due).toEqual(['inicio', 'tokens', 'convocacao', 'mina']);
@@ -94,11 +101,12 @@ describe('textos', () => {
     expect(missionHowTo('clean').unit).toContain('dados limpos');
     expect(missionHowTo('xyz')).toEqual({ howTo: '', unit: 'feitos' });
   });
-  it('ICON_LEGEND tem os 18 ícones sem repetir, incluindo 🔎 e os do Laboratório', () => {
-    expect(ICON_LEGEND).toHaveLength(18);
+  it('ICON_LEGEND tem os 20 ícones sem repetir, incluindo 🔎, 🃏, 💸 e os do Laboratório', () => {
+    expect(ICON_LEGEND).toHaveLength(20);
     expect(ICON_LEGEND.map((i) => i.icon)).toContain('🔎');
+    for (const ic of ['🃏', '💸']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
     for (const ic of ['🐛', '🎁', '🟩', '🟨', '⬛']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
-    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(18);
+    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(20);
     for (const i of ICON_LEGEND) expect(i.desc.length).toBeGreaterThan(0);
   });
 });

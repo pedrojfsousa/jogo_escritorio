@@ -99,6 +99,18 @@ export function renderTutorial(id: TutorialId): TutorialCard {
         lines: ['O cliente mudou o pedido! Corram para a <b>Sala da Diretoria</b> (siga a seta): chegar dá ⭐.',
           '<b>Aperte E</b> (ou clique em Negociar) para encher o medidor: cheio cancela a mudança, pela metade ela cai. Não gasta tokens.'],
       };
+    case 'loja':
+      return {
+        title: '🃏 Orçamento da Diretoria',
+        html: `<div class="tstage">
+          ${img('avatar-0-right', '', 'left:60px;top:34px')}
+          ${img('table', '', 'left:130px;top:34px')}
+          <span class="temoji" style="left:190px;top:30px">🃏</span>
+          ${key('E', 'press', 'left:150px;top:70px')}
+        </div>`,
+        lines: ['No balcão da <b>Sala da Diretoria</b>, aperte <b>E</b>: <b>20 ⭐</b> compram uma carta surpresa. Escolha 1 de 3 (teclas 1–3).',
+          'Tem de tudo: Moral, tokens, e-mail no lugar de palestra, escopo congelado… Gastar baixa o seu ranking, e quem mais gasta ganha o 💸.'],
+      };
     case 'mina':
       return {
         title: '⛏️ Mina de Dados',

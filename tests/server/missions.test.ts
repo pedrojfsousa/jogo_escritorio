@@ -160,6 +160,41 @@ describe('dealMissions', () => {
     tickMissions(s, 10, YES, emit);
     expect(c.negotiating).toBe(true);
   });
+  it('escopo congelado: a próxima demanda na meta fecha sem rolar mudancinha, mesmo com sorte alta', () => {
+    players(1);
+    dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+    const c = s.missions.find((x) => x.type === 'clean')!;
+    c.progress = c.target;
+    s.scopeFrozen = 1;
+    tickMissions(s, 10, YES, emit);
+    expect(c).toMatchObject({ status: 'done', frozen: true });
+    expect(s.scopeFrozen).toBe(0);
+    expect(emitted.map((e) => e.kind)).toEqual(['done']);
+  });
+  it('escopo congelado não é gasto por demanda que não chegou à meta nem por uma em negociação', () => {
+    players(1);
+    dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+    const c = s.missions.find((x) => x.type === 'clean')!;
+    s.scopeFrozen = 1;
+    tickMissions(s, 10, YES, emit);
+    expect(s.scopeFrozen).toBe(1);
+    c.progress = c.target; c.negotiating = true;
+    tickMissions(s, 10, YES, emit);
+    expect(s.scopeFrozen).toBe(1);
+    expect(c.status).toBe('active');
+  });
+  it('duas demandas na meta com 1 escopo congelado: só a primeira é protegida', () => {
+    players(2);
+    dealMissions(s, templates, () => 0);
+    const [a, b] = s.missions.filter((m) => m.type !== 'vibe');
+    a.progress = a.target; b.progress = b.target;
+    s.scopeFrozen = 1;
+    const start = (e: { kind: 'done' | 'failed' | 'mudancinha'; mission: Mission }) => { emitted.push(e); if (e.kind === 'mudancinha') s.summon = { kind: 'change' } as never; };
+    tickMissions(s, 10, YES, start);
+    expect(a).toMatchObject({ status: 'done', frozen: true });
+    expect(b.negotiating).toBe(true);
+    expect(s.scopeFrozen).toBe(0);
+  });
   it('sem jogador conectado a demanda fecha sem rolar mudancinha', () => {
     dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
     const c = s.missions.find((x) => x.type === 'clean')!;

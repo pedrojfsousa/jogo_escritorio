@@ -1,6 +1,12 @@
 {
   "awards": [
     {
+      "id": "maior-cliente",
+      "title": "Maior Cliente da Diretoria",
+      "description": "Gastou tantas ⭐ no orçamento que a Diretoria mandou fazer um cartão de fidelidade.",
+      "stat": "spent"
+    },
+    {
       "id": "entrevistador",
       "title": "Entrevistador(a) Implacável",
       "description": "Fez tanta pergunta que o processo pediu férias.",
