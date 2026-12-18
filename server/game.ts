@@ -17,7 +17,7 @@ import {
   startInterview, tickInterviews, tickProcess,
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
-import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
+import { alignTap, cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
 
@@ -121,6 +121,11 @@ export class Game {
   lectureTap(socketId: string): void {
     const p = this.bySocket(socketId);
     if (p && this.state.phase === 'day' && !this.state.paused) lectureTap(this.state, p.id, this.summonEmit);
+  }
+
+  alignTap(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p && this.state.phase === 'day' && !this.state.paused) alignTap(this.state, p.id);
   }
 
   join(socketId: string, p: JoinPayload): JoinOutcome {

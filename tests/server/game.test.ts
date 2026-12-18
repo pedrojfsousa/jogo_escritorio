@@ -4,7 +4,7 @@ import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
 import { MAP } from '../../shared/map';
 import type { CleanCase, CleanResult, InterviewEnd, InterviewStart } from '../../shared/types';
-import { INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
+import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
@@ -243,6 +243,44 @@ describe('convocação no Game', () => {
     g.host('A', 'skip-day');
     expect(g.state.summon).toBeNull();
     for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
+  });
+});
+
+describe('alinhamento no Game', () => {
+  beforeEach(() => { join('A'); join('B'); g.start('A'); });
+  const toAlign = () => {
+    g.state.summonPlan = [{ minute: 0, kind: 'alignment' }];
+    g.tick(100);
+    for (const p of g.state.players.values()) Object.assign(p, { x: MAP.meetingRoom.x + 40, y: MAP.meetingRoom.y + 40 });
+    g.tick(100);
+  };
+  const myPiece = (name: string) => {
+    const id = [...g.state.players.values()].find((p) => p.name === name)!.id;
+    return g.snapshot().summon!.align!.pieces.find((x) => x.playerId === id)!;
+  };
+  it('alinhamento aparece no snapshot e alignTap sobe a peça', () => {
+    toAlign();
+    const sm = g.snapshot().summon!;
+    expect(sm).toMatchObject({ kind: 'alignment', phase: 'align' });
+    expect(sm.align!.pieces).toHaveLength(2);
+    const y0 = myPiece('A').y;
+    g.alignTap('A');
+    expect(myPiece('A').y).toBeCloseTo(y0 + ALIGN_TAP_LIFT);
+  });
+  it('alignTap pausado é ignorado', () => {
+    toAlign();
+    g.host('A', 'pause');
+    const y0 = myPiece('A').y;
+    g.alignTap('A');
+    expect(myPiece('A').y).toBe(y0);
+  });
+  it('fim do dia no meio do alinhamento descongela todos sem prêmio', () => {
+    toAlign();
+    const pts = [...g.state.players.values()].find((p) => p.name === 'A')!.points;
+    g.host('A', 'skip-day');
+    expect(g.state.summon).toBeNull();
+    for (const p of g.state.players.values()) expect(p.frozen).toBe(false);
+    expect([...g.state.players.values()].find((p) => p.name === 'A')!.points).toBe(pts);
   });
 });
 

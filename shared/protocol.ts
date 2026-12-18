@@ -19,6 +19,7 @@ export interface ClientToServer {
   emote(i: number): void;
   host(a: HostAction): void;
   lectureTap(): void;
+  alignTap(): void;
   cleanAnswer(choice: number): void;
   passPostits(): void;
   boardAction(a: BoardAction): void;
