@@ -75,6 +75,10 @@ export function createApp(opts: AppOptions = {}) {
     socket.on('shopOpen', guard('shopOpen', () => game.shopOpen(socket.id)));
     socket.on('shopBuy', guard('shopBuy', () => game.shopBuy(socket.id)));
     socket.on('shopPick', guard('shopPick', (slot) => game.shopPick(socket.id, slot)));
+    socket.on('relaxJoin', guard('relaxJoin', (gm) => game.relaxJoin(socket.id, gm)));
+    socket.on('relaxStart', guard('relaxStart', () => game.relaxStart(socket.id)));
+    socket.on('relaxTap', guard('relaxTap', () => game.relaxTap(socket.id)));
+    socket.on('relaxLeave', guard('relaxLeave', () => game.relaxLeave(socket.id)));
     socket.on('lectureTap', guard('lectureTap', () => game.lectureTap(socket.id)));
     socket.on('disconnect', guard('disconnect', () => game.disconnect(socket.id)));
   });
