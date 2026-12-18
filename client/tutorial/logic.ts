@@ -2,8 +2,8 @@ import { INTERACT_RADIUS } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
 import type { Snapshot } from '../../shared/types';
 
-export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mudanca' | 'loja' | 'mina' | 'pantano' | 'laboratorio' | 'descompressao';
-export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mudanca', 'loja', 'mina', 'pantano', 'laboratorio', 'descompressao'];
+export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mudanca' | 'loja' | 'mina' | 'pantano' | 'laboratorio' | 'descompressao' | 'datalake';
+export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mudanca', 'loja', 'mina', 'pantano', 'laboratorio', 'descompressao', 'datalake'];
 
 const zoneRect = (id: string) => MAP.zones.find((z) => z.id === id)!.rect;
 
@@ -25,6 +25,7 @@ export function dueTutorials(
     pantano: () => isInside(zoneRect('processos'), me.x, me.y),
     laboratorio: () => isInside(zoneRect('vibecoding'), me.x, me.y),
     descompressao: () => isInside(zoneRect('descompressao'), me.x, me.y),
+    datalake: () => Math.hypot(me.x - MAP.lake.head.x, me.y - MAP.lake.head.y) <= 2 * INTERACT_RADIUS,
   };
   return TUTORIAL_ORDER.filter((id) => !seen.has(id) && rules[id]());
 }
@@ -66,5 +67,6 @@ export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
   { icon: '🪑', label: 'Reestruturação', desc: 'Sala de Descompressão, 3 a 5 pessoas: quando a música para, E numa cadeira.' },
   { icon: '🕹️', label: 'Fliperama da caixa de entrada', desc: 'Sala de Descompressão, 1 pessoa: tela cheia, mexa a lixeira (←/→, A/D ou mouse) e apague os e-mails antes que a caixa encha.' },
   { icon: '🔥', label: 'Batata quente do chamado', desc: 'Sala de Descompressão, 3 a 5 pessoas: passe o chamado com E ou ←/→. Quem estiver com ele quando estourar assume a demanda.' },
+  { icon: '🧑‍💼', label: 'Head de Dados', desc: 'No corredor, na porta do Data lake: E para perguntar. Custa 2 🪙 e ele sempre diz "final do ano". Pode ser tarefa individual do dia.' },
   { icon: '💸', label: 'Maior cliente', desc: 'Quem mais gastou ⭐ no Orçamento da Diretoria.' },
 ];

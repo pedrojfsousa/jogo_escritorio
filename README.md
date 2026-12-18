@@ -24,14 +24,14 @@ DEBUG_SPEED=60 npm run dev
 - ⚙️ No lobby, em **Regras da sprint**, quem vai começar escolhe: quais áreas viram tarefas do time (📊 Plantação, 💎 Mina, 💻 Laboratório, 📝 Pântano, 🧩 Reunião), quantas tarefas individuais cada pessoa recebe por dia (0 a 3), quantas dailies tem a sprint (1 a 10) e quanto dura um dia (3 a 20 min). Padrão: as 5 áreas, 2 tarefas, 5 dailies, 10 min.
 - ☕ Todo dia começa na **Daily**, com o time sentado na Sala de Reunião: na primeira, o "Como funciona"; nas outras, o resumo de ontem. O expediente começa quando todos clicam **Bora!** (ou em 30 s).
 - 👥 **Tarefas do time**: uma por área marcada. Cumprida: +10 de Moral e +1 entrega. Perdida: −10. No Pântano é mapear o processo do dia; na Reunião, sair alinhado da reunião de alinhamento.
-- 🤫 **Tarefas individuais**: sorteadas para cada pessoa (entregar dashboards, acertar na Mina, entregar um app) e só ela vê, acima da barra de baixo. Cumprida: +3 de Moral e +5 ⭐. Esquecida no fim do dia: −2 de Moral.
+- 🤫 **Tarefas individuais**: sorteadas para cada pessoa (entregar dashboards, acertar na Mina, entregar um app, arrancar uma previsão do Head de Dados) e só ela vê, acima da barra de baixo. Cumprida: +3 de Moral e +5 ⭐. Esquecida no fim do dia: −2 de Moral.
 - 📣 **Palestra do Diretor**: todo mundo a tempo dá +3 de Moral; cada atrasado tira 2.
 - 🏆 Depois do último dia, a cerimônia com o pódio e os prêmios.
 
 ## Só uma mudancinha na Diretoria
 
 - 🔁 Quando o time está prestes a fechar uma demanda do Jira, há uma chance (25%, ou 10% com o Pântano mapeado) de o cliente mudar o pedido. Acontece no máximo uma vez por demanda, e nunca nas demandas do Pântano e da Reunião.
-- 📣 A mudança vira uma **convocação para a Sala da Diretoria** (a porta no sul do Escritório Central): um banner mostra o que mudou e quanto cresce ("+2"). Quem chega em 15 s ganha +5 ⭐; quem não vai não é punido e continua trabalhando.
+- 📣 A mudança vira uma **convocação para a Sala da Diretoria** (a porta no sul do Escritório Central, no centro do corredor): um banner mostra o que mudou e quanto cresce ("+2"). Quem chega em 15 s ganha +5 ⭐; quem não vai não é punido e continua trabalhando.
 - 🗣️ Na sala, o time tem 20 s para **negociar o escopo**: **E** (ou o botão **Negociar!**) enche um medidor compartilhado e **cada toque gasta 1 token** (máx. 12 toques por segundo por pessoa; quem zera trava até recarregar). Meta: 60 toques por pessoa que chegou, então chegar com poucos tokens deixa pouca margem.
 - Resultado: medidor **cheio** cancela a mudança; **na marca da metade** o extra cai pela metade (+1); **abaixo**, a mudança vem inteira (+2; no Laboratório o extra é +1, então a metade já cancela). Ninguém na sala: a mudança vem inteira.
 - 🧱 **Diretor irredutível:** quando a negociação teria adiantado (medidor na metade ou cheio), há **25% de chance** de o Diretor não ceder: o extra vem inteiro mesmo assim. O sorteio é no fim, e a carta 🧊 Escopo congelado evita a mudancinha toda.
@@ -88,6 +88,13 @@ DEBUG_SPEED=60 npm run dev
 - 🔥 **Batata quente do chamado** (3 a 5 pessoas, E na roda para entrar, E de novo para começar com 3+; com 5 começa sozinha): tela cheia com a roda. Quem está com o chamado passa com E (para o vizinho da direita) ou ←/→. Não dá para devolver para quem acabou de passar (com 3+ na roda). O tempo é secreto (10 a 25 s) e as faíscas aceleram perto do fim. Quem estiver com o chamado no estouro assume a demanda; a partida dá +2 Moral. Valores em `shared/constants.ts` (`POTATO_*`).
 - Sair (Esc), cair ou ser convocado encerra a sua parte sem prender ninguém. Textos em `content/relax.json`.
 
+## Data lake em obras (Head de Dados)
+
+- 🚧 A zona do Data lake continua em obras: a **porta trancada** fica na parede leste do corredor do Escritório Central (dá para ver a faixa de obra) e nunca abre. A Sala da Diretoria fica centralizada, com corredor de cada lado.
+- 🧑‍💼 O **Head de Dados** fica na frente da porta e só "aparece" (fade-in) quando você chega perto. **E** pergunta sobre o Data lake: ele responde um "final do ano" diferente a cada vez, **nunca com o ano**. Cada pergunta custa **2 🪙** e tem **intervalo de 3 s** por pessoa; só atende no expediente.
+- 🤫 Pode ser sorteado como **tarefa individual** ("Arrancar uma previsão do Head de Dados", 3 a 5 perguntas). Cumprida: +3 de Moral e +5 ⭐, como as outras. Perguntar depois continua custando tokens.
+- Os textos ficam em `content/lake.json` (o carregamento recusa qualquer texto com número de 4 dígitos). Valores em `shared/constants.ts` (`LAKE_*`).
+
 ## Tutoriais e ajuda
 
 - Cada assunto (começo do dia, Plantação, Tokens, Reunião de Alinhamento, Convocação, Mina, Pântano, Laboratório) mostra um mini tutorial animado **na primeira vez** que a pessoa o encontra. O cartão fica no canto e não trava o jogo.
@@ -111,6 +118,7 @@ Todos os textos ficam em `content/`:
 |---|---|
 | `missions.json` | demandas do Jira (colheita, Mina e Laboratório) e o texto da "mudancinha" |
 | `cards.json` | as 6 cartas da loja do Orçamento da Diretoria (emoji, título e texto de cada uma) |
+| `lake.json` | Data lake em obras: perguntas do jogador, respostas do Head de Dados e os avisos de "ocupado" e "horário comercial" |
 | `relax.json` | Sala de Descompressão: avisos para quem entra com demandas pendentes, boas-vindas do pós-jogo, falas do ping-pong, do RH na Reestruturação e de quem assume a demanda na batata quente |
 | `prompts.json` | Laboratório: pedidos (5 frases na ordem certa + 2 intrusas) e respostas da IA |
 | `alignment.json` | Reunião de Alinhamento: falas da chamada (`callTexts`) e frases de quando alinha (`doneTexts`) |
