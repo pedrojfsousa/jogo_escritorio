@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAG_DATA_MAX, BOARD_RADIUS, GROW_MS, HINTS_PER_PLAYER, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MOVE_SEND_HZ, TILE } from '../../shared/constants';
+import { BAG_DATA_MAX, BOARD_RADIUS, CHAIRS_MIN, GROW_MS, HINTS_PER_PLAYER, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MOVE_SEND_HZ, TILE } from '../../shared/constants';
 import { MAP, isInside, type Rect } from '../../shared/map';
 import type { Dir, Plot, PlotState, PlayerPublic, Snapshot } from '../../shared/types';
 import { latestSnapshot, myId, onSnapshot, socket } from '../net';
@@ -22,6 +22,7 @@ import { checkTutorials, initTutorials } from '../ui/tutorial';
 import { initTutorialArt } from '../ui/tutorialScenes';
 import { helpOpen, initHelp } from '../ui/help';
 import { initShop, openShop, shopPanelOpen } from '../ui/shop';
+import { inRelax, initRelax } from '../ui/relax';
 import { inputBlocked, uiState } from '../ui/state';
 
 type Target =
@@ -34,6 +35,8 @@ type Target =
   | { kind: 'terminal'; id: number }
   | { kind: 'sign' }
   | { kind: 'shop' }
+  | { kind: 'pong' }
+  | { kind: 'radio' }
   | null;
 
 const PLOT_VERB: Record<PlotState, string> = { empty: 'Plantar', growing: 'Regar', ready: 'Colher', withered: 'Limpar' };
@@ -72,6 +75,9 @@ export class WorldScene extends Phaser.Scene {
   private arrow!: Phaser.GameObjects.Graphics;
   private npcLabels: Phaser.GameObjects.Text[] = [];
   private chairImgs: Phaser.GameObjects.Image[] = [];
+  private pongBall!: Phaser.GameObjects.Graphics;
+  /** Quando chegou o último snapshot (para animar a bolinha entre um e outro). */
+  private snapAt = 0;
   private lastTutorialCheck = 0;
 
   constructor() { super('World'); }
@@ -110,6 +116,8 @@ export class WorldScene extends Phaser.Scene {
       if (sm?.phase === 'lecture' && id && sm.arrivedIds.includes(id) && !this.snap?.paused) socket.emit('lectureTap');
       if (sm?.kind === 'change' && sm.phase === 'negotiate' && id && sm.arrivedIds.includes(id) && !this.snap?.paused) socket.emit('negotiateTap');
       if (sm?.phase === 'align' && id && sm.align?.pieces.some((x) => x.playerId === id) && !this.snap?.paused) socket.emit('alignTap');
+      const rl = inRelax(this.snap, id);
+      if ((rl === 'pong' || rl === 'chairs') && !this.snap?.paused && !inputBlocked()) socket.emit('relaxTap');
     };
     const onBlur = () => { kb.resetKeys(); this.holdTarget = null; };
     window.addEventListener('keydown', onKey);
@@ -127,10 +135,12 @@ export class WorldScene extends Phaser.Scene {
 
     this.holdBar = this.add.graphics().setDepth(7000);
     this.arrow = this.add.graphics().setDepth(7500);
+    this.pongBall = this.add.graphics();
     initHud();
     initRanking();
     initClean();
     initShop();
+    initRelax();
     initInterview();
     initAlign();
     initLab();
@@ -275,6 +285,8 @@ export class WorldScene extends Phaser.Scene {
 
   applySnapshot(s: Snapshot) {
     this.snap = s;
+    this.snapAt = performance.now();
+    this.updateChairs(s);
     const id = myId();
     const seen = new Set<string>();
     for (const p of s.players) {
@@ -366,7 +378,9 @@ export class WorldScene extends Phaser.Scene {
   private findTarget(): Target {
     const me = this.me;
     const s = this.snap;
-    if (!me || !s || s.phase !== 'day') return null;
+    if (!me || !s) return null;
+    if (s.phase === 'lobby') return this.relaxTarget(me);
+    if (s.phase !== 'day') return null;
     let best: Target = null;
     let bestD = INTERACT_RADIUS;
     s.plots.forEach((pl) => {
@@ -398,6 +412,8 @@ export class WorldScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(me.x, me.y, MAP.processBoard.x, MAP.processBoard.y) <= BOARD_RADIUS) return { kind: 'process' };
     }
     if (Phaser.Math.Distance.Between(me.x, me.y, MAP.shop.x, MAP.shop.y) <= INTERACT_RADIUS) return { kind: 'shop' };
+    const relax = this.relaxTarget(me);
+    if (relax) return relax;
     for (const z of MAP.zones) {
       if (z.sign && Phaser.Math.Distance.Between(me.x, me.y, z.sign.x, z.sign.y) <= INTERACT_RADIUS) return { kind: 'sign' };
     }
@@ -466,6 +482,8 @@ export class WorldScene extends Phaser.Scene {
       setPrompt('E: Abrir as Demandas do Jira');
     } else if (target?.kind === 'shop') {
       setPrompt('E: Orçamento da Diretoria');
+    } else if (target?.kind === 'pong' || target?.kind === 'radio') {
+      setPrompt(this.relaxPrompt(target.kind));
     } else if (target?.kind === 'sign') {
       setPrompt('E: Ler placa');
     } else {
@@ -499,7 +517,8 @@ export class WorldScene extends Phaser.Scene {
     if (eJust && target?.kind === 'station') socket.emit('interact', { kind: 'station' });
     if (eJust && target?.kind === 'terminal') socket.emit('interact', { kind: 'terminal', id: target.id });
     if (eJust && target?.kind === 'shop') openShop();
-    if (eJust && target?.kind === 'sign') toast('🚧 Data lake em obras. Previsão: até o final do ano. Qual ano? Não perguntaram.');
+    if (eJust && (target?.kind === 'pong' || target?.kind === 'radio')) this.relaxAction(target.kind);
+    if (eJust && target?.kind === 'sign') toast('🚧 Data lake em obras. A outra metade virou sala de descompressão. Previsão: até o final do ano. Qual ano? Não perguntaram.');
   }
 
   private drawBar(x: number, y: number, frac: number, color: number) {
@@ -524,7 +543,64 @@ export class WorldScene extends Phaser.Scene {
 
   canInteract(): boolean {
     const p = this.myPublic();
-    return !!p && !p.frozen && this.snap?.phase === 'day' && !this.snap?.paused;
+    const phase = this.snap?.phase;
+    return !!p && !p.frozen && (phase === 'day' || phase === 'lobby') && !this.snap?.paused;
+  }
+
+  private relaxPrompt(kind: 'pong' | 'radio'): string | null {
+    const s = this.snap!;
+    const id = myId();
+    const where = inRelax(s, id);
+    if (where === 'pong' || where === 'chairs') return null;
+    if (kind === 'pong') {
+      if (s.relax.pong.match) return '🏓 Partida em andamento';
+      return s.relax.pong.queue.includes(id ?? '') ? '🏓 Esperando um parceiro…' : 'E: Jogar ping-pong';
+    }
+    if (s.relax.chairs.match) return '🪑 Reestruturação em andamento';
+    const q = s.relax.chairs.queue;
+    if (q.includes(id ?? '')) return q.length >= CHAIRS_MIN ? 'E: Começar a Reestruturação' : `🪑 Na fila (${q.length}/${CHAIRS_MIN})`;
+    return 'E: Entrar na Reestruturação';
+  }
+
+  private relaxAction(kind: 'pong' | 'radio'): void {
+    const s = this.snap;
+    const id = myId();
+    if (!s || !id || inRelax(s, id) === 'pong' || inRelax(s, id) === 'chairs') return;
+    if (kind === 'pong') { if (!s.relax.pong.queue.includes(id)) socket.emit('relaxJoin', 'pong'); return; }
+    if (s.relax.chairs.queue.includes(id)) { if (s.relax.chairs.queue.length >= CHAIRS_MIN) socket.emit('relaxStart'); }
+    else socket.emit('relaxJoin', 'chairs');
+  }
+
+  /** Mesa de ping-pong ou caixinha de som da Reestruturação ao alcance (lobby ou expediente). */
+  private relaxTarget(me: { x: number; y: number }): Target {
+    const R = MAP.relax;
+    if (Phaser.Math.Distance.Between(me.x, me.y, R.pong.x, R.pong.y) <= INTERACT_RADIUS * 1.5) return { kind: 'pong' };
+    if (Phaser.Math.Distance.Between(me.x, me.y, R.radio.x, R.radio.y) <= INTERACT_RADIUS) return { kind: 'radio' };
+    return null;
+  }
+
+  /** Cadeiras da Reestruturação: só as que valem na rodada ficam acesas. */
+  private updateChairs(s: Snapshot): void {
+    const m = s.relax.chairs.match;
+    this.chairImgs.forEach((img, i) => {
+      img.setAlpha(!m || i < m.chairs ? 1 : 0.3);
+      if (m && m.phase === 'grab' && i < m.chairs && !m.seated[i]) img.setTint(0xfff3a0); else img.clearTint();
+    });
+  }
+
+  /** Bolinha do ping-pong: anima a partir do último snapshot (o servidor manda quanto do voo já passou). */
+  private drawPongBall(): void {
+    const g = this.pongBall;
+    g.clear();
+    const f = this.snap?.relax.pong.match?.flight;
+    if (!f) return;
+    const t = Math.min(1.15, (f.elapsedMs + (this.snap?.paused ? 0 : performance.now() - this.snapAt)) / f.durMs);
+    const [a, b] = f.from === 0 ? MAP.relax.pongSides : [MAP.relax.pongSides[1], MAP.relax.pongSides[0]];
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t - Math.sin(Math.PI * Math.min(1, t)) * 14 - 6;
+    g.setDepth(MAP.relax.pong.y + 20);
+    g.fillStyle(0x000000, 0.25).fillEllipse(x, a.y + 8, 8, 3);
+    g.fillStyle(0xffffff, 1).fillCircle(x, y, 3.5);
   }
 
   /** Seta pulsante para a sala, só para quem foi convocado e ainda não chegou. */
@@ -546,6 +622,7 @@ export class WorldScene extends Phaser.Scene {
 
   update(time: number) {
     this.updateInteraction(time);
+    this.drawPongBall();
     if (time - this.lastTutorialCheck >= 250) {
       this.lastTutorialCheck = time;
       checkTutorials(this.me ? { x: this.me.x, y: this.me.y } : null);

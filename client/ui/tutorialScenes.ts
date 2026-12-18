@@ -133,5 +133,16 @@ export function renderTutorial(id: TutorialId): TutorialCard {
         lines: ['<b>E</b> num terminal abre a corrida (10 🪙): <b>← →</b> trocam de faixa. Desvie dos 🐛 e pegue as 🎁, que revelam as frases do prompt.',
           'Depois arraste as frases na ordem <b>Persona → Pedido → Detalhe → Exigência → Reclamação final</b> e envie (5 🪙). 🟩 certo, 🟨 lugar errado, ⬛ intrusa. Uma vez por dia!'],
       };
+    case 'descompressao':
+      return {
+        title: '🛋️ Sala de Descompressão',
+        html: `<div class="tstage">
+          <span class="temoji" style="left:40px;top:30px">🏓</span>
+          ${key('E', 'press', 'left:100px;top:34px')}
+          <span class="temoji" style="left:170px;top:30px">🎵🪑</span>
+        </div>`,
+        lines: ['Jogos para descomprimir: <b>🏓 Ping-pong</b> (2, aperte E quando a bolinha chega) e <b>🪑 Reestruturação</b> (3 a 5: quando a música para, corra e E numa cadeira).',
+          'Só dão <b>Moral</b> para o time quando a partida começa com as demandas do dia entregues. Antes disso, é só diversão (e o Jira está olhando).'],
+      };
   }
 }

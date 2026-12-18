@@ -2,8 +2,8 @@ import { INTERACT_RADIUS } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
 import type { Snapshot } from '../../shared/types';
 
-export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mudanca' | 'loja' | 'mina' | 'pantano' | 'laboratorio';
-export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mudanca', 'loja', 'mina', 'pantano', 'laboratorio'];
+export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mudanca' | 'loja' | 'mina' | 'pantano' | 'laboratorio' | 'descompressao';
+export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mudanca', 'loja', 'mina', 'pantano', 'laboratorio', 'descompressao'];
 
 const zoneRect = (id: string) => MAP.zones.find((z) => z.id === id)!.rect;
 
@@ -24,6 +24,7 @@ export function dueTutorials(
     mina: () => isInside(zoneRect('mina'), me.x, me.y),
     pantano: () => isInside(zoneRect('processos'), me.x, me.y),
     laboratorio: () => isInside(zoneRect('vibecoding'), me.x, me.y),
+    descompressao: () => isInside(zoneRect('descompressao'), me.x, me.y),
   };
   return TUTORIAL_ORDER.filter((id) => !seen.has(id) && rules[id]());
 }
@@ -61,5 +62,7 @@ export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
   { icon: '🪙', label: 'Tokens', desc: 'Energia para andar e agir. Parado, recarrega. Zerou? Espere encher.' },
   { icon: '🔁', label: 'Só uma mudancinha', desc: 'O pedido mudou: o time vai à Diretoria negociar o escopo.' },
   { icon: '🃏', label: 'Orçamento da Diretoria', desc: 'Balcão da Sala da Diretoria: 20 ⭐ por uma carta surpresa. Escolha 1 de 3.' },
+  { icon: '🏓', label: 'Ping-pong da copa', desc: 'Sala de Descompressão, 2 pessoas: E quando a bolinha chega na sua raquete.' },
+  { icon: '🪑', label: 'Reestruturação', desc: 'Sala de Descompressão, 3 a 5 pessoas: quando a música para, E numa cadeira.' },
   { icon: '💸', label: 'Maior cliente', desc: 'Quem mais gastou ⭐ no Orçamento da Diretoria.' },
 ];

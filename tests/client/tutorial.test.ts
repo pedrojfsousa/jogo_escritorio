@@ -82,6 +82,10 @@ describe('dueTutorials', () => {
     expect(dueTutorials(snap(), FAR, ME, ALL_BUT('loja'))).toEqual([]);
     expect(TUTORIAL_ORDER.indexOf('loja')).toBe(TUTORIAL_ORDER.indexOf('mudanca') + 1);
   });
+  it('dentro da Sala de Descompressão dispara descompressao', () => {
+    expect(dueTutorials(snap(), center('descompressao'), ME, ALL_BUT('descompressao'))).toEqual(['descompressao']);
+    expect(dueTutorials(snap(), FAR, ME, ALL_BUT('descompressao'))).toEqual([]);
+  });
   it('vários devidos saem na ordem de TUTORIAL_ORDER', () => {
     const due = dueTutorials(snap({ summon: summon([ME]) }, { tokens: 50 }), center('mina'), ME, new Set());
     expect(due).toEqual(['inicio', 'tokens', 'convocacao', 'mina']);
@@ -102,12 +106,12 @@ describe('textos', () => {
     expect(missionHowTo('clean').unit).toContain('dados limpos');
     expect(missionHowTo('xyz')).toEqual({ howTo: '', unit: 'feitos' });
   });
-  it('ICON_LEGEND tem os 20 ícones sem repetir, incluindo 🔎, 🃏, 💸 e os do Laboratório', () => {
-    expect(ICON_LEGEND).toHaveLength(20);
+  it('ICON_LEGEND tem os 22 ícones sem repetir, incluindo 🔎, 🃏, 💸, 🏓, 🪑 e os do Laboratório', () => {
+    expect(ICON_LEGEND).toHaveLength(22);
     expect(ICON_LEGEND.map((i) => i.icon)).toContain('🔎');
-    for (const ic of ['🃏', '💸']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
+    for (const ic of ['🃏', '💸', '🏓', '🪑']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
     for (const ic of ['🐛', '🎁', '🟩', '🟨', '⬛']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
-    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(20);
+    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(22);
     for (const i of ICON_LEGEND) expect(i.desc.length).toBeGreaterThan(0);
   });
 });
