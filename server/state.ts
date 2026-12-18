@@ -11,7 +11,14 @@ export type PostitAt =
   | { kind: 'trash' };
 /** order: 0..4 etapa verdadeira (posição certa); -1 etapa falsa. Nunca sai do servidor. */
 export type ServerPostit = Postit & { order: number; at: PostitAt };
-export interface ActiveProcess { templateId: string; name: string; postits: ServerPostit[]; mapped: boolean; cooldownMs: number }
+export interface ActiveProcess {
+  templateId: string; name: string; postits: ServerPostit[]; mapped: boolean; cooldownMs: number;
+  /** As 6 dicas do processo do dia (nunca saem do servidor inteiras). */
+  hintPool: string[];
+  /** Dicas já recebidas, por playerId. */
+  hints: Record<string, string[]>;
+}
+export interface ActiveInterview { npcId: number; elapsedMs: number }
 export interface ServerBlock { id: number; x: number; y: number; respawnMs: number }
 
 export interface Stats {
@@ -23,7 +30,7 @@ export interface Stats {
 }
 
 /** A mão de post-its não fica no jogador: vem de ServerState.process (handOf). */
-export interface ServerPlayer extends Omit<PlayerPublic, 'hand'> {
+export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints'> {
   socketId: string | null;
   token: string | null;
   stats: Stats;
@@ -64,6 +71,8 @@ export interface ServerState {
   blocks: ServerBlock[];
   cleaning: ActiveClean | null;
   process: ActiveProcess | null;
+  /** Entrevistas abertas, por playerId. */
+  interviews: Map<string, ActiveInterview>;
   /** Processos já sorteados nesta sessão (não repetir enquanto houver inéditos). */
   usedProcesses: string[];
 }
@@ -90,6 +99,6 @@ export function createInitialState(): ServerState {
     phase: 'lobby', paused: false, autoPaused: false, day: 0, dayElapsedMs: 0, dailyRemainingMs: 0,
     players: new Map(), plots: initialPlots(), missions: [], entregas: 0, moral: MORAL_START,
     summon: null, meetingHeldMs: 0, summonPlan: [], daily: null, ceremony: null, harvestsToday: 0, activeMs: 0,
-    blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [],
+    blocks: initialBlocks(), cleaning: null, process: null, usedProcesses: [], interviews: new Map(),
   };
 }

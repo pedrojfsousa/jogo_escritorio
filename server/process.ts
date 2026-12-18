@@ -1,5 +1,5 @@
 import {
-  ASIDE_CHANCE, BOARD_RADIUS, INTERACT_RADIUS, NPC_COUNT, POSTIT_HOLD_OFFLINE_MS, PROCESS_STEPS, VALIDATE_COOLDOWN_MS,
+  ASIDE_CHANCE, BOARD_RADIUS, HINTS_PER_PLAYER, INTERACT_RADIUS, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS, NPC_COUNT, POSTIT_HOLD_OFFLINE_MS, PROCESS_STEPS, VALIDATE_COOLDOWN_MS,
 } from '../shared/constants';
 import { MAP } from '../shared/map';
 import type { BoardAction, Postit, ProcessPublic, ProcessSlot } from '../shared/types';
@@ -38,11 +38,103 @@ export function dealProcess(s: ServerState, templates: ProcessTemplate[], rng: (
   const ids = shuffle(texts.map((_, i) => i + 1), rng);
   const npcs = shuffle(NPC_SHARE.flatMap((n, npc) => Array(n).fill(npc) as number[]), rng);
   s.process = {
-    templateId: t.id, name: t.name, mapped: false, cooldownMs: 0,
+    templateId: t.id, name: t.name, mapped: false, cooldownMs: 0, hintPool: hintPool(t), hints: {},
     // Guardados por id (sorteado), nunca na ordem do modelo: a ordem de qualquer lista não pode revelar a resposta.
     postits: texts.map((x, i): ServerPostit => ({ id: ids[i], text: x.text, order: x.order, at: { kind: 'npc', npc: npcs[i] } }))
       .sort((a, b) => a.id - b.id),
   };
+}
+
+/** As dicas de um processo: 4 vizinhanças entre etapas + 1 por etapa falsa. */
+export function hintPool(t: ProcessTemplate): string[] {
+  return [
+    ...t.steps.slice(0, -1).map((a, i) => `📌 '${a}' vem antes de '${t.steps[i + 1]}'`),
+    ...t.fakes.map((x) => `👻 Ninguém aqui faz '${x}' de verdade`),
+  ];
+}
+
+export function hintsOf(s: ServerState, playerId: string): string[] {
+  return [...(s.process?.hints[playerId] ?? [])];
+}
+
+export type InterviewOpen =
+  | { kind: 'fail'; message: string }
+  | { kind: 'free'; message: string }
+  | { kind: 'start'; npcName: string };
+
+const npcLine = (who: NpcTemplate, rng: () => number) => `🗣️ ${who.name}: "${pick(who.lines, rng)}"`;
+
+/** E no personagem: abre a cobrinha, ou só conversa quando não há nada a ganhar. */
+export function startInterview(
+  s: ServerState, playerId: string, npcId: number, rng: () => number, npcs: NpcTemplate[],
+): InterviewOpen {
+  const p = s.players.get(playerId);
+  const spot = Number.isInteger(npcId) ? MAP.npcs[npcId] : undefined;
+  const who = npcs[npcId];
+  const pr = s.process;
+  if (!p || !pr || !spot || !who || p.frozen) return { kind: 'fail', message: '' };
+  if (s.interviews.has(playerId)) return { kind: 'fail', message: '' };
+  if (dist(p, spot.x, spot.y) > INTERACT_RADIUS) return { kind: 'fail', message: 'Chegue mais perto' };
+  const hintsLeft = (pr.hints[playerId]?.length ?? 0) < HINTS_PER_PLAYER;
+  if (pr.mapped || (npcLeft(s, npcId) === 0 && !hintsLeft)) return { kind: 'free', message: npcLine(who, rng) };
+  s.interviews.set(playerId, { npcId, elapsedMs: 0 });
+  return { kind: 'start', npcName: who.name };
+}
+
+export interface InterviewOutcome { won: boolean; gave: boolean; hint: string | null; message: string }
+export const INTERVIEW_LOST = 'Entrevista inconclusiva: "a regra é não ter regra"';
+
+export function finishInterview(
+  s: ServerState, playerId: string, won: boolean, rng: () => number, npcs: NpcTemplate[],
+): InterviewOutcome | null {
+  const iv = s.interviews.get(playerId);
+  if (!iv) return null;
+  s.interviews.delete(playerId);
+  const p = s.players.get(playerId);
+  const pr = s.process;
+  const who = npcs[iv.npcId];
+  const inTime = iv.elapsedMs >= INTERVIEW_MIN_MS && iv.elapsedMs <= INTERVIEW_TIME_MS + INTERVIEW_GRACE_MS;
+  if (won !== true || !inTime || !p || !pr || !who) return { won: false, gave: false, hint: null, message: INTERVIEW_LOST };
+  p.stats.interviews++;
+  let msg = npcLine(who, rng);
+  const mine = pr.postits.filter((pt) => pt.at.kind === 'npc' && pt.at.npc === iv.npcId);
+  const pt = mine.length > 0 && !pr.mapped ? pick(mine, rng) : null;
+  if (pt) {
+    pt.at = { kind: 'hand', playerId };
+    msg += ` → 📝 ${pt.text}`;
+    if (who.asides.length > 0 && rng() < ASIDE_CHANCE) msg += ` (${pick(who.asides, rng)})`;
+  }
+  const have = pr.hints[playerId] ?? [];
+  let hint: string | null = null;
+  if (have.length < HINTS_PER_PLAYER) {
+    const notMine = pr.hintPool.filter((h) => !have.includes(h));
+    const known = new Set(Object.values(pr.hints).flat());
+    const fresh = notMine.filter((h) => !known.has(h));
+    const from = fresh.length > 0 ? fresh : notMine;
+    if (from.length > 0) {
+      hint = pick(from, rng);
+      pr.hints[playerId] = [...have, hint];
+    }
+  }
+  msg += hint ? ' → 🔎 nova dica!' : ' (Isso você já sabe. Sempre foi assim.)';
+  return { won: true, gave: !!pt, hint, message: msg };
+}
+
+/** Fecha entrevistas abertas (todas, ou só a de um jogador). Devolve os ids fechados. */
+export function cancelInterviews(s: ServerState, onlyPlayer?: string): string[] {
+  const ids = [...s.interviews.keys()].filter((id) => !onlyPlayer || id === onlyPlayer);
+  for (const id of ids) s.interviews.delete(id);
+  return ids;
+}
+
+/** Avança o relógio das entrevistas; devolve quem estourou o prazo (sessão fechada como derrota). */
+export function tickInterviews(s: ServerState, dtMs: number): string[] {
+  const out: string[] = [];
+  for (const [id, iv] of s.interviews) {
+    iv.elapsedMs += dtMs;
+    if (iv.elapsedMs > INTERVIEW_TIME_MS + INTERVIEW_GRACE_MS) { s.interviews.delete(id); out.push(id); }
+  }
+  return out;
 }
 
 export function npcLeft(s: ServerState, npcId: number): number {
@@ -94,7 +186,11 @@ export function boardAction(s: ServerState, playerId: string, a: BoardAction, rn
     case 'place': {
       const pt = own(a.postitId);
       if (!pt || !isSlot(a.slot)) return no();
-      if (inSlot(s, a.slot)) return no('Esse espaço já está ocupado');
+      const old = inSlot(s, a.slot);
+      if (old && old.at.kind === 'slot') {
+        const owner = s.players.get(old.at.placedBy);
+        old.at = { kind: 'hand', playerId: owner?.connected ? owner.id : playerId };
+      }
       pt.at = { kind: 'slot', slot: a.slot, placedBy: playerId };
       return { ok: true };
     }

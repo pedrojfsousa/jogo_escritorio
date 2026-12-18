@@ -84,7 +84,7 @@ describe('dealMissions', () => {
     players(1);
     for (const [r, expected] of [[0.15, false], [0.05, true]] as const) {
       dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
-      s.process = { templateId: 'p', name: 'p', postits: [], mapped: true, cooldownMs: 0 };
+      s.process = { templateId: 'p', name: 'p', postits: [], mapped: true, cooldownMs: 0, hintPool: [], hints: {} };
       const c = s.missions.find((x) => x.type === 'clean')!;
       c.progress = c.target;
       tickMissions(s, 10, () => r, emit);

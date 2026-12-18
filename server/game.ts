@@ -12,7 +12,7 @@ import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
 import { addMoral, dealMissions, meetingStatus, onClean, onCleanHarvest, onHarvest, setMeetingHold, tickMissions, type MissionEmit } from './missions';
 import { claimHost, connectedCount, disconnectPlayer, joinPlayer, type JoinOutcome } from './room';
-import { boardAction, dealProcess, handOf, interview, npcLeft, passPostits, processPublic, tickProcess } from './process';
+import { boardAction, dealProcess, handOf, hintsOf, interview, npcLeft, passPostits, processPublic, tickProcess } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
 import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
@@ -319,6 +319,7 @@ export class Game {
         points: p.points, tokens: Math.floor(p.tokens), tokensMax: p.tokensMax, locked: p.locked,
         bag: p.bag.map((f) => ({ kind: f.kind, name: f.name })),
         hand: handOf(s, p.id),
+        hints: hintsOf(s, p.id),
       })),
       plots: s.plots.map((pl) => ({ ...pl })),
       missions: s.missions.map((m) => ({ ...m })),
