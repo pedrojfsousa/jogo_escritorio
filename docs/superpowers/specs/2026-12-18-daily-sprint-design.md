@@ -24,7 +24,7 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 - Barra de inventário embaixo; zona do Design renomeada.
 
 **Não-metas**
-- A palestra do Diretor e a Reunião de Alinhamento não mudam.
+- A mecânica da palestra do Diretor e da Reunião de Alinhamento não muda (só a Moral, ver §4.4 e §4.9).
 - O Ateliê de Design continua fechado (só muda o nome e a placa).
 - Nada de editar a lista de tarefas à mão no lobby (o jogo sorteia).
 
@@ -48,7 +48,7 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 
 | Campo | Faixa | Padrão |
 |---|---|---|
-| Tarefas em grupo por dia | 1 a 3 | 3 |
+| Tarefas em grupo (áreas marcadas) | Plantação, Mina, Laboratório, Pântano, Reunião (pelo menos 1) | as 5 marcadas |
 | Tarefas individuais por pessoa por dia | 0 a 3 | 2 |
 | Dailies na sprint (dias) | 1 a 10 | 5 |
 | Duração de um dia (minutos reais) | 3 a 20 | 10 |
@@ -72,8 +72,19 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 - O fim do dia não tem mais tela própria: o resumo vai para a Daily seguinte. Depois do **último** dia, a partida vai direto para a cerimônia (pódio e prêmios, como hoje).
 
 ### 4.4 Tarefas em grupo
-- São as missões do quadro, como hoje. O admin escolhe quantas por dia (1 a 3). Ordem de prioridade quando há menos de 3 (*escolha do assistente*): Plantação, Mina, Laboratório.
-- Moral como hoje: concluída **+10**, perdida **−10** (`MORAL_MISSION_DONE`/`FAILED`). Todos veem no quadro e no HUD.
+- **Decisão do usuário (revisão):** o Pântano dos Processos e a Reunião de Alinhamento também são tarefas em grupo da Daily. O admin marca no lobby quais das 5 áreas entram; todo dia sai **uma tarefa por área marcada**.
+
+| Área | Tarefa do dia | Cumprida quando | Perdida quando |
+|---|---|---|---|
+| 📊 Plantação | uma missão de dashboard do quadro (sorteada, como hoje) | meta até o prazo | prazo vence |
+| 💎 Mina | uma missão de limpeza do quadro (como hoje) | meta até o prazo | prazo vence |
+| 💻 Laboratório | uma missão de apps do quadro (como hoje) | meta até o prazo | prazo vence |
+| 📝 Pântano | "Mapear o processo antes da auditoria" (*proposta*) | o processo do dia é mapeado | 18h sem mapear |
+| 🧩 Reunião | "Sair alinhado da reunião de alinhamento" (*proposta*) | o time alinha na reunião do dia | a reunião termina sem alinhar, ou 18h sem alinhar |
+
+- Todas valem igual: cumprida **+10 Moral** e **+1 entrega**; perdida **−10 Moral** (`MORAL_MISSION_DONE`/`FAILED`). Todos veem no quadro e no HUD. Pântano e Reunião não têm "mudancinha".
+- Para não contar duas vezes: quando o Pântano ou a Reunião é tarefa do dia, a Moral própria deles (+10 do processo; +8/−5 e a entrega do alinhamento) dá lugar à da tarefa. Os pontos individuais (⭐ por post-it, ⭐ por peça) continuam.
+- Área desmarcada: a atividade continua acontecendo com as recompensas de hoje.
 
 ### 4.5 Tarefas individuais
 - No começo de cada dia, cada pessoa conectada recebe **N tarefas** (N = valor do admin), de **tipos diferentes**, sorteados entre:
@@ -110,6 +121,10 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 - O processo do dia do Pântano ("Atualizar a planilha oficial: 0/5 no quadro") vai para o canto superior direito, junto do dia e da Moral.
 - A barra não cobre o aviso de interação ("E: …") nem o chat.
 
+### 4.9 Palestra do Diretor (decisão do usuário: só Moral e pontos individuais)
+- Não é tarefa em grupo. Pontos como hoje (+10 ⭐ a tempo, +5 ⭐ o primeiro, −5 ⭐ atrasado, ⭐ por E na palestra).
+- Moral nova (*proposta aceita*): no fim da chamada, se todos os chamados conectados chegaram a tempo **+3 Moral**; senão **−2 Moral por atrasado** (`MORAL_LECTURE_ON_TIME`, `MORAL_LECTURE_LATE`).
+
 ### 4.8 Data lake em obras
 - A zona `design` passa a se chamar **"Data lake em obras (até o final do ano fica pronto)"**. A placa continua; o texto da placa ganha uma piada no mesmo tom (*proposta*: "🚧 Data lake em obras. Previsão: até o final do ano. Qual ano? Não perguntaram.").
 
@@ -117,7 +132,7 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 
 | Nome | Valor |
 |---|---|
-| `GROUP_TASKS_DEFAULT` / faixa | 3 / 1–3 |
+| `GROUP_AREAS` (padrão: todas) | plantacao, mina, lab, pantano, reuniao |
 | `INDIVIDUAL_TASKS_DEFAULT` / faixa | 2 / 0–3 |
 | `SPRINT_DAYS_DEFAULT` / faixa | 5 / 1–10 |
 | `DAY_MINUTES_DEFAULT` / faixa | 10 / 3–20 |
@@ -125,6 +140,7 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 | `MORAL_TASK_DONE` | +3 |
 | `MORAL_TASK_FAILED` | −2 |
 | `PTS_TASK_DONE` | +5 ⭐ |
+| `MORAL_LECTURE_ON_TIME` / `MORAL_LECTURE_LATE` | +3 / −2 por atrasado |
 | quantidades | dashboards 1–3, Mina 1–2, app 1 |
 
 ## 6. O que fica com quem constrói

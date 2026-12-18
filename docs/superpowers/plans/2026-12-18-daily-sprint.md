@@ -12,19 +12,20 @@
 
 ## Global Constraints
 
-- Regras e faixas (spec §4.1): tarefas em grupo 1–3 (padrão 3), individuais 0–3 (padrão 2), dailies 1–10 (padrão 5), duração 3–20 min (padrão 10). Valor inválido vira o padrão.
+- Regras e faixas (spec §4.1): áreas de tarefa em grupo marcadas (plantacao, mina, lab, pantano, reuniao; pelo menos 1; padrão todas), individuais 0–3 (padrão 2), dailies 1–10 (padrão 5), duração 3–20 min (padrão 10). Valor inválido vira o padrão.
 - Daily: todo dia começa nela; relógio parado em 9h; todos sentados na Sala de Reunião sem andar; termina quando todos os conectados clicam "Bora!" ou após `DAILY_MS` (30 s). Depois do último dia, direto para a cerimônia.
 - Tarefas individuais: tipos diferentes por pessoa; dashboards 1–3, Mina 1–2, app 1; concluída +3 Moral e +5 ⭐; não concluída no fim do dia −2 Moral, só para quem está conectado; quem cai e volta mantém as suas; só a própria pessoa as vê na tela.
-- Tarefas em grupo: as missões do quadro; ordem quando o admin escolhe menos de 3: Plantação, Mina, Laboratório. Moral ±10 como hoje.
+- Tarefas em grupo (spec §4.4): uma por área marcada; Pântano = mapear o processo do dia; Reunião = alinhar na reunião do dia (perdida se terminar sem alinhar). Todas ±10 Moral e +1 entrega; quando Pântano/Reunião são tarefa, a Moral/entrega própria deles dá lugar à da tarefa.
+- Palestra do Diretor (spec §4.9): todos os chamados a tempo +3 Moral; senão −2 por atrasado.
 - Zona `design`: "Data lake em obras (até o final do ano fica pronto)".
-- A palestra do Diretor e a Reunião de Alinhamento não mudam.
+- A mecânica da palestra e do alinhamento não muda (só a Moral).
 - Commits terminam com `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Nunca commitar na `main`.
 
 ## Review Focus
 
 1. Alguém cai durante a Daily → a Daily não espera essa pessoa; termina quando todos os **conectados** clicam ou o tempo acaba (Task 1).
 2. Pessoa entra no meio do dia → recebe tarefas na hora; quem cai e volta no mesmo dia mantém tarefas e progresso (Task 2).
-3. `start` com regras malformadas (strings, negativos, faltando, fora da faixa) → padrões, sem quebrar (Task 1).
+3. `start` com regras malformadas (strings, negativos, faltando, fora da faixa, áreas desconhecidas ou vazias) → padrões, sem quebrar (Task 1).
 4. Regra de 1 dia ou de 3 min → a sprint fecha certinho (Daily → dia → cerimônia) e as convocações continuam no expediente (Task 1).
 5. Pular o dia (host) durante a Daily e durante o dia → fluxo continua coerente, tarefas fechadas uma vez só (Tasks 1 e 2).
 
@@ -38,19 +39,21 @@
 
 **Interfaces:**
 - Produces:
-  - `shared/types.ts`: `export interface SprintRules { groupTasks: number; individualTasks: number; days: number; dayMinutes: number }`; `Snapshot.rules: SprintRules`; `Snapshot.dailyReady: string[]`.
-  - Constantes: `GROUP_TASKS_DEFAULT=3` (1–3), `INDIVIDUAL_TASKS_DEFAULT=2` (0–3), `SPRINT_DAYS_DEFAULT=5` (1–10, `SPRINT_DAYS_MAX=10`), `DAY_MINUTES_DEFAULT=10` (3–20). `DAYS` e `DAY_REAL_MS` deixam de ser usados pelo relógio (podem continuar como padrões).
-  - `server/rules.ts`: `export const DEFAULT_RULES: SprintRules`; `export function sanitizeRules(input: unknown): SprintRules` (cada campo inteiro dentro da faixa, senão o padrão).
+  - `shared/types.ts`: `export type GroupArea = 'plantacao' | 'mina' | 'lab' | 'pantano' | 'reuniao'`; `MissionType` ganha `'process' | 'align'`; `export interface SprintRules { groupAreas: GroupArea[]; individualTasks: number; days: number; dayMinutes: number }`; `Snapshot.rules: SprintRules`; `Snapshot.dailyReady: string[]`.
+  - Constantes: `GROUP_AREAS: GroupArea[]` (as 5, padrão), `INDIVIDUAL_TASKS_DEFAULT=2` (0–3), `SPRINT_DAYS_DEFAULT=5` (1–10, `SPRINT_DAYS_MAX=10`), `DAY_MINUTES_DEFAULT=10` (3–20). `DAYS` e `DAY_REAL_MS` deixam de ser usados pelo relógio (podem continuar como padrões).
+  - `server/rules.ts`: `export const DEFAULT_RULES: SprintRules`; `export function sanitizeRules(input: unknown): SprintRules` (cada número inteiro dentro da faixa, senão o padrão; `groupAreas` filtrada para áreas válidas sem repetição, vazia → todas).
   - `ServerState.rules: SprintRules` (padrão; voltam ao padrão no reset) e `ServerState.dailyReady: string[]`.
   - `server/clock.ts`: `dayMs(s) = s.rules.dayMinutes * 60_000`; `minuteOfDay` usa `dayMs(s)`. `startSession(s, rules)` → `phase 'daily'`, `day 1`, `dailyRemainingMs = DAILY_MS`, `rules` gravadas. Fluxo: `daily` (conta `DAILY_MS`) → `day` (até `dayMs`) → `onDayEnd` → se `day >= rules.days`: `ceremony` + `onCeremony`; senão `day++`, `daily` + `onDailyStart`. `ClockHooks = { onDayEnd; onDailyStart; onCeremony }` (`onDailyEnd` sai). `endDailyNow(s)` (Daily → dia) para quando todos clicaram. `skipDay`: `day` → fim do dia; `daily` → começa o dia.
   - Protocolo: `start(rules?: SprintRules)`, `dailyReady()`.
   - `Game.start(socketId, rules)`: `startSession(s, sanitizeRules(rules))`, `claimHost`, `beginDay`. `beginDay` (chamado no início da Daily de cada dia): o de hoje + `seatAll()` (cada conectado num assento de `MAP.meetingSeats`, 5 posições dentro de `meetingRoom`), `dailyReady = []`. `Game.dailyReady(socketId)`: só na fase `daily`; adiciona; se todos os conectados estão prontos → `endDailyNow`. `tick` também confere isso (alguém caiu).
-  - `dealMissions(s, templates, rng)` escolhe `[colheita, mina, vibe].slice(0, s.rules.groupTasks)`.
+  - `dealMissions(s, templates, rng)` sorteia uma missão por área marcada (plantacao→harvest, mina→clean/clean-harvest, lab→vibe, pantano→process, reuniao→align). Missões `process`/`align` têm meta 1 e sem mudancinha. `onProcessMapped(s)` e `onAligned(s)` avançam a missão; `failAlign(s)` marca a de alinhamento como perdida (−10) quando a reunião termina sem alinhar. `hasMission(s, type)`: quando true, o Game/summons pulam `MORAL_PROCESS_DONE`, `MORAL_ALIGN`, `MORAL_ALIGN_FAIL` e a entrega própria do alinhamento.
+  - Palestra: ao fim da chamada de `lecture`, `MORAL_LECTURE_ON_TIME=3` se nenhum conectado atrasou, senão `MORAL_LECTURE_LATE=-2` por atrasado.
+  - `content/missions.json`: "Mapear o processo antes da auditoria" (`process`, 18h) e "Sair alinhado da reunião de alinhamento" (`align`, 18h).
   - `s.daily` (resumo) passa a ser gravado no `onDayEnd` e mostrado na Daily seguinte (snapshot `daily` presente na fase `daily` do dia 2 em diante; `null` no dia 1). Remover `remainingMs` do resumo se não servir mais; o snapshot ganha `dailyRemainingMs` no lugar.
   - `missions.json` `fromDay` validado contra `SPRINT_DAYS_MAX`.
 - Consumes: nada novo.
 
-- [ ] **Step 1: testes que falham** — `clock.test.ts` (reescrever o describe "relógio"): `"startSession começa o dia 1 na daily"`; `"daily termina após DAILY_MS e começa o expediente"`; `"minuteOfDay usa a duração das regras (dayMinutes 4: metade em 2 min = 810)"`; `"fim do dia chama onDayEnd, avança o dia e chama onDailyStart"`; `"fim do último dia (rules.days 2) vai para a cerimônia sem nova daily"`; `"paused não avança daily nem dia"`; `"skipDay no dia vai para a daily seguinte; na daily começa o expediente"`; `"endDailyNow começa o expediente"`. Novo `tests/server/rules.test.ts`: `"sanitizeRules: padrões para undefined, string, negativo, fracionário e fora da faixa"`; `"sanitizeRules mantém valores válidos"`. `game.test.ts` (describe "Daily no Game"): `"start com regras: snapshot.rules e daily no dia 1 com todos sentados na sala"`; `"move ignorado na daily"`; `"todos conectados clicam Bora: expediente começa"`; `"quem caiu não trava a daily"`; `"dailyReady fora da daily é ignorado"`; `"sprint de 1 dia: daily → dia → cerimônia"`; atualizar o teste de sessão completa para 5 dailies no começo. `missions.test.ts`: `"groupTasks 1 dá só a colheita; 2 dá colheita e Mina"`. `socket.test.ts`: lixo em `dailyReady` e `start` com lixo.
+- [ ] **Step 1: testes que falham** — `clock.test.ts` (reescrever o describe "relógio"): `"startSession começa o dia 1 na daily"`; `"daily termina após DAILY_MS e começa o expediente"`; `"minuteOfDay usa a duração das regras (dayMinutes 4: metade em 2 min = 810)"`; `"fim do dia chama onDayEnd, avança o dia e chama onDailyStart"`; `"fim do último dia (rules.days 2) vai para a cerimônia sem nova daily"`; `"paused não avança daily nem dia"`; `"skipDay no dia vai para a daily seguinte; na daily começa o expediente"`; `"endDailyNow começa o expediente"`. Novo `tests/server/rules.test.ts`: `"sanitizeRules: padrões para undefined, string, negativo, fracionário e fora da faixa"`; `"sanitizeRules mantém valores válidos"`. `game.test.ts` (describe "Daily no Game"): `"start com regras: snapshot.rules e daily no dia 1 com todos sentados na sala"`; `"move ignorado na daily"`; `"todos conectados clicam Bora: expediente começa"`; `"quem caiu não trava a daily"`; `"dailyReady fora da daily é ignorado"`; `"sprint de 1 dia: daily → dia → cerimônia"`; atualizar o teste de sessão completa para 5 dailies no começo. `missions.test.ts`: `"só as áreas marcadas viram missão (plantacao + pantano)"`; `"missão de processo tem meta 1 e conclui ao mapear"`; `"alinhamento sem sucesso perde a missão de reunião (−10)"`; `"com a missão do Pântano o processo mapeado não dá o +10 próprio"`. `summons.test.ts`: `"palestra: todos a tempo +3 Moral"`; `"palestra: −2 Moral por atrasado"`; `"alinhamento com missão: +10 da missão, sem +8 nem entrega dobrada"`. `socket.test.ts`: lixo em `dailyReady` e `start` com lixo.
 - [ ] **Step 2:** rodar → FAIL.
 - [ ] **Step 3:** implementar; ajustar fixtures (`Snapshot` com `rules`, `dailyReady`).
 - [ ] **Step 4:** `npm test` e `npx tsc -p tsconfig.json` → verdes.
@@ -90,7 +93,7 @@
 **Interfaces:**
 - Consumes: Tasks 1 e 2 (`Snapshot.rules`, `dailyReady`, `dailyRemainingMs`, `daily.tasks`, `PlayerPublic.tasks`, `start(rules)`, `dailyReady()`).
 - Produces:
-  - Lobby: formulário "⚙️ Regras da sprint" (4 campos numéricos com faixa e padrão) acima do "Começar o expediente"; `start` envia as regras.
+  - Lobby: formulário "⚙️ Regras da sprint" (5 caixas de área marcadas + 3 campos numéricos com faixa e padrão) acima do "Começar o expediente"; `start` envia as regras.
   - Daily (`client/ui/daily.ts`): painel na fase `daily`: dia 1 → "Como funciona" (`howItWorks(rules)`); dia ≥ 2 → resumo de ontem (missões feitas/perdidas, dashboards, suas tarefas `done/total`) e manchete; tarefas do time (missões com "Como fazer"); **suas** tarefas; botão "Bora!" (`dailyReady`), "x/y prontos" e contagem regressiva.
   - HUD: barra inferior estilo inventário (espaços: 📊 dashboards, 3 espaços da mochila com o arquivo de cada um, 📝, 🔎, ⭐, barra 🪙); canto superior direito (acima do ranking): dia e dia da semana (`weekday` recomeça depois de sexta), relógio, Moral, entregas e o processo do Pântano; acima da barra, à esquerda: suas tarefas individuais com ✅/⬜ e `progress/target`. O aviso "E: …" e o chat não ficam cobertos.
   - Mapa: zona `design` renomeada para "Data lake em obras (até o final do ano fica pronto)"; ler a placa dá "🚧 Data lake em obras. Previsão: até o final do ano. Qual ano? Não perguntaram."
