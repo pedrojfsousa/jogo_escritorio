@@ -47,6 +47,25 @@ export const LECTURE_MS = 20_000, LECTURE_MIN_MS = 5_000;
 export const LECTURE_TAPS_PER_CUT = 30, LECTURE_CUT_MS = 2_000;
 export const LECTURE_MAX_TAPS_PER_S = 12;
 
+// Reunião de Alinhamento (evento surpresa em grupo)
+export const ALIGN_TIME_MS = 30_000;
+/** Tempo somado com todas as peças na faixa para alinhar. */
+export const ALIGN_HOLD_MS = 4_000;
+/** Desenho formado na tela, todos ainda sentados. */
+export const ALIGN_SHOW_MS = 3_000;
+/** Meia-largura da faixa-alvo (altura vai de 0 a 1). */
+export const ALIGN_MARGIN = 0.08;
+export const ALIGN_FALL_PER_S = 0.35;
+export const ALIGN_TAP_LIFT = 0.07;
+export const ALIGN_START_Y = 0.2;
+export const ALIGN_CENTER_MIN = 0.3;
+export const ALIGN_CENTER_MAX = 0.85;
+/** Distância mínima, em minutos do jogo, entre o alinhamento e uma palestra. */
+export const ALIGN_GAP_MIN = 60;
+export const PTS_ALIGN = 10;
+export const MORAL_ALIGN = 8;
+export const MORAL_ALIGN_FAIL = -5;
+
 // Mina de Dados
 export const MINE_BLOCKS = 12;
 export const BLOCK_RESPAWN_MS = 60_000;

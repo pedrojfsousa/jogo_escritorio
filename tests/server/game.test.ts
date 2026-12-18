@@ -220,7 +220,7 @@ describe('pontos e tokens nas ações', () => {
 describe('convocação no Game', () => {
   beforeEach(() => { join('A'); join('B'); g.start('A'); });
   it('pausa: Game.tick com paused não avança chamado nem palestra', () => {
-    g.state.summonPlan = [0];
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
     expect(g.snapshot().summon?.phase).toBe('calling');
     const rem = g.state.summon!.remainingMs;
@@ -229,7 +229,7 @@ describe('convocação no Game', () => {
     expect(g.state.summon!.remainingMs).toBe(rem);
   });
   it('lectureTap pelo socket conta na palestra', () => {
-    g.state.summonPlan = [0];
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
     for (const p of g.state.players.values()) Object.assign(p, { x: MAP.meetingRoom.x + 40, y: MAP.meetingRoom.y + 40 });
     g.tick(100);
@@ -238,7 +238,7 @@ describe('convocação no Game', () => {
     expect(g.snapshot().summon!.teamTaps).toBe(1);
   });
   it('fim do dia cancela a convocação', () => {
-    g.state.summonPlan = [0];
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
     g.host('A', 'skip-day');
     expect(g.state.summon).toBeNull();
@@ -347,7 +347,7 @@ describe('mina no Game', () => {
   it('convocação durante a limpeza devolve os tokens, mantém o arquivo e libera a estação', () => {
     openClean('A');
     expect(me('A').tokens).toBe(TOKENS_BASE - 5);
-    g.state.summonPlan = [0];
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
     g.tick(100);
     expect(g.state.summon).not.toBeNull();
     expect(g.state.cleaning).toBeNull();
@@ -478,7 +478,7 @@ describe('pântano no Game', () => {
     toNpc('A', 0);
     g.interact('A', { kind: 'npc', id: 0 });
     g.state.summon = {
-      phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
+      kind: 'lecture', align: null, onTimeIds: [], phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
       taps: {}, callText: 'c', texts: ['x'], lectureElapsedMs: 0,
     };
     g.tick(100);
@@ -518,7 +518,7 @@ describe('pântano no Game', () => {
     toBoard('A'); toBoard('B');
     handTo('A');
     g.state.summon = {
-      phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
+      kind: 'lecture', align: null, onTimeIds: [], phase: 'calling', calledIds: [me('A').id], arrivedIds: [], remainingMs: 10_000, title: 't', teamTaps: 0, tapsPerCut: 30,
       taps: {}, callText: 'c', texts: ['x'], lectureElapsedMs: 0,
     };
     g.passPostits('A');

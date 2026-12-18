@@ -2,17 +2,19 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createInitialState, type ServerPlayer, type ServerState } from '../../server/state';
 import { disconnectPlayer, joinPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
-import { cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from '../../server/summons';
+import { alignTap, cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from '../../server/summons';
 import { addPoints } from '../../server/scoring';
 import { walkCost } from '../../server/tokens';
 import type { EventTemplate } from '../../server/content';
 import {
   DAY_REAL_MS, LECTURE_CUT_MS, LECTURE_MIN_MS, LECTURE_MS, PTS_SUMMON_ARRIVE, PTS_SUMMON_FIRST, SUMMON_CALL_MS,
-  SUMMON_MIN_GAP_MIN, SUMMON_WINDOW_MIN,
+  SUMMON_MIN_GAP_MIN, SUMMON_WINDOW_MIN, ALIGN_CENTER_MAX, ALIGN_CENTER_MIN, ALIGN_FALL_PER_S, ALIGN_GAP_MIN, ALIGN_HOLD_MS,
+  ALIGN_SHOW_MS, ALIGN_START_Y, ALIGN_TAP_LIFT, ALIGN_TIME_MS, LECTURE_MAX_TAPS_PER_S, MORAL_ALIGN, MORAL_ALIGN_FAIL, PTS_ALIGN,
 } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
 
 const T: EventTemplate[] = [{ kind: 'email-meeting', title: 'Reunião', callTexts: ['Vem!'], texts: ['a', 'b', 'c', 'd'] }];
+const A = { callTexts: ['Entra nesse link!'], doneTexts: ['Ficou alinhado.'] };
 const ALL = () => 0;
 const PART = () => 0.9;
 const seq = (...v: number[]) => { let i = 0; return () => v[i++] ?? 0; };
@@ -29,9 +31,9 @@ function join(name: string, socketId = name): ServerPlayer {
 const players = (n: number) => Array.from({ length: n }, (_, i) => join(`P${i}`));
 const inRoom = (p: ServerPlayer) => Object.assign(p, { x: room.x + room.w / 2, y: room.y + room.h / 2 });
 const away = (p: ServerPlayer) => Object.assign(p, { x: MAP.spawn.x, y: MAP.spawn.y + 200 });
-const tick = (dt: number, rng: () => number = ALL) => tickSummons(s, dt, T, rng, emit);
+const tick = (dt: number, rng: () => number = ALL) => tickSummons(s, dt, T, A, rng, emit);
 function fire(rng: () => number = ALL) {
-  s.summonPlan = [600];
+  s.summonPlan = [{ minute: 600, kind: 'lecture' }];
   s.dayElapsedMs = DAY_REAL_MS / 2;
   tick(0, rng);
   expect(s.summon?.phase).toBe('calling');
@@ -54,25 +56,173 @@ beforeEach(() => {
 });
 
 describe('planSummons', () => {
-  it('gera 1 ou 2 horários na janela, com 120 min de distância', () => {
+  it('gera 1 ou 2 palestras na janela, com 120 min de distância', () => {
     const [ini, fim] = SUMMON_WINDOW_MIN;
     for (const r of [0, 0.3, 0.49, 0.5, 0.7, 0.999]) {
       planSummons(s, () => r);
-      expect(s.summonPlan.length).toBe(r < 0.5 ? 1 : 2);
-      for (const m of s.summonPlan) {
+      const lec = s.summonPlan.filter((e) => e.kind === 'lecture').map((e) => e.minute);
+      expect(lec.length).toBe(r < 0.5 ? 1 : 2);
+      for (const m of s.summonPlan.map((e) => e.minute)) {
         expect(Number.isInteger(m)).toBe(true);
         expect(m).toBeGreaterThanOrEqual(ini);
         expect(m).toBeLessThanOrEqual(fim);
       }
-      if (s.summonPlan.length === 2) expect(s.summonPlan[1] - s.summonPlan[0]).toBeGreaterThanOrEqual(SUMMON_MIN_GAP_MIN);
+      if (lec.length === 2) expect(lec[1] - lec[0]).toBeGreaterThanOrEqual(SUMMON_MIN_GAP_MIN);
     }
+  });
+});
+
+describe('planSummons com alinhamento', () => {
+  it('1 ou 2 palestras + 1 alinhamento, em ordem, alinhamento a ≥ 60 min de cada palestra', () => {
+    for (const r of [0, 0.3, 0.49, 0.5, 0.7, 0.999]) {
+      planSummons(s, () => r);
+      const lec = s.summonPlan.filter((e) => e.kind === 'lecture');
+      const al = s.summonPlan.filter((e) => e.kind === 'alignment');
+      expect(lec.length).toBe(r < 0.5 ? 1 : 2);
+      expect(al).toHaveLength(1);
+      for (const l of lec) expect(Math.abs(al[0].minute - l.minute)).toBeGreaterThanOrEqual(ALIGN_GAP_MIN);
+      const mins = s.summonPlan.map((e) => e.minute);
+      expect(mins).toEqual([...mins].sort((x, y) => x - y));
+    }
+  });
+});
+
+describe('alinhamento', () => {
+  const fireAlign = () => {
+    s.summonPlan = [{ minute: 600, kind: 'alignment' }];
+    s.dayElapsedMs = DAY_REAL_MS / 2;
+    tick(0, PART); // alinhamento chama todos, mesmo com rng de chamada parcial
+  };
+  const toAlign = (ps: ServerPlayer[]) => { fireAlign(); ps.forEach(inRoom); tick(0); tick(SUMMON_CALL_MS); };
+  const piece = (p: ServerPlayer) => s.summon!.align!.pieces.find((x) => x.playerId === p.id)!;
+  const centerAll = () => s.summon!.align!.pieces.forEach((x) => { x.y = x.center; });
+
+  it('chama todos os conectados com kind alignment e banner de alinhamento', () => {
+    players(4);
+    fireAlign();
+    expect(s.summon).toMatchObject({ kind: 'alignment', phase: 'calling' });
+    expect(s.summon!.calledIds).toHaveLength(4);
+    expect(emit.banner).toHaveBeenCalledWith(expect.stringContaining('Alinhamento'), 'Entra nesse link!');
+  });
+  it('palestra continua com kind lecture', () => {
+    players(2);
+    fire();
+    expect(s.summon!.kind).toBe('lecture');
+  });
+  it('fim da chamada vira fase align com peça só para quem chegou a tempo', () => {
+    const [a, b] = players(2);
+    fireAlign();
+    inRoom(a); tick(0);
+    tick(SUMMON_CALL_MS);
+    expect(s.summon!.phase).toBe('align');
+    expect(s.summon!.remainingMs).toBe(ALIGN_TIME_MS);
+    expect(s.summon!.align!.pieces.map((x) => x.playerId)).toEqual([a.id]);
+    expect(piece(a).y).toBe(ALIGN_START_Y);
+    expect(piece(a).center).toBeGreaterThanOrEqual(ALIGN_CENTER_MIN);
+    expect(piece(a).center).toBeLessThanOrEqual(ALIGN_CENTER_MAX);
+    expect(b.frozen).toBe(true);
+    expect(b.stats.summonsLate).toBe(1);
+  });
+  it('todos chegando encerra a chamada antes do tempo', () => {
+    const [a, b] = players(2);
+    fireAlign();
+    inRoom(a); inRoom(b); tick(0);
+    expect(s.summon!.phase).toBe('align');
+    expect(s.summon!.align!.pieces).toHaveLength(2);
+  });
+  it('peça cai com o tempo e sobe com toque, sem gastar tokens, limitada a 0..1', () => {
+    const [a] = players(1);
+    toAlign([a]);
+    const t0 = a.tokens;
+    tick(1000);
+    expect(piece(a).y).toBeCloseTo(Math.max(0, ALIGN_START_Y - ALIGN_FALL_PER_S));
+    alignTap(s, a.id);
+    expect(piece(a).y).toBeCloseTo(ALIGN_TAP_LIFT);
+    expect(a.tokens).toBe(t0);
+    piece(a).y = 0.99;
+    s.activeMs += 2000;
+    alignTap(s, a.id);
+    expect(piece(a).y).toBe(1);
+  });
+  it('toque de quem não tem peça, fora da fase ou acima de 12/s é ignorado', () => {
+    const [a, b] = players(2);
+    fireAlign(); inRoom(a); tick(0);
+    alignTap(s, a.id); // ainda na chamada
+    tick(SUMMON_CALL_MS);
+    alignTap(s, b.id); // atrasado, sem peça
+    expect(s.summon!.align!.pieces).toHaveLength(1);
+    piece(a).y = 0;
+    for (let i = 0; i < 20; i++) alignTap(s, a.id);
+    expect(piece(a).y).toBeCloseTo(LECTURE_MAX_TAPS_PER_S * ALIGN_TAP_LIFT);
+  });
+  it('barra enche só com todas na faixa e para (sem esvaziar) quando uma sai', () => {
+    const [a, b] = players(2);
+    toAlign([a, b]);
+    centerAll(); tick(100);
+    expect(s.summon!.align!.heldMs).toBe(100);
+    piece(b).y = 0; tick(100);
+    expect(s.summon!.align!.heldMs).toBe(100);
+  });
+  it('alinhar: fase aligned por 3 s, +10 ⭐ por peça, Moral, entrega, stats e banner; depois libera', () => {
+    const [a, b] = players(2);
+    toAlign([a, b]);
+    const moral = s.moral; const ent = s.entregas; const pa = a.points;
+    for (let t = 0; t < ALIGN_HOLD_MS; t += 100) { centerAll(); tick(100); }
+    expect(s.summon!.phase).toBe('aligned');
+    expect(a.points - pa).toBe(PTS_ALIGN);
+    expect(s.moral).toBe(Math.min(100, moral + MORAL_ALIGN));
+    expect(s.entregas).toBe(ent + 1);
+    expect(a.stats.alignments).toBe(1);
+    expect(b.stats.alignments).toBe(1);
+    expect(emit.banner).toHaveBeenCalledWith(expect.stringContaining('Alinhados'), 'Ficou alinhado.');
+    tick(ALIGN_SHOW_MS);
+    expect(s.summon).toBeNull();
+    expect(a.frozen).toBe(false);
+  });
+  it('tempo acabado: Moral cai, banner de fracasso, libera na hora', () => {
+    const [a] = players(1);
+    toAlign([a]);
+    const moral = s.moral;
+    tick(ALIGN_TIME_MS);
+    expect(s.summon).toBeNull();
+    expect(s.moral).toBe(moral + MORAL_ALIGN_FAIL);
+    expect(a.frozen).toBe(false);
+    expect(emit.banner).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('sem alinhamento'));
+  });
+  it('quem cai no meio sai da conta e o resto ainda alinha', () => {
+    const [a, b] = players(2);
+    toAlign([a, b]);
+    disconnectPlayer(s, 'P1');
+    for (let t = 0; t < ALIGN_HOLD_MS + 100; t += 100) { centerAll(); tick(100); }
+    expect(s.summon!.phase).toBe('aligned');
+    expect(s.summon!.align!.pieces.map((x) => x.playerId)).toEqual([a.id]);
+    expect(b.stats.alignments).toBe(0);
+  });
+  it('ninguém chegou a tempo: termina na hora sem alinhamento e sem Moral extra', () => {
+    players(2);
+    fireAlign();
+    const moral = s.moral;
+    tick(SUMMON_CALL_MS);
+    expect(s.summon).toBeNull();
+    expect(s.moral).toBe(moral);
+  });
+  it('reconectar no alinhamento senta sem peça', () => {
+    const [a, b] = players(2);
+    toAlign([a, b]);
+    disconnectPlayer(s, 'P1');
+    tick(100);
+    Object.assign(away(b), { frozen: false });
+    join('P1', 'P1b');
+    expect(b.frozen).toBe(true);
+    expect(isInside(room, b.x, b.y)).toBe(true);
+    expect(s.summon!.align!.pieces.map((x) => x.playerId)).toEqual([a.id]);
   });
 });
 
 describe('disparo', () => {
   it('dispara no minuto planejado e chama todos com rng < 0.5', () => {
     const ps = players(3);
-    s.summonPlan = [600];
+    s.summonPlan = [{ minute: 600, kind: 'lecture' }];
     tick(100);
     expect(s.summon).toBeNull();
     s.dayElapsedMs = DAY_REAL_MS / 2;

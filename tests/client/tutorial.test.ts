@@ -26,7 +26,7 @@ const center = (id: string) => {
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 };
 const summon = (called: string[]): SummonPublic => ({
-  phase: 'calling', calledIds: called, arrivedIds: [], remainingMs: 1000, title: 't', text: 'x', teamTaps: 0, tapsPerCut: 30, taps: {},
+  kind: 'lecture', align: null, phase: 'calling', calledIds: called, arrivedIds: [], remainingMs: 1000, title: 't', text: 'x', teamTaps: 0, tapsPerCut: 30, taps: {},
 });
 
 describe('dueTutorials', () => {

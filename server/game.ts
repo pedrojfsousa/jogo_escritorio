@@ -328,7 +328,7 @@ export class Game {
         this.emit.toast(null, '🥀 Um dashboard murchou e virou "Dashboard que ninguém abre"');
       });
       tickMissions(s, dtMs, this.rng, this.missionEmit);
-      tickSummons(s, dtMs, this.content.events, this.rng, this.summonEmit);
+      tickSummons(s, dtMs, this.content.events, this.content.alignment, this.rng, this.summonEmit);
       if (s.cleaning && s.summon?.calledIds.includes(s.cleaning.playerId)) this.cancelCleaning();
       for (const id of s.summon?.calledIds ?? []) if (s.interviews.has(id)) this.cancelInterviewing(id);
       const timedOut = tickMine(s, dtMs, this.content.defects);
@@ -361,7 +361,8 @@ export class Game {
       moral: s.moral,
       summon: sm
         ? {
-            phase: sm.phase, calledIds: [...sm.calledIds], arrivedIds: [...sm.arrivedIds],
+            kind: sm.kind, phase: sm.phase, calledIds: [...sm.calledIds], arrivedIds: [...sm.arrivedIds],
+            align: sm.align ? { heldMs: sm.align.heldMs, pieces: sm.align.pieces.map((x) => ({ ...x })) } : null,
             remainingMs: Math.max(0, sm.remainingMs), title: sm.title, teamTaps: sm.teamTaps,
             tapsPerCut: sm.tapsPerCut, taps: { ...sm.taps },
             text: sm.phase === 'calling'

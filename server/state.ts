@@ -1,6 +1,6 @@
 import { MORAL_START, TOKENS_BASE } from '../shared/constants';
 import { MAP } from '../shared/map';
-import type { CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonPublic } from '../shared/types';
+import type { CeremonyResult, DailySummary, DataFile, Postit, Mission, Phase, Plot, PlayerPublic, SummonKind, SummonPublic } from '../shared/types';
 
 export type ServerDataFile = DataFile & { defectId: string };
 export interface ActiveClean { playerId: string; bagIndex: number; correct: number; remainingMs: number }
@@ -44,7 +44,12 @@ export interface ServerPlayer extends Omit<PlayerPublic, 'hand' | 'hints'> {
   offlineMs: number;
 }
 
-export type ActiveSummon = Omit<SummonPublic, 'text'> & { callText: string; texts: string[]; lectureElapsedMs: number };
+export type ActiveSummon = Omit<SummonPublic, 'text'> & {
+  callText: string; texts: string[]; lectureElapsedMs: number;
+  /** Quem chegou antes do fim da chamada (arrivedIds também recebe os atrasados). */
+  onTimeIds: string[];
+};
+export interface PlannedSummon { minute: number; kind: SummonKind }
 
 export interface ServerState {
   phase: Phase;
@@ -60,7 +65,7 @@ export interface ServerState {
   moral: number;
   summon: ActiveSummon | null;
   /** Minutos do dia das convocações ainda por vir, em ordem crescente. */
-  summonPlan: number[];
+  summonPlan: PlannedSummon[];
   daily: Omit<DailySummary, 'remainingMs'> | null;
   ceremony: CeremonyResult | null;
   harvestsToday: number;
