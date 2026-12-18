@@ -182,6 +182,14 @@ export function startChange(s: ServerState, mission: Mission, text: string, emit
 function tickChange(s: ServerState, dtMs: number, emit: SummonEmit): void {
   const sm = s.summon!;
   const neg = sm.negotiation!;
+  const target = s.missions.find((x) => x.id === neg.missionId);
+  if (!target || target.status !== 'active') {
+    // O prazo da demanda venceu durante a chamada/negociação: não há mais o que negociar.
+    if (target) target.negotiating = false;
+    cancelSummon(s);
+    emit.banner('🔁 Só uma mudancinha…', `Prazo vencido: "${neg.missionTitle}" já foi encerrada. Reunião cancelada.`);
+    return;
+  }
   if (sm.phase === 'calling') {
     const called = sm.calledIds.map((id) => s.players.get(id)).filter((p): p is ServerPlayer => !!p);
     for (const p of called) {
@@ -211,7 +219,7 @@ function tickChange(s: ServerState, dtMs: number, emit: SummonEmit): void {
 }
 
 /** Aplica o resultado na demanda (só se ainda estiver ativa) e encerra a convocação. */
-function resolveChange(s: ServerState, emit: SummonEmit): void {
+export function resolveChange(s: ServerState, emit: SummonEmit): void {
   const sm = s.summon!;
   const neg = sm.negotiation!;
   const nobody = sm.arrivedIds.length === 0;
@@ -219,7 +227,11 @@ function resolveChange(s: ServerState, emit: SummonEmit): void {
   const m = s.missions.find((x) => x.id === neg.missionId);
   if (m) {
     m.negotiating = false;
-    if (m.status === 'active') { m.mudancinha = true; m.target += applied; }
+    if (m.status === 'active') {
+      m.mudancinha = true;
+      // Laboratório: se alguém caiu, o teto (1 app por pessoa) pode ter baixado desde o início.
+      m.target = m.type === 'vibe' ? Math.min(m.target + applied, Math.max(m.target, vibeCap(s))) : m.target + applied;
+    }
   }
   cancelSummon(s);
   const name = neg.missionTitle;

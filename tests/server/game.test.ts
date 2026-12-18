@@ -1045,6 +1045,30 @@ describe('mudancinha na Diretoria no Game', () => {
     g.negotiateTap('A');
     expect(g.state.summon?.negotiation?.meter).toBe(0);
   });
+  it('fim do dia com a negociação em curso e o medidor cheio fecha a demanda', () => {
+    const m = trigger();
+    toDir('A'); toDir('B');
+    g.tick(100);
+    const neg = g.state.summon!.negotiation!;
+    neg.meter = neg.full;
+    g.host('A', 'skip-day');
+    expect(m).toMatchObject({ status: 'done', negotiating: false });
+    expect(g.state.entregas).toBeGreaterThanOrEqual(1);
+    expect(g.state.summon).toBeNull();
+  });
+  it('fim do dia com a negociação em curso e sem negociar: a meta cresce e a demanda falha sem ficar "em negociação"', () => {
+    const m = trigger();
+    toDir('A'); toDir('B');
+    g.tick(100);
+    g.host('A', 'skip-day');
+    expect(m).toMatchObject({ status: 'failed', negotiating: false });
+  });
+  it('fim do dia: demanda pronta que ninguém fechou ainda fecha em vez de falhar', () => {
+    const m = demand();
+    m.progress = m.target;
+    g.host('A', 'skip-day');
+    expect(m.status).toBe('done');
+  });
   it('negociar sem convocação ativa não faz nada', () => {
     g.negotiateTap('A');
     expect(g.state.summon).toBeNull();

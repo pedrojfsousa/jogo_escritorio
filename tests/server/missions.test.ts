@@ -135,6 +135,31 @@ describe('dealMissions', () => {
     expect([a.negotiating, b.negotiating].filter(Boolean)).toHaveLength(1);
     expect([a.status, b.status].sort()).toEqual(['active', 'active']);
   });
+  it('demanda pronta que esperava outra convocação fecha no prazo em vez de falhar', () => {
+    players(1);
+    dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+    const c = s.missions.find((x) => x.type === 'clean')!;
+    c.progress = c.target;
+    s.summon = { kind: 'lecture' } as never;
+    s.dayElapsedMs = DAY_REAL_MS; // 18h: passou do prazo
+    tickMissions(s, 10, YES, emit);
+    expect(c.status).toBe('done');
+    expect(s.entregas).toBe(1);
+    expect(emitted.filter((e) => e.kind === 'failed').map((e) => e.mission.id)).not.toContain(c.id);
+  });
+  it('convocação planejada já vencida tem prioridade sobre a mudancinha', () => {
+    players(1);
+    dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+    const c = s.missions.find((x) => x.type === 'clean')!;
+    c.progress = c.target;
+    s.summonPlan = [{ minute: 0, kind: 'alignment' }];
+    tickMissions(s, 10, YES, emit);
+    expect(c.negotiating).toBeFalsy();
+    expect(c.status).toBe('active');
+    s.summonPlan = [];
+    tickMissions(s, 10, YES, emit);
+    expect(c.negotiating).toBe(true);
+  });
   it('sem jogador conectado a demanda fecha sem rolar mudancinha', () => {
     dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
     const c = s.missions.find((x) => x.type === 'clean')!;

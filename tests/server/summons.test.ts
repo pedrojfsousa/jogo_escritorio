@@ -591,6 +591,22 @@ describe('mudancinha: convocação de negociação na Diretoria', () => {
     expect(m).toMatchObject({ status: 'failed', target: 2 });
     expect(s.summon).toBeNull();
   });
+  it('a demanda falhar durante a chamada cancela a negociação e libera o time', () => {
+    const { ps, m } = open(2);
+    m.status = 'failed';
+    tick(0);
+    expect(s.summon).toBeNull();
+    expect(m.negotiating).toBe(false);
+    expect(emit.banner).toHaveBeenLastCalledWith(expect.any(String), expect.stringMatching(/prazo|encerrada/i));
+    expect(ps.every((p) => !p.freeWalk && !p.frozen)).toBe(true);
+  });
+  it('demanda do Laboratório não passa do teto se alguém cair durante a negociação', () => {
+    const { ps, m } = open(2, demand('vibe', 1));
+    toNegotiate(ps);
+    disconnectPlayer(s, ps[1].name);
+    tick(NEGOTIATE_MS);
+    expect(m.target).toBe(1);
+  });
   it('todos caem durante a janela: resolve e libera a convocação', () => {
     const { ps, m } = open(2);
     toNegotiate(ps);

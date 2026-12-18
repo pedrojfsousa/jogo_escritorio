@@ -42,7 +42,7 @@ export const MAP = {
     { id: 'mina', name: 'Mina de Dados', rect: t(1, 1, 12, 6), open: true },
     { id: 'processos', name: 'Pântano dos Processos', rect: t(1, 23, 12, 6), open: true },
     { id: 'vibecoding', name: 'Laboratório de Vibecoding', rect: t(27, 1, 12, 13), open: true },
-    { id: 'design', name: 'Data lake em obras (até o final do ano fica pronto)', rect: t(27, 15, 12, 14), open: false, sign: c(25, 22) },
+    { id: 'design', name: 'Data lake em obras (até o final do ano fica pronto)', rect: t(27, 15, 12, 14), open: false, sign: c(25, 18) },
   ] as Zone[],
   plots,
   mineBlocks,

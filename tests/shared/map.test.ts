@@ -111,3 +111,9 @@ it('Sala da Diretoria: dentro do Escritório Central, porta passável, parede ao
     expect(collides(x, y, 10)).toBe(false);
   }
 });
+
+it('a placa do Data lake fica fora da Sala da Diretoria, dentro do Escritório Central', () => {
+  const sign = MAP.zones.find((z) => z.id === 'design')!.sign!;
+  expect(isInside(MAP.directorRoom, sign.x, sign.y)).toBe(false);
+  expect(isInside(MAP.zones.find((z) => z.id === 'central')!.rect, sign.x, sign.y)).toBe(true);
+});

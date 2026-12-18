@@ -13,7 +13,7 @@ import { dealAllTasks, dealTasks, progressTask, settleTasks } from './tasks';
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
-import { addMoral, dealMissions, hasMission, onClean, onCleanHarvest, onHarvest, onProcessMapped, tickMissions, type MissionEmit } from './missions';
+import { addMoral, dealMissions, finishMission, hasMission, onClean, onCleanHarvest, onHarvest, onProcessMapped, tickMissions, type MissionEmit } from './missions';
 import {
   beginLabDay, canSend, endLabDay, finishRace, labAction, labBox, labPublic, leaveTerminal, openTerminal, tickLab,
 } from './lab';
@@ -23,7 +23,7 @@ import {
   startInterview, tickInterviews, tickProcess,
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
-import { alignTap, cancelSummon, lectureTap, negotiateTap, planSummons, seatAll, sit, startChange, tickSummons, type SummonEmit } from './summons';
+import { alignTap, cancelSummon, lectureTap, negotiateTap, planSummons, resolveChange, seatAll, sit, startChange, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
 
@@ -72,8 +72,12 @@ export class Game {
 
   private readonly hooks: ClockHooks = {
     onDayEnd: (s) => {
+      // Negociação em curso: resolve com o medidor atual antes de contar as demandas.
+      if (s.summon?.kind === 'change') resolveChange(s, this.summonEmit);
       for (const m of s.missions) {
-        if (m.status === 'active') { m.status = 'failed'; addMoral(s, MORAL_MISSION_FAILED); }
+        if (m.status !== 'active') continue;
+        if (m.progress >= m.target && !m.negotiating) finishMission(s, m, this.missionEmit); // pronta que esperava a vez
+        else { m.status = 'failed'; addMoral(s, MORAL_MISSION_FAILED); }
       }
       cancelSummon(s);
       s.summonPlan = [];

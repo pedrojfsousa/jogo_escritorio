@@ -86,6 +86,14 @@ export function onHarvest(s: ServerState): void {
   for (const m of s.missions) if (m.type === 'harvest' && m.status === 'active') m.progress++;
 }
 
+/** Demanda concluída: entrega +1 e Moral. */
+export function finishMission(s: ServerState, m: Mission, emit: MissionEmit): void {
+  m.status = 'done';
+  s.entregas++;
+  addMoral(s, MORAL_MISSION_DONE);
+  emit({ kind: 'done', mission: m });
+}
+
 export function tickMissions(
   s: ServerState, _dtMs: number, rng: () => number, emit: MissionEmit,
 ): void {
@@ -94,7 +102,8 @@ export function tickMissions(
     const eligible = !m.mudancinha && m.type !== 'process' && m.type !== 'align' && connectedCount(s) > 0
       && !(m.type === 'vibe' && (m.target >= vibeCap(s) || !someoneCanVibe(s)));
     if (eligible) {
-      if (s.summon) continue; // uma convocação por vez: a demanda espera pronta até ela acabar
+      // Uma convocação por vez: a demanda espera pronta até ela acabar (e a palestra/alinhamento já vencidos passam na frente).
+      if (s.summon || (s.summonPlan[0] && s.summonPlan[0].minute <= minuteOfDay(s))) continue;
       if (rng() < (s.process?.mapped ? MUDANCINHA_CHANCE_MAPPED : MUDANCINHA_CHANCE)) {
         // A meta só muda depois da negociação na Diretoria (ver server/summons.ts).
         m.negotiating = true;
@@ -102,15 +111,14 @@ export function tickMissions(
         continue;
       }
     }
-    m.status = 'done';
-    s.entregas++;
-    addMoral(s, MORAL_MISSION_DONE);
-    emit({ kind: 'done', mission: m });
+    finishMission(s, m, emit);
   }
 
   const now = minuteOfDay(s);
   for (const m of s.missions) {
     if (m.status === 'active' && now >= m.deadlineMin) {
+      // Pronta que só esperava a vez de uma convocação não pode falhar por isso: fecha.
+      if (m.progress >= m.target && !m.negotiating) { finishMission(s, m, emit); continue; }
       m.status = 'failed';
       addMoral(s, MORAL_MISSION_FAILED);
       emit({ kind: 'failed', mission: m });
