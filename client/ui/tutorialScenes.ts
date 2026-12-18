@@ -2,7 +2,7 @@ import type { TutorialId } from '../tutorial/logic';
 
 const KEYS = [
   'avatar-0-right', 'avatar-1-down', 'avatar-2-down', 'avatar-3-down', 'plot-empty', 'plot-growing-1', 'plot-ready',
-  'mine-block', 'station', 'npc-0', 'process-board', 'table', 'board', 'glow-clean',
+  'mine-block', 'station', 'npc-0', 'process-board', 'table', 'board', 'glow-clean', 'lab-terminal',
 ] as const;
 type ArtKey = (typeof KEYS)[number];
 const art = new Map<ArtKey, string>();
@@ -101,6 +101,13 @@ export function renderTutorial(id: TutorialId): TutorialCard {
         html: `<div class="tstage">${seq([img('npc-0'), key('E'), '<span class="temoji">🐍💡</span>', '<span class="temoji">🔎</span>', img('process-board'), '<span class="temoji">✅</span>'])}</div>`,
         lines: ['<b>E</b> nos personagens abre a entrevista: guie a cobrinha até 3 💡 e fuja da enrolação. Vale post-it 📝 e uma dica 🔎 (até 2 por pessoa).',
           'Cada um vê só as próprias dicas: <b>conversem</b>! Arraste os post-its no Quadro e validem. <b>T</b> passa seus post-its.'],
+      };
+    case 'laboratorio':
+      return {
+        title: '💻 Laboratório de Vibecoding',
+        html: `<div class="tstage">${seq([img('lab-terminal'), key('E'), '<span class="temoji">🚗🐛🎁</span>', '<span class="temoji">📜</span>', '<span class="temoji">🟩🟨⬛</span>', '<span class="temoji">🚀</span>'])}</div>`,
+        lines: ['<b>E</b> num terminal abre a corrida (10 🪙): <b>← →</b> trocam de faixa. Desvie dos 🐛 e pegue as 🎁, que revelam as frases do prompt.',
+          'Depois arraste as frases na ordem <b>Persona → Pedido → Detalhe → Exigência → Reclamação final</b> e envie (5 🪙). 🟩 certo, 🟨 lugar errado, ⬛ intrusa. Uma vez por dia!'],
       };
   }
 }

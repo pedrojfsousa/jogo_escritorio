@@ -75,8 +75,12 @@ describe('dueTutorials', () => {
 });
 
 describe('textos', () => {
-  it('missionHowTo cobre os 3 tipos e tipo desconhecido não quebra', () => {
-    for (const t of ['harvest', 'clean', 'clean-harvest']) {
+  it('entrar no Laboratório mostra o cartão laboratorio', () => {
+    expect(dueTutorials(snap(), center('vibecoding'), ME, ALL_BUT('laboratorio'))).toEqual(['laboratorio']);
+    expect(dueTutorials(snap(), FAR, ME, ALL_BUT('laboratorio'))).toEqual([]);
+  });
+  it('missionHowTo cobre os 4 tipos e tipo desconhecido não quebra', () => {
+    for (const t of ['harvest', 'clean', 'clean-harvest', 'vibe']) {
       const h = missionHowTo(t);
       expect(h.howTo.length).toBeGreaterThan(0);
       expect(h.unit.length).toBeGreaterThan(0);
@@ -84,10 +88,11 @@ describe('textos', () => {
     expect(missionHowTo('clean').unit).toContain('dados limpos');
     expect(missionHowTo('xyz')).toEqual({ howTo: '', unit: 'feitos' });
   });
-  it('ICON_LEGEND tem os 13 ícones sem repetir, incluindo 🔎', () => {
-    expect(ICON_LEGEND).toHaveLength(13);
+  it('ICON_LEGEND tem os 18 ícones sem repetir, incluindo 🔎 e os do Laboratório', () => {
+    expect(ICON_LEGEND).toHaveLength(18);
     expect(ICON_LEGEND.map((i) => i.icon)).toContain('🔎');
-    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(13);
+    for (const ic of ['🐛', '🎁', '🟩', '🟨', '⬛']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
+    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(18);
     for (const i of ICON_LEGEND) expect(i.desc.length).toBeGreaterThan(0);
   });
 });

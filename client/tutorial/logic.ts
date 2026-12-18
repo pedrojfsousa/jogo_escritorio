@@ -2,8 +2,8 @@ import { INTERACT_RADIUS } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
 import type { Snapshot } from '../../shared/types';
 
-export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mina' | 'pantano';
-export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mina', 'pantano'];
+export type TutorialId = 'inicio' | 'plantacao' | 'tokens' | 'reuniao' | 'convocacao' | 'mina' | 'pantano' | 'laboratorio';
+export const TUTORIAL_ORDER: TutorialId[] = ['inicio', 'plantacao', 'tokens', 'reuniao', 'convocacao', 'mina', 'pantano', 'laboratorio'];
 
 const zoneRect = (id: string) => MAP.zones.find((z) => z.id === id)!.rect;
 
@@ -21,6 +21,7 @@ export function dueTutorials(
     convocacao: () => s.summon?.kind === 'lecture' && s.summon.calledIds.includes(myId),
     mina: () => isInside(zoneRect('mina'), me.x, me.y),
     pantano: () => isInside(zoneRect('processos'), me.x, me.y),
+    laboratorio: () => isInside(zoneRect('vibecoding'), me.x, me.y),
   };
   return TUTORIAL_ORDER.filter((id) => !seen.has(id) && rules[id]());
 }
@@ -29,6 +30,7 @@ const HOWTO: Record<string, { howTo: string; unit: string }> = {
   harvest: { howTo: 'Plante, regue e colha na Plantação (segure E nos canteiros)', unit: 'dashboards colhidos' },
   clean: { howTo: 'Minere na Mina e acerte o defeito na Estação de Limpeza', unit: 'dados limpos' },
   'clean-harvest': { howTo: 'Regue um canteiro com dados limpos 💎 e colha', unit: 'dashboards com dados limpos' },
+  vibe: { howTo: 'No Laboratório, corra num terminal para revelar as frases e monte o prompt certo (1 por pessoa por dia)', unit: 'apps entregues' },
 };
 
 export function missionHowTo(type: string): { howTo: string; unit: string } {
@@ -46,6 +48,11 @@ export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
   { icon: '🗂️', label: 'Processo do dia', desc: 'O fluxo a mapear no Pântano e quantas etapas já estão no quadro.' },
   { icon: '📝', label: 'Post-its', desc: 'Etapas que você coletou entrevistando. Algumas são falsas!' },
   { icon: '🔎', label: 'Dicas', desc: 'Suas dicas de ordem: só você vê. Conte para o time!' },
+  { icon: '🐛', label: 'Bug', desc: 'Na corrida do Laboratório: bater tira 3 s.' },
+  { icon: '🎁', label: 'Caixa surpresa', desc: 'Na corrida: frase do prompt, tokens, pontos ou mais tempo.' },
+  { icon: '🟩', label: 'Lugar certo', desc: 'Na montagem do prompt: a frase está no lugar certo.' },
+  { icon: '🟨', label: 'Lugar errado', desc: 'A frase é do prompt, mas vai em outro lugar.' },
+  { icon: '⬛', label: 'Intrusa', desc: 'A frase não pertence a este prompt.' },
   { icon: '⭐', label: 'Pontos', desc: 'Seus pontos. A cada 50, seu plano de tokens cresce.' },
   { icon: '🪙', label: 'Tokens', desc: 'Energia para andar e agir. Parado, recarrega. Zerou? Espere encher.' },
   { icon: '🔁', label: 'Só uma mudancinha', desc: 'O pedido mudou: a missão ficou maior.' },
