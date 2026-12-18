@@ -1,4 +1,4 @@
-import type { SprintRules, BoardAction, CleanCase, CleanResult, InterviewEnd, InterviewStart, LabAction, LabBox, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
+import type { CardInfo, SprintRules, BoardAction, CleanCase, CleanResult, InterviewEnd, InterviewStart, LabAction, LabBox, Dir, HostAction, JoinError, PlotState, Snapshot } from './types';
 
 /** token: identifica a aba (sessionStorage) para retomar o próprio boneco mesmo antes do servidor notar a queda. */
 export interface JoinPayload { code: string; name: string; avatar: number; token?: string }
@@ -31,6 +31,9 @@ export interface ClientToServer {
   labRaceEnd(): void;
   labAction(a: LabAction): void;
   labLeave(): void;
+  shopOpen(): void;
+  shopBuy(): void;
+  shopPick(slot: number): void;
 }
 
 export interface ServerToClient {
@@ -46,4 +49,6 @@ export interface ServerToClient {
   labRaceStart(r: { timeMs: number }): void;
   labBoxResult(b: LabBox): void;
   labRaceEnd(): void;
+  shopDeal(): void;
+  shopReveal(r: { slot: number; card: CardInfo }): void;
 }

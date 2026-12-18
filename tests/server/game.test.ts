@@ -3,11 +3,11 @@ import { Game } from '../../server/game';
 import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
-import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox } from '../../shared/types';
+import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox, CardInfo } from '../../shared/types';
 import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { MORAL_TASK_DONE, MORAL_TASK_FAILED, PTS_TASK_DONE } from '../../shared/constants';
-import { NEGOTIATE_MS } from '../../shared/constants';
+import { NEGOTIATE_MS, CARD_PRICE } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
@@ -18,6 +18,7 @@ let emit: {
   interviewStart: ReturnType<typeof vi.fn<(id: string, i: InterviewStart) => void>>; interviewEnd: ReturnType<typeof vi.fn<(id: string, e: InterviewEnd) => void>>;
   labRaceStart: ReturnType<typeof vi.fn<(id: string, r: { timeMs: number }) => void>>; labBoxResult: ReturnType<typeof vi.fn<(id: string, b: LabBox) => void>>;
   labRaceEnd: ReturnType<typeof vi.fn<(id: string) => void>>;
+  shopDeal: ReturnType<typeof vi.fn<(id: string) => void>>; shopReveal: ReturnType<typeof vi.fn<(id: string, r: { slot: number; card: CardInfo }) => void>>;
 };
 const join = (name: string) => g.join(name, { code: 'vale', name, avatar: 0 });
 /** Começa a sprint e pula a Daily do dia 1: o expediente fica rodando. */
@@ -33,7 +34,7 @@ function run(ms: number, step = 1000) {
 beforeEach(() => {
   emit = {
     toast: vi.fn(), banner: vi.fn(), cleanCase: vi.fn(), cleanResult: vi.fn(), interviewStart: vi.fn(), interviewEnd: vi.fn(),
-    labRaceStart: vi.fn(), labBoxResult: vi.fn(), labRaceEnd: vi.fn(),
+    labRaceStart: vi.fn(), labBoxResult: vi.fn(), labRaceEnd: vi.fn(), shopDeal: vi.fn(), shopReveal: vi.fn(),
   };
   g = new Game({ content, roomCode: 'vale', rng: () => 0.99, emit });
 });
@@ -1072,5 +1073,129 @@ describe('mudancinha na Diretoria no Game', () => {
   it('negociar sem convocação ativa não faz nada', () => {
     g.negotiateTap('A');
     expect(g.state.summon).toBeNull();
+  });
+});
+
+describe('Orçamento da Diretoria (loja de cartas)', () => {
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  const atShop = (name = 'A', points = 50) => {
+    const p = me(name);
+    Object.assign(p, { x: MAP.shop.x, y: MAP.shop.y, points });
+    return p;
+  };
+  beforeEach(() => { join('A'); join('B'); begin(); });
+
+  it('comprar perto do balcão cobra 20 ⭐, emite shopDeal e o snapshot ainda não revela a carta', () => {
+    const p = atShop();
+    g.shopBuy('A');
+    expect(p.points).toBe(50 - CARD_PRICE);
+    expect(p.pendingCard).not.toBeNull();
+    expect(emit.shopDeal).toHaveBeenCalledWith(p.id);
+    expect(JSON.stringify(g.snapshot())).not.toContain(p.pendingCard!);
+  });
+  it('escolher a carta emite shopReveal com a carta sorteada e limpa a pendência', () => {
+    const p = atShop();
+    g.shopBuy('A');
+    const drawn = p.pendingCard!;
+    g.shopPick('A', 1);
+    expect(p.pendingCard).toBeNull();
+    expect(emit.shopReveal).toHaveBeenCalledTimes(1);
+    const [id, r] = emit.shopReveal.mock.calls[0];
+    expect(id).toBe(p.id);
+    expect(r.slot).toBe(1);
+    expect(r.card.id).toBe(drawn);
+  });
+  it('comprar longe do balcão é ignorado', () => {
+    const p = atShop();
+    Object.assign(p, { x: MAP.spawn.x, y: MAP.spawn.y });
+    g.shopBuy('A');
+    expect(p).toMatchObject({ points: 50, pendingCard: null });
+    expect(emit.shopDeal).not.toHaveBeenCalled();
+  });
+  it('comprar com pausa ou com convocação ativa é ignorado e avisa', () => {
+    const p = atShop();
+    g.host('A', 'pause');
+    g.shopBuy('A');
+    g.host('A', 'resume');
+    g.state.summon = { kind: 'change' } as never;
+    g.shopBuy('A');
+    g.state.summon = null;
+    expect(p).toMatchObject({ points: 50, pendingCard: null });
+    expect(emit.toast).toHaveBeenCalledWith(p.id, expect.stringMatching(/reunião/i));
+  });
+  it('comprar em lobby ou na daily é ignorado', () => {
+    const p = atShop();
+    g.state.phase = 'daily';
+    g.shopBuy('A');
+    g.state.phase = 'lobby';
+    g.shopBuy('A');
+    expect(p).toMatchObject({ points: 50, pendingCard: null });
+  });
+  it('sem saldo avisa quanto falta e não cobra', () => {
+    const p = atShop('A', CARD_PRICE - 1);
+    g.shopBuy('A');
+    expect(p).toMatchObject({ points: CARD_PRICE - 1, pendingCard: null });
+    expect(emit.toast).toHaveBeenCalledWith(p.id, expect.stringContaining('20'));
+  });
+  it('escolher com a loja fechada mantém a carta pendente; ao reabrir o balcão as 3 cartas voltam', () => {
+    const p = atShop();
+    g.shopBuy('A');
+    const card = p.pendingCard;
+    emit.shopDeal.mockClear();
+    g.host('A', 'pause');
+    g.shopPick('A', 0);
+    expect(p.pendingCard).toBe(card);
+    expect(emit.shopReveal).not.toHaveBeenCalled();
+    g.host('A', 'resume');
+    g.shopOpen('A');
+    expect(emit.shopDeal).toHaveBeenCalledWith(p.id);
+  });
+  it('abrir o balcão sem carta pendente não emite shopDeal', () => {
+    atShop();
+    g.shopOpen('A');
+    expect(emit.shopDeal).not.toHaveBeenCalled();
+  });
+  it('comprar duas vezes seguidas só cobra uma', () => {
+    const p = atShop();
+    g.shopBuy('A');
+    g.shopBuy('A');
+    expect(p.points).toBe(50 - CARD_PRICE);
+    expect(emit.shopDeal).toHaveBeenCalledTimes(2);
+  });
+  it('slot inválido (a, -1, 3, 1.5, null) é ignorado', () => {
+    const p = atShop();
+    g.shopBuy('A');
+    for (const slot of ['a', -1, 3, 1.5, null, undefined, {}, [0]]) g.shopPick('A', slot);
+    expect(p.pendingCard).not.toBeNull();
+    expect(emit.shopReveal).not.toHaveBeenCalled();
+    g.shopPick('A', 2);
+    expect(emit.shopReveal).toHaveBeenCalledTimes(1);
+  });
+  it('jogador desconhecido não derruba nada', () => {
+    g.shopBuy('ninguem'); g.shopPick('ninguem', 0); g.shopOpen('ninguem');
+    expect(emit.shopDeal).not.toHaveBeenCalled();
+  });
+  it('🧊 vale até o fim do dia: skip-day zera scopeFrozen', () => {
+    g.state.scopeFrozen = 2;
+    g.host('A', 'skip-day');
+    expect(g.state.scopeFrozen).toBe(0);
+  });
+  it('snapshot.topSpenderId acompanha quem mais gastou', () => {
+    expect(g.snapshot().topSpenderId).toBeNull();
+    me('A').stats.spent = 20;
+    expect(g.snapshot().topSpenderId).toBe(me('A').id);
+    me('B').stats.spent = 40;
+    expect(g.snapshot().topSpenderId).toBe(me('B').id);
+  });
+  it('reset da sessão limpa pendingCard, spent e scopeFrozen', () => {
+    const p = atShop();
+    g.shopBuy('A');
+    g.state.scopeFrozen = 1;
+    g.host('A', 'reset');
+    expect(g.state.scopeFrozen).toBe(0);
+    const again = me('A');
+    expect(again.pendingCard).toBeNull();
+    expect(again.stats.spent).toBe(0);
+    expect(p.id).toBe(again.id);
   });
 });
