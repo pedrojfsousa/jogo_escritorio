@@ -46,6 +46,8 @@ export interface ClientToServer {
   arcadeEnd(score: number): void;
   /** Batata quente: passar o chamado. */
   potatoPass(dir: 'next' | 'left' | 'right'): void;
+  /** Data lake em obras: perguntar ao Head de Dados. */
+  lakeAsk(): void;
 }
 
 export interface ServerToClient {
@@ -63,4 +65,6 @@ export interface ServerToClient {
   labRaceEnd(): void;
   shopDeal(): void;
   shopReveal(r: { slot: number; card: CardInfo }): void;
+  /** Resposta do Head de Dados (só para quem perguntou). */
+  lakeSay(m: { question: string; answer: string }): void;
 }

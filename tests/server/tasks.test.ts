@@ -41,7 +41,7 @@ describe('tarefas individuais', () => {
     s.rules = { ...DEFAULT_RULES, individualTasks: 3 };
     const seen = new Set<string>();
     for (let seed = 1; seed < 40; seed++) {
-      dealAllTasks(s, seeded(seed));
+      dealAllTasks(s, seeded(seed * 104729));
       for (const t of tasksOf(a)) {
         const [lo, hi] = TASK_AMOUNTS[t.type];
         expect(t.target).toBeGreaterThanOrEqual(lo);
@@ -93,5 +93,24 @@ describe('tarefas individuais', () => {
     expect(r).toEqual({ [a.id]: { done: 1, total: 3 }, [b.id]: { done: 0, total: 1 } });
     expect(settleTasks(s)).toEqual({});
     expect(s.moral).toBe(moral + 2 * MORAL_TASK_FAILED);
+  });
+});
+
+describe('tarefa lake (Head de Dados)', () => {
+  it('faixa de 3 a 5 perguntas', () => {
+    expect(TASK_AMOUNTS.lake).toEqual([3, 5]);
+  });
+  it('entra no sorteio ao lado das outras (4 tipos), respeitando o limite por pessoa', () => {
+    const a = join('A');
+    s.rules = { ...DEFAULT_RULES, individualTasks: 3 };
+    const seen = new Set<string>();
+    for (let k = 0; k < 60; k++) {
+      s.tasks = new Map();
+      dealTasks(s, a.id, Math.random);
+      expect(tasksOf(a)).toHaveLength(3);
+      expect(new Set(tasksOf(a).map((t) => t.type)).size).toBe(3);
+      tasksOf(a).forEach((t) => seen.add(t.type));
+    }
+    expect(seen).toEqual(new Set(['harvest', 'clean', 'vibe', 'lake']));
   });
 });

@@ -3,7 +3,7 @@ import type { IndividualTask, TaskType } from '../shared/types';
 import { addMoral } from './missions';
 import type { ServerState } from './state';
 
-const TYPES: TaskType[] = ['harvest', 'clean', 'vibe'];
+const TYPES: TaskType[] = ['harvest', 'clean', 'vibe', 'lake'];
 
 /** Sorteia as tarefas de uma pessoa, se ela ainda não tem as de hoje. */
 export function dealTasks(s: ServerState, playerId: string, rng: () => number): void {
@@ -22,6 +22,7 @@ export function dealTasks(s: ServerState, playerId: string, rng: () => number): 
 /** Começo do dia: tarefas novas para todos os conectados. */
 export function dealAllTasks(s: ServerState, rng: () => number): void {
   s.tasks = new Map();
+  s.lake = new Map(); // o Head esquece o que já disse: dia novo, frases novas
   for (const p of s.players.values()) if (p.connected) dealTasks(s, p.id, rng);
 }
 

@@ -8,6 +8,7 @@ import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox, Card
 import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { MORAL_TASK_DONE, MORAL_TASK_FAILED, PTS_TASK_DONE } from '../../shared/constants';
+import { LAKE_ASK_COST, LAKE_COOLDOWN_MS } from '../../shared/constants';
 import { NEGOTIATE_MS, CARD_PRICE, PONG_FIRST_MS, PONG_LATE_MS, PONG_SERVE_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
@@ -19,6 +20,7 @@ let emit: {
   interviewStart: ReturnType<typeof vi.fn<(id: string, i: InterviewStart) => void>>; interviewEnd: ReturnType<typeof vi.fn<(id: string, e: InterviewEnd) => void>>;
   labRaceStart: ReturnType<typeof vi.fn<(id: string, r: { timeMs: number }) => void>>; labBoxResult: ReturnType<typeof vi.fn<(id: string, b: LabBox) => void>>;
   labRaceEnd: ReturnType<typeof vi.fn<(id: string) => void>>;
+  lakeSay: ReturnType<typeof vi.fn<(id: string, m: { question: string; answer: string }) => void>>;
   shopDeal: ReturnType<typeof vi.fn<(id: string) => void>>; shopReveal: ReturnType<typeof vi.fn<(id: string, r: { slot: number; card: CardInfo }) => void>>;
 };
 const join = (name: string) => g.join(name, { code: 'vale', name, avatar: 0 });
@@ -35,7 +37,7 @@ function run(ms: number, step = 1000) {
 beforeEach(() => {
   emit = {
     toast: vi.fn(), banner: vi.fn(), cleanCase: vi.fn(), cleanResult: vi.fn(), interviewStart: vi.fn(), interviewEnd: vi.fn(),
-    labRaceStart: vi.fn(), labBoxResult: vi.fn(), labRaceEnd: vi.fn(), shopDeal: vi.fn(), shopReveal: vi.fn(),
+    labRaceStart: vi.fn(), labBoxResult: vi.fn(), labRaceEnd: vi.fn(), lakeSay: vi.fn(), shopDeal: vi.fn(), shopReveal: vi.fn(),
   };
   g = new Game({ content, roomCode: 'vale', rng: () => 0.99, emit });
 });
@@ -1375,5 +1377,90 @@ describe('Sala de Descompressão no Game', () => {
     const r = g.snapshot().relax;
     expect(r.pong.match?.players).toEqual([me('A').id, me('B').id]);
     expect(r.moralLeft).toBe(10);
+  });
+});
+
+describe('Head de Dados (Data lake em obras)', () => {
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  const atHead = (name: string) => Object.assign(me(name), { x: MAP.lake.head.x, y: MAP.lake.head.y + 8 });
+  const ask = (name: string) => { g.lakeAsk(name); };
+  const wait = () => g.tick(LAKE_COOLDOWN_MS);
+
+  it('pergunta válida: gasta tokens, manda lakeSay só para quem perguntou e não toasta para os outros', () => {
+    join('A'); join('B'); begin(); atHead('A');
+    const before = me('A').tokens;
+    ask('A');
+    expect(me('A').tokens).toBe(before - LAKE_ASK_COST);
+    expect(emit.lakeSay).toHaveBeenCalledTimes(1);
+    const [id, m] = emit.lakeSay.mock.calls[0];
+    expect(id).toBe(me('A').id);
+    expect(content.lake.questions).toContain(m.question);
+    expect(content.lake.answers).toContain(m.answer);
+    expect(m.answer).not.toMatch(/\d{4}/);
+  });
+  it('intervalo: a segunda pergunta logo em seguida mostra o aviso do Head ocupado e não gasta token nem tarefa', () => {
+    join('A'); begin(); atHead('A');
+    g.state.tasks.set(me('A').id, [{ type: 'lake', target: 3, progress: 0, done: false }]);
+    ask('A');
+    const tokens = me('A').tokens;
+    ask('A');
+    expect(me('A').tokens).toBe(tokens);
+    expect(g.state.tasks.get(me('A').id)![0].progress).toBe(1);
+    expect(emit.lakeSay).toHaveBeenCalledTimes(1);
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, content.lake.busy);
+  });
+  it('a tarefa lake conclui no alvo: +Moral, +⭐, toast; perguntar depois continua gastando token sem ganhar de novo', () => {
+    join('A'); begin(); atHead('A');
+    g.state.tasks.set(me('A').id, [{ type: 'lake', target: 2, progress: 0, done: false }]);
+    const moral = g.state.moral;
+    ask('A'); wait(); atHead('A'); ask('A');
+    expect(g.state.tasks.get(me('A').id)![0]).toMatchObject({ progress: 2, done: true });
+    expect(g.state.moral).toBe(moral + MORAL_TASK_DONE);
+    expect(me('A').stats.tasksDone).toBe(1);
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('Arrancar uma previsão do Head de Dados'));
+    wait(); atHead('A');
+    const tokens = me('A').tokens;
+    ask('A');
+    expect(me('A').tokens).toBe(tokens - LAKE_ASK_COST);
+    expect(g.state.moral).toBe(moral + MORAL_TASK_DONE);
+    expect(me('A').stats.tasksDone).toBe(1);
+  });
+  it('sem tokens: aviso de limite, sem resposta e sem consumir o intervalo', () => {
+    join('A'); begin(); atHead('A');
+    Object.assign(me('A'), { tokens: 0, locked: true });
+    ask('A');
+    expect(emit.lakeSay).not.toHaveBeenCalled();
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('Limite de uso'));
+  });
+  it('lobby: o Head só atende em horário comercial; longe dele nada acontece', () => {
+    join('A');
+    atHead('A');
+    ask('A');
+    expect(emit.lakeSay).not.toHaveBeenCalled();
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, content.lake.closed);
+    emit.toast.mockClear();
+    begin(); Object.assign(me('A'), { x: MAP.spawn.x, y: MAP.spawn.y });
+    ask('A');
+    expect(emit.lakeSay).not.toHaveBeenCalled();
+    expect(emit.toast).not.toHaveBeenCalled();
+  });
+  it('quem está em entrevista, limpeza, laboratório, jogo da sala ou convocação não pergunta', () => {
+    join('A'); begin(); atHead('A');
+    const id = me('A').id;
+    g.state.interviews.set(id, {} as never);
+    ask('A');
+    g.state.interviews.delete(id);
+    g.state.lab.terminals.push(id);
+    ask('A');
+    g.state.lab.terminals.length = 0;
+    me('A').frozen = true;
+    ask('A');
+    expect(emit.lakeSay).not.toHaveBeenCalled();
+    me('A').frozen = false;
+    ask('A');
+    expect(emit.lakeSay).toHaveBeenCalledTimes(1);
+  });
+  it('lakeAsk de quem não existe não derruba', () => {
+    expect(() => g.lakeAsk('ninguem')).not.toThrow();
   });
 });
