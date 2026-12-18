@@ -5,7 +5,8 @@ import { ballAt } from '../../shared/pong';
 import type { Snapshot } from '../../shared/types';
 import { myId, onSnapshot, socket } from '../net';
 import { uiRoot } from './dom';
-import { BallTimeline, digitSegments, paddleStep } from './pongLogic';
+import { BallTimeline, paddleStep } from './pongLogic';
+import { NEON, drawBits, drawCenterLine, drawFooter, drawHeader, playerColor, retroGeom } from './retroKit';
 import { inRelax } from './relax';
 import { inputBlocked } from './state';
 
@@ -49,13 +50,11 @@ export function initPongScreen(): void {
   requestAnimationFrame(frame);
 }
 
-/** Área da quadra em pixels (entre as faixas de cima e de baixo). */
+/** Área da quadra em pixels (abaixo da faixa do topo, acima do rodapé). */
 function geom() {
-  const W = canvas.width, H = canvas.height;
-  const bar = Math.max(6, Math.round(H * 0.018));
-  const top = bar * 2, h = H - bar * 4;
-  const padX = Math.round(W * 0.035), padW = Math.max(6, Math.round(W * 0.011));
-  return { W, H, bar, top, h, padX, padW, left: padX + padW, right: W - padX - padW };
+  const g = retroGeom(canvas.width, canvas.height);
+  const padX = Math.round(g.W * 0.035), padW = Math.max(6, Math.round(g.W * 0.011));
+  return { ...g, padX, padW, left: padX + padW, right: g.W - padX - padW };
 }
 
 function frame(now: number): void {
@@ -88,35 +87,23 @@ function frame(now: number): void {
   if (!inputBlocked() && timeline.hit(side, myY, now)) socket.emit('pongHit', myY);
   const view = timeline.view(now, side);
   const names = Object.fromEntries(snap!.players.map((p) => [p.id, p.name]));
-  draw(m.score, [names[m.players[0]] ?? '?', names[m.players[1]] ?? '?'], side, view, m.worth);
+  draw(m.score, [names[m.players[0]] ?? '?', names[m.players[1]] ?? '?'], side, view, m.worth, m.rally);
 }
 
-function draw(score: [number, number], names: [string, string], side: 0 | 1, view: ReturnType<BallTimeline['view']>, worth: boolean): void {
+function draw(score: [number, number], names: [string, string], side: 0 | 1, view: ReturnType<BallTimeline['view']>, worth: boolean, rally: number): void {
   const g = geom();
   const c = ctx;
-  c.fillStyle = '#000';
-  c.fillRect(0, 0, g.W, g.H);
-  c.fillStyle = '#fff';
-  c.fillRect(0, g.bar * 0.5, g.W, g.bar);
-  c.fillRect(0, g.H - g.bar * 1.5, g.W, g.bar);
-  // linha tracejada
-  const dash = Math.max(6, Math.round(g.h / 40));
-  for (let y = g.top; y < g.top + g.h; y += dash * 2) c.fillRect(Math.round(g.W / 2 - dash / 2), y, dash, dash);
-  // placar
-  const dh = Math.round(g.h * 0.14), dw = Math.round(dh * 0.55), th = Math.max(4, Math.round(dh * 0.13));
-  drawDigits(score[0], g.W / 2 - g.W * 0.08, g.top + g.h * 0.04, dw, dh, th, 'right');
-  drawDigits(score[1], g.W / 2 + g.W * 0.08, g.top + g.h * 0.04, dw, dh, th, 'left');
-  c.font = `${Math.max(12, Math.round(dh * 0.22))}px monospace`;
-  c.fillStyle = '#9a9a9a';
-  c.textAlign = 'right';
-  c.fillText(names[0] + (side === 0 ? ' (você)' : ''), g.W / 2 - g.W * 0.08, g.top + g.h * 0.04 + dh + th * 3);
-  c.textAlign = 'left';
-  c.fillText(names[1] + (side === 1 ? ' (você)' : ''), g.W / 2 + g.W * 0.08, g.top + g.h * 0.04 + dh + th * 3);
+  drawHeader(c, g, { left: score[0], right: score[1], leftColor: playerColor(0), rightColor: playerColor(1), tabLabel: 'REBATIDAS', tabValue: rally });
+  drawCenterLine(c, g);
+  const ns = Math.max(11, Math.round(g.h * 0.03));
+  drawBits(c, names[0] + (side === 0 ? ' (você)' : ''), g.W * 0.14, g.top + ns * 0.4, ns, playerColor(0), 'left');
+  drawBits(c, names[1] + (side === 1 ? ' (você)' : ''), g.W * 0.86, g.top + ns * 0.4, ns, playerColor(1), 'right');
   // raquetes
-  c.fillStyle = '#fff';
   const ph = PONG_PADDLE_HALF * 2 * g.h;
   const ys: [number, number] = side === 0 ? [myY, otherY] : [otherY, myY];
+  c.fillStyle = playerColor(0);
   c.fillRect(g.padX, g.top + ys[0] * g.h - ph / 2, g.padW, ph);
+  c.fillStyle = playerColor(1);
   c.fillRect(g.W - g.padX - g.padW, g.top + ys[1] * g.h - ph / 2, g.padW, ph);
   // bola com rastro
   if (view) {
@@ -124,39 +111,15 @@ function draw(score: [number, number], names: [string, string], side: 0 | 1, vie
     const span = g.right - g.left - s;
     // mesmo mapeamento de altura da raquete: o centro da bola fica onde a conta diz
     const px = (b: { x: number; y: number }) => ({ x: g.left + b.x * span, y: Math.max(g.top, Math.min(g.top + g.h - s, g.top + b.y * g.h - s / 2)) });
+    c.fillStyle = NEON.ball;
     for (let i = 3; i >= 1; i--) {
       const q = px(ballAt(view.flight, view.elapsed - i * 22));
-      c.globalAlpha = 0.12 * (4 - i);
+      c.globalAlpha = 0.14 * (4 - i);
       c.fillRect(q.x, q.y, s, s);
     }
     c.globalAlpha = 1;
     const q = px(ballAt(view.flight, view.elapsed));
     c.fillRect(q.x, q.y, s, s);
   }
-  // rodapé
-  c.font = `${Math.max(12, Math.round(g.h * 0.028))}px monospace`;
-  c.textAlign = 'center';
-  const label = `${worth ? '💪 vale Moral' : '😌 só diversão'}  ·  ↑/↓, W/S ou mouse  ·  Esc sai`;
-  const lw = c.measureText(label).width + 24, fy = g.H - g.bar * 2.6;
-  c.fillStyle = '#000';
-  c.fillRect(g.W / 2 - lw / 2, fy - g.h * 0.04, lw, g.h * 0.055);
-  c.fillStyle = '#777';
-  c.fillText(label, g.W / 2, fy);
-}
-
-/** Número em blocos de 7 segmentos; `align` diz de que lado de x ele fica. */
-function drawDigits(n: number, x: number, y: number, w: number, h: number, t: number, align: 'left' | 'right'): void {
-  const ds = String(n).split('').map(Number);
-  const gap = t * 2;
-  const total = ds.length * w + (ds.length - 1) * gap;
-  let cx = align === 'right' ? x - total : x;
-  for (const d of ds) {
-    const on = digitSegments(d);
-    const seg: Record<string, [number, number, number, number]> = {
-      a: [0, 0, w, t], b: [w - t, 0, t, h / 2], c: [w - t, h / 2, t, h / 2], d: [0, h - t, w, t],
-      e: [0, h / 2, t, h / 2], f: [0, 0, t, h / 2], g: [0, h / 2 - t / 2, w, t],
-    };
-    for (const k of on) { const [sx, sy, sw, sh] = seg[k]; ctx.fillRect(cx + sx, y + sy, sw, sh); }
-    cx += w + gap;
-  }
+  drawFooter(c, g, `${worth ? '💪 vale Moral' : '😌 só diversão'}  ·  ↑/↓, W/S ou mouse  ·  Esc sai`);
 }
