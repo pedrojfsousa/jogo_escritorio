@@ -11,6 +11,8 @@ import { computeAwards } from './awards';
 import { advanceClock, endDailyNow, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import { sanitizeRules } from './rules';
 import { lakeAsk } from './lake';
+import { armMishaps, clearMishaps, tickMishap, type MishapHooks } from './mishap';
+import type { MishapAnim } from '../shared/constants';
 import { dealAllTasks, dealTasks, progressTask, settleTasks } from './tasks';
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
@@ -46,6 +48,7 @@ export interface Emitter {
   shopDeal(playerId: string): void;
   shopReveal(playerId: string, r: { slot: number; card: CardInfo }): void;
   lakeSay(playerId: string, m: { question: string; answer: string }): void;
+  mishap(m: { playerId: string; anim: MishapAnim; emoji: string; ms: number }): void;
 }
 
 export const LAB_DRAFT = 'O expediente acabou e o prompt ficou no rascunho.';
@@ -54,7 +57,7 @@ export const LAB_DRAFT = 'O expediente acabou e o prompt ficou no rascunho.';
 const PHRASES_PER_INTERVIEW = 8;
 
 const DIRS = new Set(['up', 'down', 'left', 'right']);
-const HOST_ACTIONS = new Set<HostAction>(['pause', 'resume', 'skip-day', 'reset']);
+const HOST_ACTIONS = new Set<HostAction>(['pause', 'resume', 'skip-day', 'reset', 'toggle-surprises']);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -111,6 +114,8 @@ export class Game {
       for (const p of s.players.values()) p.frozen = false;
       s.relax.moralToday = 0;
       s.relax.arcade.record = null;
+      clearMishaps(s, false);
+      armMishaps(s, this.rng);
     },
     onCeremony: (s) => {
       cancelAllRelax(s);
@@ -239,6 +244,12 @@ export class Game {
   private award(playerId: string, delta: number): void {
     addPoints(this.state, playerId, delta, (p, max) => this.emit.toast(p.id, `🚀 Upgrade de plano! Agora você tem ${max} tokens`));
   }
+
+  private readonly mishapHooks: MishapHooks = {
+    mishap: (m) => this.emit.mishap(m),
+    toast: (id, x) => this.emit.toast(id, x),
+    points: (id, d) => this.award(id, d),
+  };
 
   private readonly summonEmit: SummonEmit = {
     banner: (t, x) => this.emit.banner(t, x),
@@ -592,6 +603,7 @@ export class Game {
     if (action === 'pause') s.paused = true;
     else if (action === 'resume') s.paused = false;
     else if (action === 'skip-day') skipDay(s, this.hooks);
+    else if (action === 'toggle-surprises') s.mishap.enabled = !s.mishap.enabled;
     else if (action === 'reset') { this.cancelCleaning(); this.cancelInterviewing(); resetToLobby(s); this.postgameDay = -1; }
   }
 
@@ -611,12 +623,14 @@ export class Game {
       for (const id of s.summon?.calledIds ?? []) if (s.interviews.has(id)) this.cancelInterviewing(id);
       for (const id of s.summon?.calledIds ?? []) this.leaveLab(id);
       for (const id of s.summon?.calledIds ?? []) leaveRelax(s, id, this.relaxEmit);
+      tickMishap(s, dtMs, this.content.mishaps, this.rng, this.mishapHooks);
       for (const id of tickLab(s, dtMs)) this.emit.labRaceEnd(id);
       const timedOut = tickMine(s, dtMs, this.content.defects);
       if (timedOut) this.emit.cleanResult(timedOut.playerId, timedOut.result);
       tickProcess(s, dtMs, this.rng);
       for (const id of tickInterviews(s, dtMs)) this.emit.interviewEnd(id, { won: false, message: INTERVIEW_LOST });
     }
+    else if (s.mishap.active.length) clearMishaps(s, false);
     if (s.phase === 'lobby' || s.phase === 'day') tickRelax(s, dtMs, this.rng, this.relaxEmit);
     else if (relaxBusy(s)) cancelAllRelax(s);
     this.checkDailyReady();
@@ -668,6 +682,7 @@ export class Game {
       dailyReady: [...s.dailyReady],
       ceremony: s.ceremony,
       labTerminals: [...s.lab.terminals],
+      surprises: s.mishap.enabled,
     };
   }
 }

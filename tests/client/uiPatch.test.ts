@@ -34,23 +34,31 @@ describe('patchHtml', () => {
 
 describe('Menu do host', () => {
   it('a confirmação do reinício fica até a pessoa responder', () => {
-    const h = hostMenuHtml({ paused: false, ceremony: false, confirmReset: true });
+    const h = hostMenuHtml({ paused: false, ceremony: false, confirmReset: true, surprises: true });
     expect(h).toContain('data-a="reset-yes"');
     expect(h).toContain('data-a="reset-no"');
     expect(h).not.toContain('data-a="pause"');
   });
   it('sem confirmação: pausar/pular/reiniciar; na cerimônia só reiniciar', () => {
-    const h = hostMenuHtml({ paused: false, ceremony: false, confirmReset: false });
+    const h = hostMenuHtml({ paused: false, ceremony: false, confirmReset: false, surprises: true });
     expect(h).toContain('data-a="pause"');
     expect(h).toContain('data-a="skip-day"');
     expect(h).toContain('data-a="reset"');
-    expect(hostMenuHtml({ paused: true, ceremony: false, confirmReset: false })).toContain('data-a="resume"');
-    const c = hostMenuHtml({ paused: false, ceremony: true, confirmReset: false });
+    expect(hostMenuHtml({ paused: true, ceremony: false, confirmReset: false, surprises: true })).toContain('data-a="resume"');
+    const c = hostMenuHtml({ paused: false, ceremony: true, confirmReset: false, surprises: true });
     expect(c).not.toContain('data-a="skip-day"');
     expect(c).toContain('data-a="reset"');
   });
+  it('botão 🎲 Surpresas mostra o estado; some na confirmação e na cerimônia', () => {
+    const on = hostMenuHtml({ paused: false, ceremony: false, confirmReset: false, surprises: true });
+    const off = hostMenuHtml({ paused: false, ceremony: false, confirmReset: false, surprises: false });
+    expect(on).toContain('data-a="toggle-surprises"'); expect(on).toContain('Surpresas: ligadas');
+    expect(off).toContain('data-a="toggle-surprises"'); expect(off).toContain('Surpresas: desligadas');
+    expect(hostMenuHtml({ paused: false, ceremony: false, confirmReset: true, surprises: true })).not.toContain('toggle-surprises');
+    expect(hostMenuHtml({ paused: false, ceremony: true, confirmReset: false, surprises: true })).not.toContain('toggle-surprises');
+  });
   it('o mesmo estado gera o mesmo HTML (não redesenha a cada atualização)', () => {
-    const o = { paused: false, ceremony: false, confirmReset: false };
+    const o = { paused: false, ceremony: false, confirmReset: false, surprises: true };
     expect(hostMenuHtml(o)).toBe(hostMenuHtml({ ...o }));
   });
 });

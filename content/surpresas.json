@@ -1,0 +1,56 @@
+[
+  { "id": "cadeira", "anim": "fly", "emoji": "🚀", "ms": 4500, "weight": 3,
+    "texts": [
+      "🚀 {nome} sentou rápido demais e a cadeira giratória decolou. Pouso previsto para o final do ano.",
+      "🚀 A cadeira gamer da empresa ejetou {nome}. A TI já abriu um chamado."
+    ] },
+  { "id": "escopo", "anim": "faint", "emoji": "😵", "ms": 4000, "weight": 3,
+    "texts": [
+      "😵 {nome} desmaiou ao ver o escopo mudar pela quarta vez.",
+      "😵 {nome} leu \"é só uma mudancinha\" e o corpo desligou sozinho."
+    ] },
+  { "id": "atualizacao", "anim": "progress", "emoji": "🪟", "ms": 5000, "weight": 2,
+    "texts": [
+      "🪟 {nome} está instalando a atualização 1 de 247. Não desligue o computador.",
+      "🪟 {nome} aceitou \"reiniciar mais tarde\" e a máquina decidiu que o mais tarde é agora."
+    ],
+    "effect": { "tokens": -8 } },
+  { "id": "internet", "anim": "grey", "emoji": "📶", "ms": 4000, "weight": 3,
+    "texts": [
+      "📶 {nome} ficou sem internet. Já tentou desligar e ligar de novo?",
+      "📶 A conexão de {nome} caiu. O roteador pede um minuto de silêncio."
+    ] },
+  { "id": "banana", "anim": "spin", "emoji": "🍌", "ms": 3500, "weight": 3,
+    "texts": [
+      "🍌 {nome} escorregou numa casca de banana esquecida pela TI.",
+      "🍌 {nome} pisou numa casca de banana do café de ontem e girou duas vezes."
+    ] },
+  { "id": "mudo", "anim": "mute", "emoji": "🔇", "ms": 4500, "weight": 3,
+    "texts": [
+      "🔇 {nome} falou por cinco minutos. Estava no mudo.",
+      "🔇 {nome} explicou tudo com muita paixão. Ninguém ouviu, o microfone estava mudo."
+    ] },
+  { "id": "cafe", "anim": "vibrate", "emoji": "☕", "ms": 3500, "weight": 2,
+    "texts": [
+      "☕ {nome} tomou o sétimo café e agora vibra em outra frequência. +20 tokens de ansiedade produtiva.",
+      "☕ {nome} misturou café com energético e ouve cores. Tokens lá em cima."
+    ],
+    "effect": { "tokens": 20 } },
+  { "id": "kpi", "anim": "shrink", "emoji": "📏", "ms": 4000, "weight": 3,
+    "texts": [
+      "📏 {nome} virou um KPI: pequeno, verde e ninguém entende.",
+      "📏 Reduziram {nome} a uma métrica de vaidade."
+    ] },
+  { "id": "mesa", "anim": "look", "emoji": "💰", "ms": 3500, "weight": 1,
+    "texts": [
+      "💰 {nome} achou 5 ⭐ debaixo da mesa. Ninguém sabe de quem eram.",
+      "💰 {nome} abriu a gaveta errada e encontrou 5 ⭐ esquecidas de um projeto que ninguém lembra."
+    ],
+    "effect": { "points": 5 } },
+  { "id": "soneca", "anim": "faint", "emoji": "😴", "ms": 3500, "weight": 2,
+    "texts": [
+      "😴 {nome} tirou uma soneca de 4 segundos e acordou com a bateria cheia.",
+      "😴 {nome} piscou por um instante, sonhou com um dashboard sem bug e voltou 15 tokens mais leve."
+    ],
+    "effect": { "tokens": 15 } }
+]

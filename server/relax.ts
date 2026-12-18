@@ -55,6 +55,9 @@ function busy(s: ServerState, id: string): boolean {
     || !!r.potato.match?.players.includes(id);
 }
 
+/** A pessoa está em fila ou partida da Sala de Descompressão? */
+export const inRelax = busy;
+
 /** Moral da sala, respeitando o limite do dia. */
 function award(s: ServerState, amount: number): number {
   const delta = Math.min(amount, RELAX_MORAL_CAP_PER_DAY - s.relax.moralToday);
@@ -67,6 +70,7 @@ function award(s: ServerState, amount: number): number {
 export function joinQueue(s: ServerState, playerId: string, game: RelaxGame, rng: () => number = Math.random): JoinResult {
   const p = s.players.get(playerId);
   if (!p || !p.connected || !relaxOpen(s) || !(typeof game === 'string' && game in SPOT)) return 'closed';
+  if (p.frozen) return 'busy'; // parado por surpresa, convocação ou outro jogo: não entra na fila
   if (dist(p, SPOT[game]) > RELAX_QUEUE_RADIUS) return 'far';
   if (game === 'arcade') {
     if (busy(s, playerId) || s.relax.arcade.player) return 'busy';
