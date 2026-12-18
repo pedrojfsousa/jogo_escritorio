@@ -77,6 +77,15 @@ DEBUG_SPEED=60 npm run dev
 - 🧩 **Montagem**: arraste as frases para os 5 espaços (Persona → Pedido → Detalhe → Exigência → Reclamação final) e envie (5 tokens). 🟩 lugar certo, 🟨 lugar errado, ⬛ intrusa. Frase verdadeira não revelada entra como 🔒 corrompida e mostra o texto quando fica 🟩.
 - 🚀 Acertou: 30/25/20/15/10/5 ⭐ conforme o número de envios, e conta para a missão "apps vibecodados". 6 envios sem acertar: "A IA desistiu de você e abriu um chamado para TI." Sair no meio guarda o prompt; o fim do expediente descarta.
 
+## Sala de Descompressão
+
+- 🛋️ Metade de cima do Data lake, com porta vinda do Escritório Central. Aberta **no lobby** (pré-jogo, sem Moral) e **o dia todo** no expediente.
+- Entrar com demandas pendentes mostra um aviso ("Você tem demandas! Seja responsável."…). Quando a última demanda do dia é entregue, aparece o banner e os jogos passam a **dar Moral ao time** (limite de 10 por dia).
+- Vale o momento em que a partida **começa**: o painel mostra "💪 vale Moral" ou "😌 só diversão". Os jogos não gastam tokens.
+- 🏓 **Ping-pong da copa** (2 pessoas, E na mesa): aperte E quando a 📎 demanda chegar na sua raquete. A bola acelera; vai até 5 pontos. +1 Moral, +1 se houver 10 rebatidas seguidas.
+- 🪑 **Reestruturação** (3 a 5 pessoas, E no rádio): dança das cadeiras com uma cadeira a menos. Música parou → E numa cadeira. Quem fica de pé é desligado(a). Andar é de graça durante a partida; com 0 tokens não dá para entrar. Sobrevivente: +3 Moral.
+- Sair (Esc), cair ou ser convocado encerra a sua parte sem prender ninguém. Textos em `content/relax.json`.
+
 ## Tutoriais e ajuda
 
 - Cada assunto (começo do dia, Plantação, Tokens, Reunião de Alinhamento, Convocação, Mina, Pântano, Laboratório) mostra um mini tutorial animado **na primeira vez** que a pessoa o encontra. O cartão fica no canto e não trava o jogo.
