@@ -1,5 +1,6 @@
 import {
   DAY_MINUTES_DEFAULT, DAY_MINUTES_MAX, DAY_MINUTES_MIN, INDIVIDUAL_TASKS_DEFAULT, INDIVIDUAL_TASKS_MAX, SPRINT_DAYS_DEFAULT, SPRINT_DAYS_MAX,
+  SURPRISES_DEFAULT, SURPRISES_MAX,
 } from '../../shared/constants';
 import type { GroupArea, Snapshot, SprintRules } from '../../shared/types';
 import { ALL_AREAS, areaLabel } from '../daily/text';
@@ -15,12 +16,13 @@ let rulesOpen = false;
 let last: Snapshot | null = null;
 /** Regras que esta pessoa está preenchendo (vão junto com "Começar"). */
 const draft: SprintRules = {
-  groupAreas: [...ALL_AREAS], individualTasks: INDIVIDUAL_TASKS_DEFAULT, days: SPRINT_DAYS_DEFAULT, dayMinutes: DAY_MINUTES_DEFAULT,
+  groupAreas: [...ALL_AREAS], individualTasks: INDIVIDUAL_TASKS_DEFAULT, days: SPRINT_DAYS_DEFAULT, dayMinutes: DAY_MINUTES_DEFAULT, surprises: SURPRISES_DEFAULT,
 };
-const NUMS: { key: 'individualTasks' | 'days' | 'dayMinutes'; label: string; min: number; max: number }[] = [
+const NUMS: { key: 'individualTasks' | 'days' | 'dayMinutes' | 'surprises'; label: string; min: number; max: number }[] = [
   { key: 'individualTasks', label: '🤫 Tarefas individuais por pessoa por dia', min: 0, max: INDIVIDUAL_TASKS_MAX },
   { key: 'days', label: '🏃 Dailies na sprint (dias)', min: 1, max: SPRINT_DAYS_MAX },
   { key: 'dayMinutes', label: '⏱️ Duração de um dia (minutos)', min: DAY_MINUTES_MIN, max: DAY_MINUTES_MAX },
+  { key: 'surprises', label: '🎲 Surpresas por dia (0 desliga)', min: 0, max: SURPRISES_MAX },
 ];
 
 function rulesForm(): string {

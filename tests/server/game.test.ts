@@ -8,7 +8,7 @@ import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox, Card
 import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { MORAL_TASK_DONE, MORAL_TASK_FAILED, PTS_TASK_DONE } from '../../shared/constants';
-import { LAKE_ASK_COST, LAKE_COOLDOWN_MS, MISHAP_FIRST_MAX_MS, MISHAP_FIRST_MIN_MS } from '../../shared/constants';
+import { LAKE_ASK_COST, LAKE_COOLDOWN_MS, MISHAP_MIN_GAP_MS } from '../../shared/constants';
 import { NEGOTIATE_MS, CARD_PRICE, PONG_FIRST_MS, PONG_LATE_MS, PONG_SERVE_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
@@ -163,10 +163,10 @@ describe('Daily no Game', () => {
   const ids = () => [...g.state.players.values()].map((p) => p.socketId!);
   it('start com regras: snapshot.rules e daily no dia 1 com todos sentados na sala', () => {
     join('A'); join('B');
-    g.start('A', { groupAreas: ['pantano'], individualTasks: 1, days: 2, dayMinutes: 3 });
+    g.start('A', { groupAreas: ['pantano'], individualTasks: 1, days: 2, dayMinutes: 3, surprises: 8 });
     const s = g.snapshot();
     expect(s.phase).toBe('daily');
-    expect(s.rules).toEqual({ groupAreas: ['pantano'], individualTasks: 1, days: 2, dayMinutes: 3 });
+    expect(s.rules).toEqual({ groupAreas: ['pantano'], individualTasks: 1, days: 2, dayMinutes: 3, surprises: 8 });
     expect(s.daily).toBeNull();
     expect(s.dailyRemainingMs).toBe(DAILY_MS);
     expect(s.missions.map((m) => m.type)).toEqual(['process']);
@@ -220,7 +220,7 @@ describe('Daily no Game', () => {
   });
   it('resumo de ontem traz a variação de Moral do dia', () => {
     join('A');
-    g.start('A', { groupAreas: ['plantacao'], individualTasks: 0, days: 3, dayMinutes: 10 });
+    g.start('A', { groupAreas: ['plantacao'], individualTasks: 0, days: 3, dayMinutes: 10, surprises: 8 });
     g.host('A', 'skip-day');
     g.state.moral = 70;
     g.host('A', 'skip-day');
@@ -244,7 +244,7 @@ describe('Daily no Game', () => {
   });
   it('sprint de 1 dia: daily → dia → cerimônia', () => {
     join('A');
-    g.start('A', { groupAreas: ['plantacao'], individualTasks: 0, days: 1, dayMinutes: 3 });
+    g.start('A', { groupAreas: ['plantacao'], individualTasks: 0, days: 1, dayMinutes: 3, surprises: 8 });
     run(DAILY_MS);
     expect(g.snapshot().phase).toBe('day');
     run(180_000 + 1000);
@@ -274,7 +274,7 @@ describe('tarefas individuais no Game', () => {
   };
   it('a Daily do dia 1 já tem as tarefas de cada um no snapshot', () => {
     join('A'); join('B');
-    g.start('A', { groupAreas: ['plantacao'], individualTasks: 2, days: 5, dayMinutes: 10 });
+    g.start('A', { groupAreas: ['plantacao'], individualTasks: 2, days: 5, dayMinutes: 10, surprises: 8 });
     for (const p of g.snapshot().players) expect(p.tasks).toHaveLength(2);
   });
   it('colher conclui tarefa de dashboard: +3 Moral, +5 ⭐, toast e stats', () => {
@@ -1469,10 +1469,12 @@ describe('Head de Dados (Data lake em obras)', () => {
 describe('Surpresas no escritório', () => {
   const shoot = () => { g.state.mishap.nextMs = 0; g.tick(100); };
   beforeEach(() => { join('A'); join('B'); begin(); });
-  it('o dia arma o relógio entre 30 e 60 s e o botão começa ligado', () => {
+  it('o dia arma o relógio pela regra (8 em 10 min) e o botão começa ligado', () => {
     expect(g.snapshot().surprises).toBe(true);
-    expect(g.state.mishap.nextMs).toBeGreaterThan(MISHAP_FIRST_MIN_MS - 1);
-    expect(g.state.mishap.nextMs).toBeLessThanOrEqual(MISHAP_FIRST_MAX_MS);
+    const avg = 600000 / 9;
+    expect(g.state.mishap.nextMs).toBeGreaterThanOrEqual(avg * 0.5 - 1);
+    expect(g.state.mishap.nextMs).toBeLessThanOrEqual(avg + 1);
+    expect(g.state.mishap.nextMs).toBeGreaterThanOrEqual(MISHAP_MIN_GAP_MS);
   });
   it('só o host liga e desliga; some do lobby; lixo não derruba', () => {
     g.host('B', 'toggle-surprises');
@@ -1493,6 +1495,15 @@ describe('Surpresas no escritório', () => {
     expect(emit.toast.mock.calls.some((c) => c[0] === null && String(c[1]).includes(victim.name))).toBe(true);
     run(m.ms + 500, 100);
     expect(victim.frozen).toBe(false);
+  });
+  it('a regra do lobby chega ao jogo: 0 não solta nenhuma e o número escolhido é o teto', () => {
+    const g2 = new Game({ content, roomCode: 'vale', rng: () => 0.5, emit });
+    g2.join('A', { code: 'vale', name: 'A', avatar: 0 }); g2.join('B', { code: 'vale', name: 'B', avatar: 0 });
+    g2.start('A', { groupAreas: ['plantacao'], individualTasks: 0, days: 2, dayMinutes: 10, surprises: 0 });
+    g2.host('A', 'skip-day');
+    emit.mishap.mockClear();
+    for (let i = 0; i < 700; i++) g2.tick(1000);
+    expect(emit.mishap).not.toHaveBeenCalled();
   });
   it('desligado no meio: a atual termina e nada novo dispara', () => {
     shoot();

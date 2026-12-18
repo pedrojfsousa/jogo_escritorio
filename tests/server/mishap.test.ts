@@ -4,7 +4,7 @@ import { joinPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
 import { armMishaps, clearMishaps, emptyMishap, isEligible, tickMishap, type MishapHooks } from '../../server/mishap';
 import type { MishapTemplate } from '../../server/content';
-import { MISHAP_FIRST_MAX_MS, MISHAP_FIRST_MIN_MS, MISHAP_GAP_MAX_MS, MISHAP_GAP_MIN_MS, MISHAP_RETRY_MS } from '../../shared/constants';
+import { MISHAP_MIN_GAP_MS, MISHAP_RETRY_MS } from '../../shared/constants';
 
 const T = (id: string, extra: Partial<MishapTemplate> = {}): MishapTemplate => ({
   id, anim: 'spin', emoji: '🍌', ms: 3000, weight: 1, texts: [`${id}: {nome} escorregou`], ...extra,
@@ -72,8 +72,10 @@ describe('tickMishap', () => {
     const victim = s.players.get(m.playerId)!;
     expect(victim.frozen).toBe(true);
     expect(hooks.toast).toHaveBeenCalledWith(null, `x: ${victim.name} escorregou`);
-    expect(s.mishap.nextMs).toBeGreaterThanOrEqual(MISHAP_GAP_MIN_MS);
-    expect(s.mishap.nextMs).toBeLessThanOrEqual(MISHAP_GAP_MAX_MS);
+    const avg = 600000 / 9; // dia de 10 min, 8 surpresas
+    expect(s.mishap.nextMs).toBeGreaterThanOrEqual(avg * 0.7 - 1);
+    expect(s.mishap.nextMs).toBeLessThanOrEqual(avg * 1.3 + 1);
+    expect(s.mishap.firedToday).toBe(1);
   });
   it('o relógio só anda no expediente despausado e ligado', () => {
     s.mishap.nextMs = 10000;
@@ -101,7 +103,7 @@ describe('tickMishap', () => {
     let lastP = '', lastK = '';
     for (let i = 0; i < 40; i++) {
       hooks.mishap.mockClear(); hooks.toast.mockClear();
-      s.mishap.active = [];
+      s.mishap.active = []; s.mishap.firedToday = 0;
       for (const p of s.players.values()) p.frozen = false;
       fire(ts, Math.random);
       const m = hooks.mishap.mock.calls[0][0];
@@ -198,16 +200,49 @@ describe('soltar com segurança', () => {
   });
 });
 
-describe('armMishaps', () => {
-  it('o primeiro disparo do dia fica entre 30 e 60 s', () => {
+describe('armMishaps e o teto do dia', () => {
+  const avgOf = (n: number, min = 10) => (min * 60000) / (n + 1);
+  it('o primeiro disparo do dia fica entre 0,5 e 1,0 da média e zera o contador', () => {
+    s.mishap.firedToday = 5;
     for (let i = 0; i < 50; i++) {
       armMishaps(s, Math.random);
-      expect(s.mishap.nextMs).toBeGreaterThanOrEqual(MISHAP_FIRST_MIN_MS);
-      expect(s.mishap.nextMs).toBeLessThanOrEqual(MISHAP_FIRST_MAX_MS);
+      expect(s.mishap.nextMs).toBeGreaterThanOrEqual(avgOf(8) * 0.5 - 1);
+      expect(s.mishap.nextMs).toBeLessThanOrEqual(avgOf(8) + 1);
+      expect(s.mishap.firedToday).toBe(0);
     }
+  });
+  it('a média acompanha a regra: mais surpresas, intervalos menores; dia mais longo, maiores', () => {
+    s.rules.surprises = 2; armMishaps(s, () => 1);
+    const few = s.mishap.nextMs;
+    s.rules.surprises = 12; armMishaps(s, () => 1);
+    expect(s.mishap.nextMs).toBeLessThan(few);
+    s.rules.dayMinutes = 20; armMishaps(s, () => 1);
+    expect(s.mishap.nextMs).toBeGreaterThan(avgOf(12) + 1);
   });
   it('rearmar não liga nem desliga o botão', () => {
     s.mishap.enabled = false; armMishaps(s, Math.random);
     expect(s.mishap.enabled).toBe(false);
+  });
+  it('para ao chegar no número escolhido', () => {
+    s.rules.surprises = 3;
+    for (let i = 0; i < 10; i++) { for (const p of s.players.values()) p.frozen = false; s.mishap.active = []; s.mishap.lastPlayer = null; fire([T('x')], Math.random); }
+    expect(hooks.mishap).toHaveBeenCalledTimes(3);
+    expect(s.mishap.firedToday).toBe(3);
+  });
+  it('0 desliga: nunca dispara', () => {
+    s.rules.surprises = 0;
+    for (let i = 0; i < 5; i++) fire([T('x')]);
+    expect(hooks.mishap).not.toHaveBeenCalled();
+  });
+  it('sem ninguém elegível a surpresa é adiada e não conta', () => {
+    a.frozen = true; b.frozen = true;
+    fire([T('x')]);
+    expect(s.mishap.firedToday).toBe(0);
+    expect(s.mishap.nextMs).toBe(MISHAP_RETRY_MS);
+  });
+  it('com muitas surpresas num dia curto o intervalo nunca fica abaixo do piso', () => {
+    s.rules.surprises = 12; s.rules.dayMinutes = 3;
+    for (let i = 0; i < 30; i++) { armMishaps(s, () => 0); expect(s.mishap.nextMs).toBeGreaterThanOrEqual(MISHAP_MIN_GAP_MS); }
+    for (let i = 0; i < 30; i++) { for (const p of s.players.values()) p.frozen = false; s.mishap.active = []; s.mishap.firedToday = 0; fire([T('x')], () => 0); expect(s.mishap.nextMs).toBeGreaterThanOrEqual(MISHAP_MIN_GAP_MS); }
   });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { areaLabel, howItWorks, joinNames, LATE_ALL, LATE_ME, pickLateJoke, showHowItWorks, taskLabel, weekday } from '../../client/daily/text';
 import type { SprintRules } from '../../shared/types';
 
-const rules: SprintRules = { groupAreas: ['plantacao', 'mina', 'lab', 'pantano', 'reuniao'], individualTasks: 2, days: 5, dayMinutes: 10 };
+const rules: SprintRules = { groupAreas: ['plantacao', 'mina', 'lab', 'pantano', 'reuniao'], individualTasks: 2, days: 5, dayMinutes: 10, surprises: 8 };
 
 describe('textos da Daily', () => {
   it('howItWorks cita as regras escolhidas (5 dailies, 10 min, 5 áreas, 2 individuais)', () => {
@@ -17,6 +17,11 @@ describe('textos da Daily', () => {
     const t = howItWorks({ ...rules, individualTasks: 0, days: 1 }).join('\n');
     expect(t).not.toContain('individua');
     expect(t).toContain('1 daily');
+  });
+  it('howItWorks fala das surpresas (no singular com 1) e cala com 0', () => {
+    expect(howItWorks(rules).join('\n')).toContain('Até 8 surpresas por dia');
+    expect(howItWorks({ ...rules, surprises: 1 }).join('\n')).toContain('Até 1 surpresa por dia');
+    expect(howItWorks({ ...rules, surprises: 0 }).join('\n')).not.toContain('surpresa');
   });
   it('Como funciona aparece no dia 1 e na primeira Daily de quem entrou depois', () => {
     expect(showHowItWorks({ firstDay: true, seen: true })).toBe(true);

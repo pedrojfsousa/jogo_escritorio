@@ -74,8 +74,8 @@ export type ActiveSummon = Omit<SummonPublic, 'text'> & {
 export interface PlannedSummon { minute: number; kind: SummonKind }
 
 /** Surpresas no escritório: relógio do próximo disparo e quem está no meio de uma. */
-export interface MishapState { enabled: boolean; nextMs: number; active: { id: string; leftMs: number }[]; lastPlayer: string | null; lastKind: string | null }
-export const emptyMishap = (): MishapState => ({ enabled: true, nextMs: 0, active: [], lastPlayer: null, lastKind: null });
+export interface MishapState { enabled: boolean; nextMs: number; active: { id: string; leftMs: number }[]; lastPlayer: string | null; lastKind: string | null; firedToday: number }
+export const emptyMishap = (): MishapState => ({ enabled: true, nextMs: 0, active: [], lastPlayer: null, lastKind: null, firedToday: 0 });
 
 export interface ServerState {
   phase: Phase;

@@ -1,4 +1,4 @@
-import { MISHAP_FIRST_MAX_MS, MISHAP_FIRST_MIN_MS, MISHAP_GAP_MAX_MS, MISHAP_GAP_MIN_MS, MISHAP_RETRY_MS, type MishapAnim } from '../shared/constants';
+import { MISHAP_MIN_GAP_MS, MISHAP_RETRY_MS, type MishapAnim } from '../shared/constants';
 import type { MishapTemplate } from './content';
 import { inRelax } from './relax';
 import { emptyMishap, type ServerPlayer, type ServerState } from './state';
@@ -12,11 +12,14 @@ export interface MishapHooks {
   points(playerId: string, pts: number): void;
 }
 
-const between = (lo: number, hi: number, rng: () => number) => lo + Math.floor(rng() * (hi - lo + 1));
+/** Intervalo médio: o dia dividido em (N + 1) partes, para as N surpresas caírem espalhadas. */
+const avgGapMs = (s: ServerState) => (s.rules.dayMinutes * 60_000) / (s.rules.surprises + 1);
+const span = (s: ServerState, lo: number, hi: number, rng: () => number) => Math.max(MISHAP_MIN_GAP_MS, avgGapMs(s) * (lo + rng() * (hi - lo)));
 
-/** Começo do dia: o primeiro disparo vem entre 30 e 60 s. Não mexe no botão ligado/desligado. */
+/** Começo do dia: zera o contador e arma o primeiro disparo (0,5 a 1,0 da média). Não mexe no botão ligado/desligado. */
 export function armMishaps(s: ServerState, rng: () => number): void {
-  s.mishap.nextMs = between(MISHAP_FIRST_MIN_MS, MISHAP_FIRST_MAX_MS, rng);
+  s.mishap.firedToday = 0;
+  s.mishap.nextMs = span(s, 0.5, 1, rng);
 }
 
 /** Pode ser sorteada: expediente rodando e nada mais segurando a pessoa. */
@@ -69,7 +72,7 @@ export function tickMishap(s: ServerState, dtMs: number, templates: MishapTempla
     m.active = m.active.filter((a) => a.leftMs > 0);
     for (const a of done) releaseSafe(s, a.id);
   }
-  if (!m.enabled || templates.length === 0) return;
+  if (!m.enabled || templates.length === 0 || m.firedToday >= s.rules.surprises) return;
   m.nextMs -= dtMs;
   if (m.nextMs > 0) return;
 
@@ -88,7 +91,8 @@ export function tickMishap(s: ServerState, dtMs: number, templates: MishapTempla
   for (const k of kinds) { r -= k.weight; if (r < 0) { t = k; break; } }
 
   m.lastPlayer = p.id; m.lastKind = t.id;
-  m.nextMs = between(MISHAP_GAP_MIN_MS, MISHAP_GAP_MAX_MS, rng);
+  m.nextMs = span(s, 0.7, 1.3, rng);
+  m.firedToday++;
   p.frozen = true; p.moving = false;
   m.active.push({ id: p.id, leftMs: t.ms });
   hooks.mishap({ playerId: p.id, anim: t.anim, emoji: t.emoji, ms: t.ms });

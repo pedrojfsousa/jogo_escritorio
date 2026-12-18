@@ -22,6 +22,7 @@ export function howItWorks(r: SprintRules): string[] {
   if (r.individualTasks > 0) {
     lines.push(`🤫 Cada pessoa recebe ${plural(r.individualTasks, 'tarefa individual secreta', 'tarefas individuais secretas')}: só você vê as suas. Cumprida: +${MORAL_TASK_DONE} de Moral e +${PTS_TASK_DONE} ⭐. Esquecida: −${Math.abs(MORAL_TASK_FAILED)} de Moral.`);
   }
+  if (r.surprises > 0) lines.push(`🎲 Até ${plural(r.surprises, 'surpresa', 'surpresas')} por dia no escritório: o personagem de alguém sai voando, desmaia ou instala atualização. Só diversão (e um bônus ou outro). O host liga e desliga no Menu do host.`);
   lines.push(
     `📣 Palestra do Diretor: chegar a tempo dá ⭐. Todo mundo a tempo: +${MORAL_LECTURE_ON_TIME} de Moral; cada atrasado: −${Math.abs(MORAL_LECTURE_LATE)}.`,
     '🏆 Depois da última daily: pódio e prêmios pelo ranking de ⭐.',

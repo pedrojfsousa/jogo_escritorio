@@ -55,7 +55,7 @@ export interface Plot {
 export type MissionType = 'harvest' | 'clean' | 'clean-harvest' | 'vibe' | 'process' | 'align';
 /** Áreas que o admin marca como tarefas em grupo da Daily. */
 export type GroupArea = 'plantacao' | 'mina' | 'lab' | 'pantano' | 'reuniao';
-export interface SprintRules { groupAreas: GroupArea[]; individualTasks: number; days: number; dayMinutes: number }
+export interface SprintRules { groupAreas: GroupArea[]; individualTasks: number; days: number; dayMinutes: number; surprises: number }
 export interface Mission {
   id: string; templateId: string; type: MissionType; title: string; description: string;
   target: number; progress: number; deadlineMin: number; status: 'active' | 'done' | 'failed'; mudancinha: boolean;
