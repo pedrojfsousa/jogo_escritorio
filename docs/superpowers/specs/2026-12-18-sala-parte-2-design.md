@@ -76,6 +76,17 @@ Os três jogos completam o que foi aprovado no design da sala (`2026-12-20-sala-
 - **Parte 2b:** Pebolim. Outro pull request, depois de jogar a 2a.
 - Textos e piadas (falas da batata quente, gol, fliperama, avisos de ocupado) provisórios, revisados com o usuário no fim de cada parte.
 
+## Decisões do projetista (depois da verificação)
+
+- **Batata quente, E com o remetente ao lado:** E vai para o próximo no sentido horário; se ele for quem acabou de passar, vai para o outro vizinho (E nunca falha). O aviso "Devolver pro remetente não vale" aparece só quando a pessoa tenta ←/→ para o remetente.
+- **Batata quente com 2:** a regra de não devolver deixa de valer (só existe o outro). A partida continua e dá Moral normalmente.
+- **Batata quente, alguém sai:** se quem sai está com o chamado (ou o chamado voava para ele), o chamado vai para o próximo da roda. O snapshot só traz um nível de faísca (calma/agitada/desesperada), nunca o tempo restante.
+- **Fliperama, teto do servidor:** a cadência de e-mails é uma função fixa do tempo (compartilhada entre cliente e servidor); só a coluna onde cada um cai é sorteada no navegador. O servidor sabe quantos pontos podem ter caído até o tempo jogado e recusa pontuação acima disso.
+- **Fliperama, recorde do dia:** qualquer partida conta (também no lobby e "só diversão"); o recorde zera quando cada dia do jogo começa.
+- **Pebolim, quem chuta:** só as barras do time que **defende o gol para onde a bola vai** podem tocar a bola; as do outro time a deixam passar. Isso deixa no máximo 4 linhas por trajetória, bem espaçadas. Vence o primeiro aviso de chute válido que chega ao servidor; os seguintes daquela trajetória são ignorados.
+- **Pebolim, janela por barra:** a janela de cada barra é a do ping-pong, mas o atraso aceito é limitado para não passar da linha da próxima barra do mesmo time (os números exatos ficam para o plano da Parte 2b, testados com atraso simulado).
+- **Pebolim, duas barras num só controle:** o jogador manda um valor de 0 a 1, e cada barra o converte para o seu próprio curso.
+
 ## O que fica com quem constrói
 
 - Posição exata dos equipamentos e o desenho em bits de cada um.
