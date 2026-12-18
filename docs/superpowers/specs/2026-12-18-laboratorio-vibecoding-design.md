@@ -44,7 +44,7 @@ Por quê: dia de descompressão do time; a sátira é sobre situações e papéi
 
 ### 4.2 O desafio do dia (uma vez por pessoa por dia)
 - Na primeira vez no dia, a pessoa recebe um **pedido** sorteado de `content/prompts.json`, sem repetir pedidos já sorteados para outra pessoa naquele dia enquanto houver outros (*escolha do assistente*).
-- **"Uma vez por dia"** (*interpretação do assistente da decisão do usuário*): cada pessoa tem **1 corrida e 1 montagem** por dia. Depois de entregar o app ou a IA desistir, o terminal mostra "Você já vibecodou hoje. Volte amanhã." Se a pessoa sair no meio da montagem (fechar o painel, cair, convocação), o progresso fica guardado e ela retoma em qualquer terminal livre.
+- **"Uma vez por dia"** (*interpretação do assistente da decisão do usuário*): cada pessoa tem **1 corrida e 1 montagem** por **dia do jogo** (confirmado pelo usuário: vale para cada um dos 5 dias da sessão, não para a sessão inteira). Depois de entregar o app ou a IA desistir, o terminal mostra "Você já vibecodou hoje. Volte amanhã." Se a pessoa sair no meio da montagem (fechar o painel, cair, convocação), o progresso fica guardado e ela retoma em qualquer terminal livre.
 
 ### 4.3 Corrida "Deploy na Sexta"
 - Custa `LAB_RACE_COST` tokens (10). Painel com tela verde de LCD antigo, pista de 3 faixas, carrinho embaixo; ← → (ou A/D) trocam de faixa.
@@ -67,7 +67,7 @@ Por quê: dia de descompressão do time; a sátira é sobre situações e papéi
 - A IA responde com uma frase sorteada conforme o número de 🟩: 0–1, 2–3, 4 (ex.: "Você tem razão... devemos seguir por outro caminho", "Fiz um app de receitas em COBOL").
 - **Acertou (5 🟩):** "Deploy feito! Funciona na minha máquina." Ganha ⭐ conforme o número de envios: 30, 25, 20, 15, 10, 5 (`LAB_PTS_BY_TRY`). +1 na missão do Laboratório e na estatística `apps`.
 - **Fim do dia com a montagem pela metade** (*escolha do assistente*): a montagem é descartada, sem pontos e sem `chamados` (para não render prêmio abandonando). Aviso: "O expediente acabou e o prompt ficou no rascunho."
-- **6 envios sem acertar:** "A IA desistiu e abriu um chamado." Sem pontos; o desafio do dia termina (*escolha do assistente*, seguindo o "uma vez por dia"). Ganha estatística `chamados` para um prêmio.
+- **6 envios sem acertar:** "A IA desistiu de você e abriu um chamado para TI." Sem pontos; o desafio do dia termina (*escolha do assistente*, seguindo o "uma vez por dia"). Ganha estatística `chamados` para um prêmio.
 
 ### 4.5 Quadro de missões
 - O quadro volta a ter **3 missões**: Plantação, Mina e uma nova do Laboratório, tipo `vibe`: "Entregar N apps vibecodados" (*escolha do assistente*). Como cada pessoa entrega no máximo 1 app por dia, o alvo é `perPlayer` × pessoas conectadas no início do dia, limitado ao número de pessoas (ex.: `perPlayer: 0.6` → 3 de 5). Concluir dá +1 entrega como as outras missões.
@@ -101,11 +101,11 @@ Por quê: dia de descompressão do time; a sátira é sobre situações e papéi
     "mid": ["Você tem razão... devemos seguir por outro caminho."],
     "high": ["Quase! Só apaguei o banco de produção sem querer."],
     "win": ["Deploy feito! Funciona na minha máquina."],
-    "giveUp": ["A IA desistiu e abriu um chamado."]
+    "giveUp": ["A IA desistiu de você e abriu um chamado para TI."]
   }
 }
 ```
-- Cada pedido: exatamente 5 `phrases` na ordem certa (Persona, Pedido, Detalhe, Exigência, Reclamação final) e exatamente 2 `fakes`; frases não vazias e sem repetir dentro do pedido. Pelo menos 3 pedidos (para 3 terminais) e pelo menos 1 frase em cada lista de `replies`. Conteúdo inválido impede o servidor de subir, como nos outros arquivos.
+- Cada pedido: exatamente 5 `phrases` na ordem certa (Persona, Pedido, Detalhe, Exigência, Reclamação final) e exatamente 2 `fakes`; frases não vazias e sem repetir dentro do pedido. Pelo menos 3 pedidos (para 3 terminais; a ideia é escrever 8 a 10 para a semana não repetir muito) e pelo menos 1 frase em cada lista de `replies`. Conteúdo inválido impede o servidor de subir, como nos outros arquivos.
 - Textos finais escritos com o usuário no fim; já entram "Não ficou bom, faz de novo", "Quero um sistema completo para poder controlar o controle" e "Você tem razão... devemos seguir por outro caminho".
 
 ## 6. Constantes (valores iniciais, ajustáveis no teste)
