@@ -410,7 +410,7 @@ input.field {
 /* Orçamento da Diretoria */
 .shop { width: min(440px, 94vw); text-align: center; }
 .shop-head { display: flex; justify-content: space-between; align-items: center; font-size: 18px; margin-bottom: 6px; }
-.shop-x { padding: 2px 8px; }
+.shop .shop-x { width: auto; padding: 2px 10px; }
 .shop-bal { margin-bottom: 6px; }
 .cards { display: flex; justify-content: center; gap: 10px; margin: 10px 0; }
 .card { position: relative; width: 112px; min-height: 140px; border: 3px solid var(--wood-dark); border-radius: 10px;
