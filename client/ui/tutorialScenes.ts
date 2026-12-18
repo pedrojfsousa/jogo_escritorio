@@ -140,8 +140,9 @@ export function renderTutorial(id: TutorialId): TutorialCard {
           <span class="temoji" style="left:40px;top:30px">🏓</span>
           ${key('E', 'press', 'left:100px;top:34px')}
           <span class="temoji" style="left:170px;top:30px">🎵🪑</span>
+          <span class="temoji" style="left:260px;top:30px">🕹️🔥</span>
         </div>`,
-        lines: ['Jogos para descomprimir: <b>🏓 Ping-pong</b> (2, em tela cheia: mexa a raquete com ↑/↓, W/S ou o mouse) e <b>🪑 Reestruturação</b> (3 a 5: quando a música para, corra e E numa cadeira).',
+        lines: ['Jogos para descomprimir: <b>🏓 Ping-pong</b> (2, em tela cheia: mexa a raquete com ↑/↓, W/S ou o mouse) <b>🪑 Reestruturação</b> (3 a 5: quando a música para, corra e E numa cadeira), <b>🕹️ Fliperama</b> (1: apague os e-mails com a lixeira) e <b>🔥 Batata quente</b> (3 a 5: passe o chamado com E ou ←/→ antes que estoure).',
           'Só dão <b>Moral</b> para o time quando a partida começa com as demandas do dia entregues. Antes disso, é só diversão (e o Jira está olhando).'],
       };
   }

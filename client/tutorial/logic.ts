@@ -64,5 +64,7 @@ export const ICON_LEGEND: { icon: string; label: string; desc: string }[] = [
   { icon: '🃏', label: 'Orçamento da Diretoria', desc: 'Balcão da Sala da Diretoria: 20 ⭐ por uma carta surpresa. Escolha 1 de 3.' },
   { icon: '🏓', label: 'Ping-pong da copa', desc: 'Sala de Descompressão, 2 pessoas: tela cheia, mexa a raquete (↑/↓, W/S ou mouse) até onde a bola vai.' },
   { icon: '🪑', label: 'Reestruturação', desc: 'Sala de Descompressão, 3 a 5 pessoas: quando a música para, E numa cadeira.' },
+  { icon: '🕹️', label: 'Fliperama da caixa de entrada', desc: 'Sala de Descompressão, 1 pessoa: tela cheia, mexa a lixeira (←/→, A/D ou mouse) e apague os e-mails antes que a caixa encha.' },
+  { icon: '🔥', label: 'Batata quente do chamado', desc: 'Sala de Descompressão, 3 a 5 pessoas: passe o chamado com E ou ←/→. Quem estiver com ele quando estourar assume a demanda.' },
   { icon: '💸', label: 'Maior cliente', desc: 'Quem mais gastou ⭐ no Orçamento da Diretoria.' },
 ];

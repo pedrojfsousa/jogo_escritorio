@@ -106,12 +106,12 @@ describe('textos', () => {
     expect(missionHowTo('clean').unit).toContain('dados limpos');
     expect(missionHowTo('xyz')).toEqual({ howTo: '', unit: 'feitos' });
   });
-  it('ICON_LEGEND tem os 22 ícones sem repetir, incluindo 🔎, 🃏, 💸, 🏓, 🪑 e os do Laboratório', () => {
-    expect(ICON_LEGEND).toHaveLength(22);
+  it('ICON_LEGEND tem os 24 ícones sem repetir, incluindo 🔎, 🃏, 💸, 🏓, 🪑, 🕹️, 🔥 e os do Laboratório', () => {
+    expect(ICON_LEGEND).toHaveLength(24);
     expect(ICON_LEGEND.map((i) => i.icon)).toContain('🔎');
-    for (const ic of ['🃏', '💸', '🏓', '🪑']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
+    for (const ic of ['🃏', '💸', '🏓', '🪑', '🕹️', '🔥']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
     for (const ic of ['🐛', '🎁', '🟩', '🟨', '⬛']) expect(ICON_LEGEND.map((i) => i.icon)).toContain(ic);
-    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(22);
+    expect(new Set(ICON_LEGEND.map((i) => i.icon)).size).toBe(24);
     for (const i of ICON_LEGEND) expect(i.desc.length).toBeGreaterThan(0);
   });
 });

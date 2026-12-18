@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAG_DATA_MAX, BOARD_RADIUS, CHAIRS_MIN, GROW_MS, HINTS_PER_PLAYER, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MOVE_SEND_HZ, TILE } from '../../shared/constants';
+import { BAG_DATA_MAX, BOARD_RADIUS, CHAIRS_MIN, GROW_MS, POTATO_MIN, HINTS_PER_PLAYER, HOLD_ACTION_MS, INTERACT_RADIUS, MAP_H, MAP_W, MOVE_SEND_HZ, TILE } from '../../shared/constants';
 import { MAP, isInside, type Rect } from '../../shared/map';
 import type { Dir, Plot, PlotState, PlayerPublic, Snapshot } from '../../shared/types';
 import { latestSnapshot, myId, onSnapshot, socket } from '../net';
@@ -24,6 +24,8 @@ import { helpOpen, initHelp } from '../ui/help';
 import { initShop, openShop, shopPanelOpen } from '../ui/shop';
 import { inRelax, initRelax } from '../ui/relax';
 import { initPongScreen } from '../ui/pongScreen';
+import { initArcadeScreen } from '../ui/arcadeScreen';
+import { initPotatoScreen } from '../ui/potatoScreen';
 import { ballAt } from '../../shared/pong';
 import { inputBlocked, uiState } from '../ui/state';
 
@@ -39,7 +41,11 @@ type Target =
   | { kind: 'shop' }
   | { kind: 'pong' }
   | { kind: 'radio' }
+  | { kind: 'arcade' }
+  | { kind: 'potato' }
   | null;
+
+type RelaxKind = 'pong' | 'radio' | 'arcade' | 'potato';
 
 const PLOT_VERB: Record<PlotState, string> = { empty: 'Plantar', growing: 'Regar', ready: 'Colher', withered: 'Limpar' };
 
@@ -144,6 +150,8 @@ export class WorldScene extends Phaser.Scene {
     initShop();
     initRelax();
     initPongScreen();
+    initArcadeScreen();
+    initPotatoScreen();
     initInterview();
     initAlign();
     initLab();
@@ -493,7 +501,7 @@ export class WorldScene extends Phaser.Scene {
       setPrompt('E: Abrir as Demandas do Jira');
     } else if (target?.kind === 'shop') {
       setPrompt('E: Orçamento da Diretoria');
-    } else if (target?.kind === 'pong' || target?.kind === 'radio') {
+    } else if (target?.kind === 'pong' || target?.kind === 'radio' || target?.kind === 'arcade' || target?.kind === 'potato') {
       setPrompt(this.relaxPrompt(target.kind));
     } else if (target?.kind === 'sign') {
       setPrompt('E: Ler placa');
@@ -528,7 +536,7 @@ export class WorldScene extends Phaser.Scene {
     if (eJust && target?.kind === 'station') socket.emit('interact', { kind: 'station' });
     if (eJust && target?.kind === 'terminal') socket.emit('interact', { kind: 'terminal', id: target.id });
     if (eJust && target?.kind === 'shop') openShop();
-    if (eJust && (target?.kind === 'pong' || target?.kind === 'radio')) this.relaxAction(target.kind);
+    if (eJust && (target?.kind === 'pong' || target?.kind === 'radio' || target?.kind === 'arcade' || target?.kind === 'potato')) this.relaxAction(target.kind);
     if (eJust && target?.kind === 'sign') toast('🚧 Data lake em obras. A outra metade virou sala de descompressão. Previsão: até o final do ano. Qual ano? Não perguntaram.');
   }
 
@@ -558,11 +566,22 @@ export class WorldScene extends Phaser.Scene {
     return !!p && !p.frozen && (phase === 'day' || phase === 'lobby') && !this.snap?.paused;
   }
 
-  private relaxPrompt(kind: 'pong' | 'radio'): string | null {
+  private relaxPrompt(kind: RelaxKind): string | null {
     const s = this.snap!;
     const id = myId();
     const where = inRelax(s, id);
-    if (where === 'pong' || where === 'chairs') return null;
+    if (where && where !== 'queue') return null;
+    if (kind === 'arcade') {
+      const a = s.relax.arcade;
+      if (a.player) return `🕹️ Ocupado: ${s.players.find((p) => p.id === a.player)?.name ?? 'alguém'} está zerando a caixa`;
+      return `E: Jogar fliperama${a.record ? ` · Recorde do dia: ${a.record.name} ${a.record.score}` : ''}`;
+    }
+    if (kind === 'potato') {
+      if (s.relax.potato.match) return '🔥 Batata quente em andamento';
+      const q = s.relax.potato.queue;
+      if (q.includes(id ?? '')) return q.length >= POTATO_MIN ? 'E: Começar a batata quente' : `🔥 Na roda (${q.length}/${POTATO_MIN})`;
+      return 'E: Entrar na roda da batata quente';
+    }
     if (kind === 'pong') {
       if (s.relax.pong.match) return '🏓 Partida em andamento';
       return s.relax.pong.queue.includes(id ?? '') ? '🏓 Esperando um parceiro…' : 'E: Jogar ping-pong';
@@ -573,10 +592,17 @@ export class WorldScene extends Phaser.Scene {
     return 'E: Entrar na Reestruturação';
   }
 
-  private relaxAction(kind: 'pong' | 'radio'): void {
+  private relaxAction(kind: RelaxKind): void {
     const s = this.snap;
     const id = myId();
-    if (!s || !id || inRelax(s, id) === 'pong' || inRelax(s, id) === 'chairs') return;
+    const where = inRelax(s, id);
+    if (!s || !id || (where && where !== 'queue')) return;
+    if (kind === 'arcade') { if (!s.relax.arcade.player) socket.emit('relaxJoin', 'arcade'); return; }
+    if (kind === 'potato') {
+      if (s.relax.potato.queue.includes(id)) { if (s.relax.potato.queue.length >= POTATO_MIN) socket.emit('relaxStart'); }
+      else socket.emit('relaxJoin', 'potato');
+      return;
+    }
     if (kind === 'pong') { if (!s.relax.pong.queue.includes(id)) socket.emit('relaxJoin', 'pong'); return; }
     if (s.relax.chairs.queue.includes(id)) { if (s.relax.chairs.queue.length >= CHAIRS_MIN) socket.emit('relaxStart'); }
     else socket.emit('relaxJoin', 'chairs');
@@ -587,6 +613,8 @@ export class WorldScene extends Phaser.Scene {
     const R = MAP.relax;
     if (Phaser.Math.Distance.Between(me.x, me.y, R.pong.x, R.pong.y) <= INTERACT_RADIUS * 1.5) return { kind: 'pong' };
     if (Phaser.Math.Distance.Between(me.x, me.y, R.radio.x, R.radio.y) <= INTERACT_RADIUS) return { kind: 'radio' };
+    if (Phaser.Math.Distance.Between(me.x, me.y, R.arcade.x, R.arcade.y) <= INTERACT_RADIUS) return { kind: 'arcade' };
+    if (Phaser.Math.Distance.Between(me.x, me.y, R.potato.x, R.potato.y) <= INTERACT_RADIUS) return { kind: 'potato' };
     return null;
   }
 

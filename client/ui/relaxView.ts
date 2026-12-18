@@ -1,4 +1,4 @@
-import { CHAIRS_MIN } from '../../shared/constants';
+import { CHAIRS_MIN, POTATO_MAX, POTATO_MIN } from '../../shared/constants';
 import type { RelaxPublic } from '../../shared/types';
 import { esc } from './dom';
 
@@ -38,6 +38,13 @@ export function relaxHtml(o: { relax: RelaxPublic; myId: string; names: Record<s
     return `<div class="summon-title">🪑 Reestruturação</div>
       <div class="hint">Na fila (${q.length}/5): ${q.map(n).join(', ')}</div>
       ${ready ? '<button class="btn" data-a="start">Começar (E: começar)</button>' : `<div class="hint">Faltam ${CHAIRS_MIN - q.length} para começar.</div>`}${leave}`;
+  }
+  if (r.potato.queue.includes(myId)) {
+    const q = r.potato.queue;
+    const ready = q.length >= POTATO_MIN;
+    return `<div class="summon-title">🔥 Batata quente do chamado</div>
+      <div class="hint">Na fila (${q.length}/${POTATO_MAX}): ${q.map(n).join(', ')}</div>
+      ${ready ? '<button class="btn" data-a="start">Começar (E: começar)</button>' : `<div class="hint">Faltam ${POTATO_MIN - q.length} para começar.</div>`}${leave}`;
   }
   return '';
 }

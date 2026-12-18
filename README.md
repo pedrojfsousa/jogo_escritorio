@@ -84,6 +84,8 @@ DEBUG_SPEED=60 npm run dev
 - Vale o momento em que a partida **começa**: o painel mostra "💪 vale Moral" ou "😌 só diversão". Os jogos não gastam tokens.
 - 🏓 **Ping-pong da copa** (2 pessoas, E na mesa para entrar na fila): abre em **tela cheia retrô**; mexa a sua raquete com ↑/↓, W/S ou o mouse até onde a bola vai. No meio da raquete ela volta reta, na ponta volta inclinada; acelera a cada rebatida; vai até 5 pontos. +1 Moral, +1 se houver 10 rebatidas seguidas. Valores em `shared/constants.ts` (`PONG_*`).
 - 🪑 **Reestruturação** (3 a 5 pessoas, E no rádio): dança das cadeiras com uma cadeira a menos. Música parou → E numa cadeira. Quem fica de pé é desligado(a). Andar é de graça durante a partida; com 0 tokens não dá para entrar. Sobrevivente: +3 Moral.
+- 🕹️ **Fliperama "Zerar a caixa de entrada"** (1 pessoa, E no fliperama): tela cheia retrô; os e-mails caem e você mexe a lixeira com ←/→, A/D ou o mouse. E-mail no chão enche a caixa (10 = fim). A cada 10 apagados chega um "Re: Re: Fwd:" em zigue-zague que vale 3. Dura 60 s; 25+ apagados dá +1 Moral. O recorde do dia aparece no fliperama e zera a cada dia. O servidor recusa pontuações impossíveis para o tempo jogado. Valores em `shared/constants.ts` (`ARCADE_*`).
+- 🔥 **Batata quente do chamado** (3 a 5 pessoas, E na roda para entrar, E de novo para começar com 3+; com 5 começa sozinha): tela cheia com a roda. Quem está com o chamado passa com E (para o vizinho da direita) ou ←/→. Não dá para devolver para quem acabou de passar (com 3+ na roda). O tempo é secreto (10 a 25 s) e as faíscas aceleram perto do fim. Quem estiver com o chamado no estouro assume a demanda; a partida dá +2 Moral. Valores em `shared/constants.ts` (`POTATO_*`).
 - Sair (Esc), cair ou ser convocado encerra a sua parte sem prender ninguém. Textos em `content/relax.json`.
 
 ## Tutoriais e ajuda
@@ -109,7 +111,7 @@ Todos os textos ficam em `content/`:
 |---|---|
 | `missions.json` | demandas do Jira (colheita, Mina e Laboratório) e o texto da "mudancinha" |
 | `cards.json` | as 6 cartas da loja do Orçamento da Diretoria (emoji, título e texto de cada uma) |
-| `relax.json` | Sala de Descompressão: avisos para quem entra com demandas pendentes, boas-vindas do pós-jogo, falas do ping-pong e do RH na Reestruturação |
+| `relax.json` | Sala de Descompressão: avisos para quem entra com demandas pendentes, boas-vindas do pós-jogo, falas do ping-pong, do RH na Reestruturação e de quem assume a demanda na batata quente |
 | `prompts.json` | Laboratório: pedidos (5 frases na ordem certa + 2 intrusas) e respostas da IA |
 | `alignment.json` | Reunião de Alinhamento: falas da chamada (`callTexts`) e frases de quando alinha (`doneTexts`) |
 | `events.json` | convocação surpresa: falas do Diretor ao chamar (`callTexts`) e do palestrante (`texts`) |

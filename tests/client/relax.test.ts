@@ -50,4 +50,13 @@ describe('relaxHtml', () => {
     expect(h).toContain('desligado');
     expect(h).not.toContain('data-a="leave"');
   });
+  it('fila da batata quente: nomes, quantos faltam e Começar com 3', () => {
+    const two = relaxHtml({ relax: base({ potato: { queue: ['a', 'd'], match: null } }), myId: 'a', names });
+    expect(two).toContain('Batata quente');
+    expect(two).toContain('Na fila (2/5)');
+    expect(two).toContain('&lt;b&gt;Duda');
+    expect(two).toContain('Faltam 1');
+    const three = relaxHtml({ relax: base({ potato: { queue: ['a', 'b', 'c'], match: null } }), myId: 'b', names });
+    expect(three).toContain('data-a="start"');
+  });
 });
