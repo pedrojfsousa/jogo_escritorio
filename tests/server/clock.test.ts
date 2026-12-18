@@ -139,7 +139,7 @@ describe('loadContent', () => {
 describe('validação do conteúdo', () => {
   function withBroken(file: string, data: unknown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
-    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json', 'prompts.json']) {
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json', 'prompts.json', 'cards.json', 'relax.json']) {
       fs.copyFileSync(path.join('content', f), path.join(dir, f));
     }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
@@ -180,6 +180,22 @@ describe('validação do conteúdo', () => {
   it('cards.json com carta sem texto falha apontando a posição', () => {
     const c = cards(); delete c[2].text;
     expect(() => loadContent(withBroken('cards.json', c))).toThrow(/cards\.json.*#3.*text/);
+  });
+  const relax = () => JSON.parse(fs.readFileSync('content/relax.json', 'utf8'));
+  it('relax.json traz avisos, boas-vindas e falas', () => {
+    const r = loadContent().relax;
+    expect(r.warnings.length).toBeGreaterThanOrEqual(3);
+    expect(r.welcome).toBeTruthy();
+    expect(r.pongLines.length).toBeGreaterThanOrEqual(3);
+    expect(r.rhLines.length).toBeGreaterThanOrEqual(3);
+  });
+  it('relax.json sem warnings, com warnings vazio ou rhLines não-texto falha citando o arquivo', () => {
+    const a = relax(); delete a.warnings;
+    expect(() => loadContent(withBroken('relax.json', a))).toThrow(/relax\.json.*warnings/);
+    const b = relax(); b.warnings = [];
+    expect(() => loadContent(withBroken('relax.json', b))).toThrow(/relax\.json.*warnings/);
+    const c = relax(); c.rhLines = ['ok', 'ok', 3];
+    expect(() => loadContent(withBroken('relax.json', c))).toThrow(/relax\.json.*rhLines/);
   });
   it('interview.json com menos de 8 frases falha', () => {
     expect(() => loadContent(withBroken('interview.json', ['a', 'b']))).toThrow(/interview\.json/);

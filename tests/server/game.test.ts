@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { arriveY } from '../../shared/pong';
 import { Game } from '../../server/game';
 import { loadContent } from '../../server/content';
 import { DAILY_MS, DAY_REAL_MS, DAYS, MORAL_START } from '../../shared/constants';
@@ -7,7 +8,7 @@ import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox, Card
 import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
 import { MORAL_TASK_DONE, MORAL_TASK_FAILED, PTS_TASK_DONE } from '../../shared/constants';
-import { NEGOTIATE_MS, CARD_PRICE } from '../../shared/constants';
+import { NEGOTIATE_MS, CARD_PRICE, PONG_FIRST_MS, PONG_LATE_MS, PONG_SERVE_MS } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
@@ -1217,5 +1218,126 @@ describe('loja: carta paga no último dia', () => {
     expect(p.pendingCard).toBeNull();
     expect(p.stats.spent).toBe(0);
     expect(emit.toast).toHaveBeenCalledWith(p.id, expect.stringMatching(/estornada/));
+  });
+});
+
+describe('Sala de Descompressão no Game', () => {
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  const put = (name: string, pt: { x: number; y: number }) => Object.assign(me(name), { x: pt.x, y: pt.y });
+  const toPong = () => { put('A', MAP.relax.pong); put('B', MAP.relax.pong); g.relaxJoin('A', 'pong'); g.relaxJoin('B', 'pong'); };
+
+  it('ping-pong pelo Game: dois relaxJoin começam a partida; pongPaddle vai ao snapshot e pongHit rebate', () => {
+    join('A'); join('B'); begin();
+    toPong();
+    expect(g.state.relax.pong.match?.players).toEqual([me('A').id, me('B').id]);
+    g.pongPaddle('A', 0.25);
+    expect(g.snapshot().relax.pong.match?.paddles).toEqual([0.25, 0.5]);
+    g.tick(PONG_SERVE_MS);
+    const f = g.state.relax.pong.match!.flight!;
+    g.tick(f.startMs + f.durMs - g.state.relax.clockMs);
+    g.relaxTap('B');
+    expect(g.state.relax.pong.match?.rally).toBe(0);
+    expect(g.pongHit('B', arriveY(f))).toBe(true);
+    expect(g.state.relax.pong.match?.rally).toBe(1);
+  });
+  it('relaxJoin com lixo (null, 1, "x", {}) é ignorado', () => {
+    join('A'); begin();
+    put('A', MAP.relax.pong);
+    for (const j of [null, 1, 'x', {}, undefined]) g.relaxJoin('A', j);
+    expect(g.state.relax.pong.queue).toEqual([]);
+    g.relaxStart('ninguem'); g.relaxTap('ninguem'); g.relaxLeave('ninguem'); g.relaxJoin('ninguem', 'pong');
+    g.pongHit('ninguem', 0.5); g.pongPaddle('ninguem', 0.5);
+    for (const j of [null, 'x', {}, undefined, NaN]) { g.pongHit('A', j); g.pongPaddle('A', j); }
+  });
+  it('no lobby dá para jogar ping-pong (o relógio da sala anda) e não dá Moral', () => {
+    join('A'); join('B');
+    expect(g.state.phase).toBe('lobby');
+    toPong();
+    const m = g.state.relax.pong.match!;
+    expect(m.worth).toBe(false);
+    m.score = [4, 0];
+    const moral = g.state.moral;
+    g.tick(PONG_SERVE_MS);
+    g.tick(PONG_FIRST_MS + PONG_LATE_MS + 1);
+    expect(g.state.relax.pong.match).toBeNull();
+    expect(g.state.moral).toBe(moral);
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('Fim de jogo'));
+  });
+  it('start da sessão (Daily) cancela partida do lobby e todos ficam sentados na Daily', () => {
+    join('A'); join('B');
+    toPong();
+    g.start('A');
+    expect(g.state.relax.pong.match).toBeNull();
+    expect(g.state.phase).toBe('daily');
+    expect(isInside(MAP.meetingRoom, me('A').x, me('A').y)).toBe(true);
+    expect(me('A').frozen).toBe(true);
+    g.tick(100);
+    expect(me('A').frozen).toBe(true);
+  });
+  it('convocação tira o jogador da partida e ele segue com freeWalk da convocação', () => {
+    join('A'); join('B'); begin();
+    toPong();
+    g.state.summonPlan = [{ minute: 0, kind: 'lecture' }];
+    g.tick(100);
+    expect(g.state.summon).not.toBeNull();
+    expect(g.state.relax.pong.match).toBeNull();
+    for (const n of ['A', 'B']) {
+      if (g.state.summon!.calledIds.includes(me(n).id)) expect(me(n)).toMatchObject({ freeWalk: true, frozen: false });
+    }
+  });
+  it('queda no meio do ping-pong acaba a partida e destrava o outro', () => {
+    join('A'); join('B'); begin();
+    toPong();
+    g.disconnect('A');
+    expect(g.state.relax.pong.match).toBeNull();
+    expect(me('B').frozen).toBe(false);
+  });
+  it('entrar na sala com demanda pendente dá aviso; com tudo done dá boas-vindas; andar dentro da sala não repete', () => {
+    join('A'); begin();
+    const door = MAP.relax.door;
+    Object.assign(me('A'), { x: door.x - 20, y: door.y, tokens: 100 });
+    emit.toast.mockClear();
+    g.move('A', { x: door.x + 30, y: door.y, dir: 'right', moving: true });
+    expect(emit.toast).toHaveBeenCalledTimes(1);
+    expect(content.relax.warnings).toContain(emit.toast.mock.calls[0][1]);
+    g.move('A', { x: door.x + 50, y: door.y, dir: 'right', moving: true });
+    expect(emit.toast).toHaveBeenCalledTimes(1);
+    g.move('A', { x: door.x - 20, y: door.y, dir: 'left', moving: true });
+    for (const m of g.state.missions) m.status = 'done';
+    g.move('A', { x: door.x + 30, y: door.y, dir: 'right', moving: true });
+    expect(emit.toast).toHaveBeenLastCalledWith(me('A').id, content.relax.welcome);
+  });
+  it('no lobby, entrar na sala não dá aviso', () => {
+    join('A');
+    const door = MAP.relax.door;
+    Object.assign(me('A'), { x: door.x - 20, y: door.y });
+    g.move('A', { x: door.x + 30, y: door.y, dir: 'right', moving: true });
+    expect(emit.toast).not.toHaveBeenCalled();
+  });
+  it('última demanda concluída solta o banner do pós-jogo uma vez', () => {
+    join('A'); begin();
+    const ms = g.state.missions;
+    for (const m of ms.slice(1)) m.status = 'done';
+    ms[0].status = 'active'; ms[0].progress = ms[0].target; ms[0].mudancinha = true;
+    g.tick(100);
+    g.tick(100);
+    const calls = emit.banner.mock.calls.filter(([t]) => /Demandas do dia entregues/.test(t));
+    expect(calls).toHaveLength(1);
+  });
+  it('moralToday zera no dia seguinte', () => {
+    join('A'); begin();
+    g.state.relax.moralToday = 7;
+    g.host('A', 'skip-day');
+    g.dailyReady('A');
+    g.tick(100);
+    expect(g.state.phase).toBe('day');
+    expect(g.state.relax.moralToday).toBe(0);
+  });
+  it('snapshot expõe relax', () => {
+    join('A'); join('B'); begin();
+    toPong();
+    const r = g.snapshot().relax;
+    expect(r.pong.match?.players).toEqual([me('A').id, me('B').id]);
+    expect(r.moralLeft).toBe(10);
   });
 });

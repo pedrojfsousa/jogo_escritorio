@@ -100,8 +100,26 @@ export interface Snapshot {
   rules: SprintRules; dailyRemainingMs: number; dailyReady: string[];
   /** Quem mais gastou na loja da Diretoria (destaque 💸), ou ninguém. */
   topSpenderId: string | null;
+  relax: RelaxPublic;
   /** Quem ocupa cada terminal do Laboratório. */
   labTerminals: (string | null)[];
 }
 export type JoinError = 'codigo' | 'cheio' | 'nome-em-uso' | 'nome-invalido';
 export type HostAction = 'pause' | 'resume' | 'skip-day' | 'reset';
+
+export type RelaxGame = 'pong' | 'chairs';
+export interface PongPublic {
+  players: [string, string]; score: [number, number]; rally: number;
+  flight: { from: 0 | 1; elapsedMs: number; durMs: number; y0: number; dy: number } | null; worth: boolean;
+  paddles: [number, number];
+}
+export interface ChairsPublic {
+  players: string[]; out: string[]; phase: 'music' | 'grab'; chairs: number; seated: (string | null)[]; round: number; worth: boolean;
+}
+export interface RelaxPublic {
+  /** Os jogos que começarem agora valem Moral? */
+  worth: boolean;
+  moralLeft: number;
+  pong: { queue: string[]; match: PongPublic | null };
+  chairs: { queue: string[]; match: ChairsPublic | null };
+}

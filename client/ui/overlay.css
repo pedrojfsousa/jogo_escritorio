@@ -424,3 +424,18 @@ button.card.back:hover { transform: translateY(-6px); }
 .card-text { font-size: 12px; opacity: .85; }
 @keyframes card-flip { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
 .shop .btn { width: 100%; }
+
+/* Sala de Descompressão */
+.relax-box .badge { font-size: 11px; margin-left: 4px; }
+.relax-score { font-size: 20px; font-weight: 700; text-align: center; margin: 4px 0; }
+.relax-grab { font-size: 18px; font-weight: 700; color: var(--bad); text-align: center; margin: 4px 0; animation: pulse .6s infinite alternate; }
+.relax-box .btn { width: 100%; margin-top: 6px; }
+@keyframes pulse { from { opacity: 1; } to { opacity: .55; } }
+
+/* Ping-pong v2: tela cheia retrô (os avisos descem para não cobrir o placar) */
+.pong-screen { position: fixed; inset: 0; z-index: 50; cursor: none; image-rendering: pixelated; }
+.toasts { z-index: 55; }
+body.pong-on .toasts { top: auto; bottom: 70px; }
+body.pong-on .tcard { display: none; }
+/* Ajuda, menu do host e chat abrem por cima da tela cheia (senão travam a raquete escondidos) */
+.help, .host-menu, .chat { z-index: 60; }

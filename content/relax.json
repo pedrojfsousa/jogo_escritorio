@@ -1,0 +1,22 @@
+{
+  "warnings": [
+    "Você tem demandas! Seja responsável.",
+    "O Jira está te olhando.",
+    "Pausa estratégica de 5 minutos (faz 40).",
+    "Seu status no chat ainda diz \"focado\". Interessante.",
+    "A demanda não vai se entregar sozinha enquanto você joga ping-pong."
+  ],
+  "welcome": "Daily cumprida. Pode descomprimir sem culpa.",
+  "pongLines": [
+    "Isso não é escopo meu!",
+    "Devolvo pra você com cópia pro gestor.",
+    "Vamos alinhar isso na próxima.",
+    "Joguei no seu backlog."
+  ],
+  "rhLines": [
+    "Estamos otimizando a estrutura.",
+    "Não é pessoal, é planilha.",
+    "Seu crachá foi desativado com carinho.",
+    "É uma oportunidade de crescimento (fora daqui)."
+  ]
+}

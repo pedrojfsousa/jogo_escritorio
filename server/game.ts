@@ -4,7 +4,7 @@ import {
   MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
   CARD_CHOICES, CARD_PRICE, INTERACT_RADIUS, EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_TASK_DONE, PTS_TASK_DONE, MORAL_WITHERED, TILE,
 } from '../shared/constants';
-import { MAP } from '../shared/map';
+import { MAP, isInside } from '../shared/map';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
 import type { TaskType, SprintRules, BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, LabAction, LabBox, CardInfo, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
@@ -25,6 +25,7 @@ import {
 } from './process';
 import { addPoints, ranking, speedBonus } from './scoring';
 import { buyCard, pickCard, shopOpen, topSpender } from './shop';
+import { cancelAllRelax, joinQueue, leaveRelax, pongHit, pongPaddle, relaxBusy, relaxPublic, relaxTap, relaxWorth, startChairs, tickRelax, type RelaxEmit } from './relax';
 import { alignTap, cancelSummon, lectureTap, negotiateTap, planSummons, resolveChange, seatAll, sit, startChange, tickSummons, type SummonEmit } from './summons';
 import { createInitialState, type ServerPlayer, type ServerState } from './state';
 import { canAct, refillAll, spendTokens, tickTokens, walkCost } from './tokens';
@@ -106,8 +107,10 @@ export class Game {
       s.daily = null;
       s.dailyReady = [];
       for (const p of s.players.values()) p.frozen = false;
+      s.relax.moralToday = 0;
     },
     onCeremony: (s) => {
+      cancelAllRelax(s);
       // Carta paga e não escolhida até o fim da sessão: devolve as ⭐ (e o gasto) antes do ranking e dos prêmios.
       for (const p of s.players.values()) {
         if (!p.pendingCard) continue;
@@ -127,6 +130,7 @@ export class Game {
 
   /** Começo da Daily de cada dia: tudo do dia é sorteado e o time senta na sala. */
   private beginDay(s: ServerState): void {
+    cancelAllRelax(s); // antes de sentar todos na Daily: a sala destrava quem estava jogando
     s.harvestsToday = 0;
     s.dailyReady = [];
     s.moralAtDayStart = s.moral;
@@ -140,8 +144,60 @@ export class Game {
     seatAll(s);
   }
 
+  /** Dia em que o banner do pós-jogo já saiu (uma vez por dia). */
+  private postgameDay = -1;
+
+  private readonly relaxEmit: RelaxEmit = {
+    toast: (id, x) => this.emit.toast(id, x),
+    banner: (t, x) => this.emit.banner(t, x),
+    rh: () => { const l = this.content.relax.rhLines; return l[Math.floor(this.rng() * l.length)]; },
+    pong: () => { const l = this.content.relax.pongLines; return l[Math.floor(this.rng() * l.length)]; },
+  };
+
+  relaxJoin(socketId: string, game: unknown): void {
+    const p = this.bySocket(socketId);
+    if (!p || (game !== 'pong' && game !== 'chairs')) return;
+    const r = joinQueue(this.state, p.id, game);
+    const msg: Partial<Record<typeof r, string>> = {
+      far: 'Chegue mais perto', busy: 'Você já está num jogo (ou o equipamento está ocupado)',
+      locked: 'Sem tokens nem para correr atrás de cadeira', full: 'Fila cheia',
+    };
+    if (msg[r]) this.emit.toast(p.id, msg[r]!);
+  }
+
+  relaxStart(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p) startChairs(this.state, p.id, this.rng);
+  }
+
+  relaxTap(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p) relaxTap(this.state, p.id, this.relaxEmit, this.rng);
+  }
+
+  pongHit(socketId: string, paddleY: unknown): boolean {
+    const p = this.bySocket(socketId);
+    return !!p && pongHit(this.state, p.id, paddleY, this.relaxEmit);
+  }
+
+  pongPaddle(socketId: string, y: unknown): void {
+    const p = this.bySocket(socketId);
+    if (p) pongPaddle(this.state, p.id, y);
+  }
+
+  relaxLeave(socketId: string): void {
+    const p = this.bySocket(socketId);
+    if (p) leaveRelax(this.state, p.id, this.relaxEmit);
+  }
+
   private readonly missionEmit: MissionEmit = ({ kind, mission }) => {
-    if (kind === 'done') this.emit.toast(null, `✅ Missão concluída: ${mission.title}`);
+    if (kind === 'done') {
+      this.emit.toast(null, `✅ Missão concluída: ${mission.title}`);
+      if (relaxWorth(this.state) && this.postgameDay !== this.state.day) {
+        this.postgameDay = this.state.day;
+        this.emit.banner('🎉 Demandas do dia entregues!', 'Os jogos da Sala de Descompressão agora dão Moral.');
+      }
+    }
     else if (kind === 'failed') this.emit.toast(null, `❌ Prazo perdido: ${mission.title}`);
     else {
       const t = this.content.missions.find((m) => m.id === mission.templateId);
@@ -215,7 +271,7 @@ export class Game {
     const r = joinPlayer(this.state, { code: p.code, name: p.name, avatar: p.avatar, token: p.token, socketId }, this.roomCode);
     if (r.ok) this.state.autoPaused = false;
     // F5 rápido: o socket antigo foi assumido antes do servidor ver a queda; limpeza, entrevista e corrida dele não têm mais tela.
-    if (r.ok && r.replaced) { this.cancelCleaning(r.playerId); this.cancelInterviewing(r.playerId); this.leaveLab(r.playerId); }
+    if (r.ok && r.replaced) { this.cancelCleaning(r.playerId); this.cancelInterviewing(r.playerId); this.leaveLab(r.playerId); leaveRelax(this.state, r.playerId, this.relaxEmit); }
     const me = r.ok ? this.state.players.get(r.playerId) : undefined;
     if (me && this.state.phase === 'daily' && !me.frozen) sit(this.state, me);
     if (me && (this.state.phase === 'daily' || this.state.phase === 'day')) dealTasks(this.state, me.id, this.rng);
@@ -331,7 +387,7 @@ export class Game {
 
   disconnect(socketId: string): void {
     const leaving = this.bySocket(socketId);
-    if (leaving) { this.cancelCleaning(leaving.id); this.cancelInterviewing(leaving.id); this.leaveLab(leaving.id); }
+    if (leaving) { this.cancelCleaning(leaving.id); this.cancelInterviewing(leaving.id); this.leaveLab(leaving.id); leaveRelax(this.state, leaving.id, this.relaxEmit); }
     disconnectPlayer(this.state, socketId);
     if (this.state.phase !== 'lobby' && connectedCount(this.state) === 0) this.state.autoPaused = true;
   }
@@ -343,8 +399,13 @@ export class Game {
     const x = clamp(m.x, TILE, (MAP_W - 1) * TILE);
     const y = clamp(m.y, TILE, (MAP_H - 1) * TILE);
     if (this.state.phase === 'day' && !walkCost(p, p.x, p.y, x, y)) return;
+    const wasInRelax = isInside(MAP.relax.room, p.x, p.y);
     p.x = x;
     p.y = y;
+    if (!wasInRelax && this.state.phase === 'day' && isInside(MAP.relax.room, x, y)) {
+      const r = this.content.relax;
+      this.emit.toast(p.id, relaxWorth(this.state) ? r.welcome : r.warnings[Math.floor(this.rng() * r.warnings.length)]);
+    }
     if (DIRS.has(m.dir)) p.dir = m.dir;
     p.moving = !!m.moving;
   }
@@ -495,7 +556,7 @@ export class Game {
     if (action === 'pause') s.paused = true;
     else if (action === 'resume') s.paused = false;
     else if (action === 'skip-day') skipDay(s, this.hooks);
-    else if (action === 'reset') { this.cancelCleaning(); this.cancelInterviewing(); resetToLobby(s); }
+    else if (action === 'reset') { this.cancelCleaning(); this.cancelInterviewing(); resetToLobby(s); this.postgameDay = -1; }
   }
 
   tick(dtMs: number): void {
@@ -513,12 +574,15 @@ export class Game {
       if (s.cleaning && s.summon?.calledIds.includes(s.cleaning.playerId)) this.cancelCleaning();
       for (const id of s.summon?.calledIds ?? []) if (s.interviews.has(id)) this.cancelInterviewing(id);
       for (const id of s.summon?.calledIds ?? []) this.leaveLab(id);
+      for (const id of s.summon?.calledIds ?? []) leaveRelax(s, id, this.relaxEmit);
       for (const id of tickLab(s, dtMs)) this.emit.labRaceEnd(id);
       const timedOut = tickMine(s, dtMs, this.content.defects);
       if (timedOut) this.emit.cleanResult(timedOut.playerId, timedOut.result);
       tickProcess(s, dtMs, this.rng);
       for (const id of tickInterviews(s, dtMs)) this.emit.interviewEnd(id, { won: false, message: INTERVIEW_LOST });
     }
+    if (s.phase === 'lobby' || s.phase === 'day') tickRelax(s, dtMs, this.rng, this.relaxEmit);
+    else if (relaxBusy(s)) cancelAllRelax(s);
     this.checkDailyReady();
     advanceClock(s, dtMs, this.hooks);
   }
@@ -560,6 +624,7 @@ export class Game {
       blocks: s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y, ready: b.respawnMs <= 0 })),
       station: { busyBy: s.cleaning?.playerId ?? null },
       topSpenderId: topSpender(s.players.values()),
+      relax: relaxPublic(s),
       process: processPublic(s, this.content.npcs),
       daily: s.daily && s.phase === 'daily' ? { ...s.daily } : null,
       rules: { ...s.rules, groupAreas: [...s.rules.groupAreas] },
