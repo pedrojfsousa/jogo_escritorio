@@ -139,7 +139,7 @@ describe('loadContent', () => {
 describe('validação do conteúdo', () => {
   function withBroken(file: string, data: unknown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vale-'));
-    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json', 'prompts.json', 'cards.json', 'relax.json']) {
+    for (const f of ['missions.json', 'events.json', 'dashboards.json', 'awards.json', 'headlines.json', 'defects.json', 'files.json', 'processes.json', 'npcs.json', 'interview.json', 'alignment.json', 'prompts.json', 'cards.json', 'relax.json', 'lake.json']) {
       fs.copyFileSync(path.join('content', f), path.join(dir, f));
     }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
@@ -199,6 +199,27 @@ describe('validação do conteúdo', () => {
     expect(() => loadContent(withBroken('relax.json', c))).toThrow(/relax\.json.*rhLines/);
     const d = relax(); delete d.potatoLines;
     expect(() => loadContent(withBroken('relax.json', d))).toThrow(/relax\.json.*potatoLines/);
+  });
+  const lake = () => JSON.parse(fs.readFileSync('content/lake.json', 'utf8'));
+  it('lake.json traz perguntas, respostas e avisos; nada com ano (4 dígitos), nada vazio, sem respostas repetidas', () => {
+    const l = loadContent().lake;
+    expect(l.questions.length).toBeGreaterThanOrEqual(12);
+    expect(l.answers.length).toBeGreaterThanOrEqual(24);
+    expect(l.busy).toBeTruthy();
+    expect(l.closed).toBeTruthy();
+    for (const x of [...l.questions, ...l.answers, l.busy, l.closed]) expect(x).not.toMatch(/\d{4}/);
+    expect(new Set(l.answers).size).toBe(l.answers.length);
+    expect(new Set(l.questions).size).toBe(l.questions.length);
+  });
+  it('lake.json com ano numa resposta, lista vazia ou aviso faltando falha citando o arquivo', () => {
+    const a = lake(); a.answers[3] = 'Fica pronto em 2027.';
+    expect(() => loadContent(withBroken('lake.json', a))).toThrow(/lake\.json.*answers/);
+    const b = lake(); b.questions = [];
+    expect(() => loadContent(withBroken('lake.json', b))).toThrow(/lake\.json.*questions/);
+    const c = lake(); delete c.busy;
+    expect(() => loadContent(withBroken('lake.json', c))).toThrow(/lake\.json.*busy/);
+    const d = lake(); d.closed = 'Volte em 1999';
+    expect(() => loadContent(withBroken('lake.json', d))).toThrow(/lake\.json.*closed/);
   });
   it('interview.json com menos de 8 frases falha', () => {
     expect(() => loadContent(withBroken('interview.json', ['a', 'b']))).toThrow(/interview\.json/);

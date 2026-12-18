@@ -35,9 +35,12 @@ export interface Content {
   /** Textos das cartas da loja da Diretoria (um por carta). */
   cards: CardInfo[];
   relax: RelaxTexts;
+  lake: LakeTexts;
 }
 export interface AlignmentTexts { callTexts: string[]; doneTexts: string[] }
 /** phrases: 5 frases na ordem certa (Persona, Pedido, Detalhe, Exigência, Reclamação final); fakes: 2 intrusas. */
+/** Head de Dados (Data lake em obras): falas do jogador, respostas dele e avisos. Nenhum texto pode ter ano (4 dígitos). */
+export interface LakeTexts { questions: string[]; answers: string[]; busy: string; closed: string }
 export interface RelaxTexts { warnings: string[]; welcome: string; pongLines: string[]; rhLines: string[]; potatoLines: string[] }
 export interface PromptRequest { id: string; title: string; phrases: string[]; fakes: string[] }
 export interface PromptReplies { low: string[]; mid: string[]; high: string[]; win: string[]; giveUp: string[] }
@@ -208,6 +211,26 @@ function relaxFile(data: unknown): RelaxTexts {
   return { warnings: many('warnings'), welcome: o.welcome as string, pongLines: many('pongLines'), rhLines: many('rhLines'), potatoLines: many('potatoLines') };
 }
 
+function lakeFile(data: unknown): LakeTexts {
+  const F = 'lake.json';
+  const o = obj(data, F, 0);
+  const noYear = (s: string) => !/\d{4}/.test(s);
+  const many = (key: string) => {
+    const v = o[key];
+    if (!Array.isArray(v) || v.length === 0 || !v.every(isText)) fail(F, null, `campo "${key}" precisa ser uma lista de textos não vazia`);
+    const arr = v as string[];
+    if (!arr.every(noYear)) fail(F, null, `campo "${key}" não pode ter número de 4 dígitos (o ano nunca aparece)`);
+    if (new Set(arr).size !== arr.length) fail(F, null, `campo "${key}" tem frases repetidas`);
+    return v as string[];
+  };
+  const one = (key: string) => {
+    const v = o[key];
+    if (!isText(v) || !noYear(v as string)) fail(F, null, `campo "${key}" precisa ser um texto não vazio, sem número de 4 dígitos`);
+    return v as string;
+  };
+  return { questions: many('questions'), answers: many('answers'), busy: one('busy'), closed: one('closed') };
+}
+
 function cardsFile(data: unknown): CardInfo[] {
   const F = 'cards.json';
   const out = list(data, F).map((v, i): CardInfo => {
@@ -275,5 +298,6 @@ export function loadContent(dir = 'content'): Content {
     prompts: prompts(read(dir, 'prompts.json')),
     cards: cardsFile(read(dir, 'cards.json')),
     relax: relaxFile(read(dir, 'relax.json')),
+    lake: lakeFile(read(dir, 'lake.json')),
   };
 }
