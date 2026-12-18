@@ -1,5 +1,6 @@
 import type { Mission, Snapshot } from '../../shared/types';
-import { howItWorks, showHowItWorks, taskLabel, weekday } from '../daily/text';
+import { howItWorks, pickLateJoke, showHowItWorks, taskLabel, weekday } from '../daily/text';
+import { DAILY_MS } from '../../shared/constants';
 import { myId, onSnapshot, socket } from '../net';
 import { missionHowTo } from '../tutorial/logic';
 import { el, esc, hhmm, uiRoot } from './dom';
@@ -48,6 +49,11 @@ function render(s: Snapshot): void {
       : '';
     const tasks = me?.tasks ?? [];
     panel.innerHTML = `
+      <div class="daily-timer">
+        <div class="bar"><span></span></div>
+        <div class="daily-timer-text"></div>
+        <div class="daily-joke" hidden></div>
+      </div>
       <h2>☕ Daily · Dia ${s.day} · ${weekday(s.day)}</h2>
       ${howto}
       ${yesterday}
@@ -63,4 +69,15 @@ function render(s: Snapshot): void {
   const secs = Math.ceil(s.dailyRemainingMs / 1000);
   const readyCount = online.filter((p) => s.dailyReady.includes(p.id)).length;
   panel.querySelector('.countdown')!.textContent = `${readyCount}/${online.length} prontos · o expediente começa em ${secs}s`;
+  // Relógio sempre visível no topo (o painel rola) + piada para quem está atrasando.
+  const frac = Math.max(0, Math.min(1, s.dailyRemainingMs / DAILY_MS));
+  const bar = panel.querySelector<HTMLSpanElement>('.daily-timer .bar > span')!;
+  bar.style.width = `${frac * 100}%`;
+  panel.querySelector('.daily-timer')!.classList.toggle('urgent', secs <= 10);
+  panel.querySelector('.daily-timer-text')!.textContent = `⏱️ Expediente começa em ${secs}s · ${readyCount}/${online.length} prontos`;
+  const missing = online.filter((p) => !s.dailyReady.includes(p.id)).map((p) => p.name);
+  const joke = pickLateJoke({ day: s.day, elapsedMs: DAILY_MS - s.dailyRemainingMs, iReady: ready, missing, total: online.length });
+  const jokeEl = panel.querySelector<HTMLDivElement>('.daily-joke')!;
+  jokeEl.hidden = !joke;
+  if (joke && jokeEl.textContent !== `💬 ${joke}`) jokeEl.textContent = `💬 ${joke}`;
 }

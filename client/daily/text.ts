@@ -40,3 +40,48 @@ export function taskLabel(t: IndividualTask): string {
 export function showHowItWorks(o: { firstDay: boolean; seen: boolean }): boolean {
   return o.firstDay || !o.seen;
 }
+
+/** Para quem ainda não clicou em "Bora". */
+export const LATE_ME = [
+  'Você está atrasado, a demanda não vai se entregar sozinha...',
+  'Acordou tarde para a daily?',
+  'A câmera pode ficar desligada, mas o botão precisa ser clicado.',
+  'Clica logo: o café esfriou e o backlog não.',
+  'Todo mundo já está pronto, menos você. Estrela do dia!',
+];
+/** Ninguém clicou ainda. */
+export const LATE_ALL = [
+  'Sala cheia, botões vazios.',
+  'Todo mundo esperando todo mundo: a sinergia que a diretoria pediu.',
+  'Silêncio constrangedor de segunda-feira... alguém clica em Bora?',
+  'Ninguém clicou? A daily é um retrato fiel do time.',
+];
+/** Para quem já clicou e espera os outros; {n} vira os nomes de quem falta. */
+const LATE_OTHERS = [
+  '{n}, não tô te ouvindo! Pode entrar e sair da sala?',
+  '{n}: o microfone está mutado?',
+  '{n} disse que "já está entrando" há cinco minutos.',
+  'Alguém liga para {n}? A internet travou de novo.',
+  '{n}, pode repetir? Sua internet travou.',
+];
+
+const GRACE_MS = 8_000;
+const ROTATE_MS = 7_000;
+
+export function joinNames(names: string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+}
+
+/**
+ * Piada de quem está atrasando a Daily. Estável dentro de uma janela de 7 s e igual para todos na
+ * mesma situação (semente = dia + janela), mas varia de uma janela para outra.
+ */
+export function pickLateJoke(o: { day: number; elapsedMs: number; iReady: boolean; missing: string[]; total: number }): string | null {
+  if (o.elapsedMs < GRACE_MS || o.missing.length === 0) return null;
+  const win = Math.floor((o.elapsedMs - GRACE_MS) / ROTATE_MS);
+  const seed = (o.day * 31 + win * 17 + o.missing.length * 7) >>> 0;
+  const pick = <T,>(a: T[]) => a[seed % a.length];
+  if (!o.iReady) return pick(o.missing.length >= o.total ? LATE_ME.concat(LATE_ALL) : LATE_ME);
+  return pick(LATE_OTHERS).replace('{n}', joinNames(o.missing));
+}
