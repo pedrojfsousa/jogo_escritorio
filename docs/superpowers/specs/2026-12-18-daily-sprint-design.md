@@ -44,7 +44,7 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 ## 4. Como funciona
 
 ### 4.1 Lobby e configuração
-- Quem aperta "Começar o expediente" (o host, como hoje) vê antes um formulário "⚙️ Regras da sprint" com 4 campos e valores padrão:
+- O formulário "⚙️ Regras da sprint" aparece no lobby junto do botão "Começar o expediente", para quem quiser preencher; quem aperta "Começar" primeiro envia as regras junto e vira o host/admin, como hoje (*escolha do assistente*: sem trava extra; o segundo clique é ignorado como hoje). 4 campos e valores padrão:
 
 | Campo | Faixa | Padrão |
 |---|---|---|
@@ -54,7 +54,7 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 | Duração de um dia (minutos reais) | 3 a 20 | 10 |
 
 - O servidor valida e limita os valores (valor inválido vira o padrão). As regras ficam fixas durante a sprint e voltam ao padrão no reset.
-- Os outros veem no lobby "Aguardando o host começar".
+- Enquanto ninguém começa, todos veem o formulário com os padrões; o combinado é o admin do dia preencher e começar.
 
 ### 4.2 Tela "Como funciona" (antes da primeira Daily)
 - Aparece para todos no começo da sprint, dentro do painel da primeira Daily (*escolha do assistente*: um passo a menos). Texto curto no tom do jogo, com as regras escolhidas pelo admin. Ex.: "Sprint de 5 dailies. Todo dia começa na Daily: o time recebe 3 tarefas em grupo (quadro de missões) e cada um recebe 2 tarefas individuais secretas. Tarefa em grupo cumprida: +10 de Moral; individual: +3. Não cumpriu: perde. No fim da sprint, ranking e prêmios."
@@ -81,13 +81,15 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 | Tipo | Conta quando | Quantidade sorteada |
 |---|---|---|
 | 📊 Entregar dashboards | a pessoa colhe um dashboard | 1 a 3 |
-| 💎 Acertar na Mina | a pessoa acerta o defeito na Estação de Limpeza | 1 a 3 |
+| 💎 Acertar na Mina | a pessoa acerta o defeito na Estação de Limpeza | 1 a 2 (*escolha do assistente*: a estação atende uma pessoa por vez) |
 | 💻 Entregar um app | a pessoa acerta o prompt no Laboratório | 1 (máximo do dia) |
 
   Ex.: "Acertar 3 na Mina" e "Entregar 1 dashboard" (2 tarefas).
 - **Só a própria pessoa vê as suas** (no HUD e na Daily). (*escolha do assistente*: o servidor manda a lista de cada um só no snapshot dessa pessoa não é possível com o snapshot único de hoje; a tela mostra só as próprias, como as dicas do Pântano. Entre colegas, aceitável.)
-- Quem entra no meio do dia recebe as suas na hora em que entra.
-- Moral (valem menos que as em grupo, decisão do usuário): cada tarefa individual concluída **+3** na hora (`MORAL_TASK_DONE`); cada uma não concluída no fim do dia **−2** (`MORAL_TASK_FAILED`). Concluir dá um toast "✅ Tarefa individual concluída".
+- Quem entra no meio do dia recebe as suas na hora em que entra; quem cai e volta no mesmo dia mantém as suas (e o progresso).
+- "Entregar um app": desistir no Laboratório (6 envios errados) conta como tarefa não cumprida; é falha de habilidade, não tarefa impossível (*escolha do assistente*).
+- Moral (valem menos que as em grupo, decisão do usuário): cada tarefa individual concluída **+3** na hora (`MORAL_TASK_DONE`); cada uma não concluída no fim do dia **−2** (`MORAL_TASK_FAILED`), **só para quem está conectado no fim do dia** (*escolha do assistente*: quem caiu não pune o time). Concluir dá um toast "✅ Tarefa individual concluída".
+- **Pontos para o ranking** (*escolha do assistente*: são tarefas individuais e o jogo termina com o ranking de pessoas): cada tarefa individual concluída também dá **+5 ⭐** à própria pessoa (`PTS_TASK_DONE`).
 - Prêmio provisório: "Entrega Tudo Sozinho(a)" (mais tarefas individuais concluídas na sprint, estatística `tasksDone`).
 
 ### 4.6 Sprint e dias
@@ -122,7 +124,8 @@ Por quê: dia de descompressão do time (5 pessoas, sessão marcada). Sátira so
 | `DAILY_MS` | 30000 (Daily da manhã) |
 | `MORAL_TASK_DONE` | +3 |
 | `MORAL_TASK_FAILED` | −2 |
-| `TASK_AMOUNT_MAX` | 3 (dashboards e Mina) |
+| `PTS_TASK_DONE` | +5 ⭐ |
+| quantidades | dashboards 1–3, Mina 1–2, app 1 |
 
 ## 6. O que fica com quem constrói
 - Visual exato da barra inferior e do canto superior direito.
