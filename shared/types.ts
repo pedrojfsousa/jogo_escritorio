@@ -42,7 +42,11 @@ export interface PlayerPublic {
   hints: string[];
   /** Desafio do Laboratório do próprio jogador (os outros clientes não exibem). */
   lab: LabPublic | null;
+  /** Tarefas individuais do dia (só o dono exibe). */
+  tasks: IndividualTask[];
 }
+export type TaskType = 'harvest' | 'clean' | 'vibe';
+export interface IndividualTask { type: TaskType; target: number; progress: number; done: boolean }
 export type PlotState = 'empty' | 'growing' | 'ready' | 'withered';
 export interface Plot {
   id: number; x: number; y: number; state: PlotState; growthMs: number; wetMs: number; dryMs: number;
@@ -57,7 +61,11 @@ export interface Mission {
   target: number; progress: number; deadlineMin: number; status: 'active' | 'done' | 'failed'; mudancinha: boolean;
 }
 /** Resumo do dia anterior, mostrado na Daily seguinte. */
-export interface DailySummary { day: number; done: number; failed: number; harvests: number; headline: string }
+export interface DailySummary {
+  day: number; done: number; failed: number; harvests: number; headline: string;
+  /** Tarefas individuais de ontem, por pessoa. */
+  tasks: Record<string, { done: number; total: number }>;
+}
 export interface Award { playerId: string; playerName: string; title: string; description: string }
 export interface PodiumEntry { playerId: string; playerName: string; avatar: number; points: number }
 export interface CeremonyResult { entregas: number; moral: number; awards: Award[]; podium: PodiumEntry[] }

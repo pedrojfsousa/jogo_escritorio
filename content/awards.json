@@ -119,6 +119,12 @@
       "title": "Abriu Chamado pra IA",
       "description": "Fez a IA desistir e pedir ajuda para a TI.",
       "stat": "chamados"
+    },
+    {
+      "id": "entrega-tudo-sozinho",
+      "title": "Entrega Tudo Sozinho(a)",
+      "description": "Cumpriu tantas tarefas individuais que o time começou a perguntar se ainda precisava de reunião.",
+      "stat": "tasksDone"
     }
   ],
   "fallback": [

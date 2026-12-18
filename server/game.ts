@@ -2,13 +2,14 @@ import {
   LAB_ALL_REVEALED_PTS, LAB_PTS_BY_TRY, LAB_RACE_COST, LAB_SEND_COST,
   INTERVIEW_GOAL, INTERVIEW_TIME_MS, MORAL_PROCESS_DONE, PROCESS_HEADLINE, PTS_DISCARD_FAKE, PTS_INTERVIEW, PTS_PROCESS_PER_POSTIT, TOKENS_INTERVIEW,
   MORAL_DUBIOUS_HARVEST, PTS_BOOST_HARVEST, PTS_CLEAN_OK, PTS_DUBIOUS_WATER, PTS_MINE,
-  EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_WITHERED, TILE,
+  EMOTE_MORAL_CAP_PER_DAY, EMOTES, PTS_CLEAR, PTS_HARVEST, PTS_WATER_OTHER, TOKEN_ACTION_COST, MAP_H, MAP_W, MORAL_EMOTE, MORAL_MISSION_FAILED, MORAL_TASK_DONE, PTS_TASK_DONE, MORAL_WITHERED, TILE,
 } from '../shared/constants';
 import type { InteractPayload, JoinPayload, MovePayload } from '../shared/protocol';
-import type { SprintRules, BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, LabAction, LabBox, Snapshot } from '../shared/types';
+import type { TaskType, SprintRules, BoardAction, CleanCase, CleanResult, HostAction, InterviewEnd, InterviewStart, LabAction, LabBox, Snapshot } from '../shared/types';
 import { computeAwards } from './awards';
 import { advanceClock, endDailyNow, minuteOfDay, resetToLobby, skipDay, startSession, type ClockHooks } from './clock';
 import { sanitizeRules } from './rules';
+import { dealAllTasks, dealTasks, progressTask, settleTasks } from './tasks';
 import type { Content } from './content';
 import { interactPlot, tickFarm } from './farm';
 import { answerClean, cancelClean, mineBlock, startClean, tickMine } from './mine';
@@ -79,6 +80,7 @@ export class Game {
       this.cancelCleaning();
       this.cancelInterviewing();
       for (const id of endLabDay(s)) { this.emit.labRaceEnd(id); this.emit.toast(id, LAB_DRAFT); }
+      const tasks = settleTasks(s);
       const headlines = this.content.headlines;
       s.daily = {
         day: s.day,
@@ -86,6 +88,7 @@ export class Game {
         failed: s.missions.filter((m) => m.status === 'failed').length,
         harvests: s.harvestsToday,
         headline: s.process?.mapped ? PROCESS_HEADLINE : headlines[Math.floor(this.rng() * headlines.length)],
+        tasks,
       };
     },
     onDailyStart: (s) => this.beginDay(s),
@@ -114,6 +117,7 @@ export class Game {
     planSummons(s, this.rng);
     dealProcess(s, this.content.processes, this.rng);
     beginLabDay(s);
+    dealAllTasks(s, this.rng);
     seatAll(s);
   }
 
@@ -125,6 +129,18 @@ export class Game {
       this.emit.banner('🔁 Só uma mudancinha…', t?.mudancinhaText ?? 'O diretor pediu só uma mudancinha.');
     }
   };
+
+  /** Ação que conta para a tarefa individual do tipo. */
+  private taskStep(playerId: string, type: TaskType): void {
+    const t = progressTask(this.state, playerId, type);
+    const p = this.state.players.get(playerId);
+    if (!t || !p) return;
+    addMoral(this.state, MORAL_TASK_DONE);
+    this.award(playerId, PTS_TASK_DONE);
+    p.stats.tasksDone++;
+    const what = type === 'harvest' ? `Entregar ${t.target} dashboard(s)` : type === 'clean' ? `Acertar ${t.target} na Mina` : 'Entregar um app';
+    this.emit.toast(playerId, `✅ Tarefa individual concluída: ${what} (+${PTS_TASK_DONE} ⭐)`);
+  }
 
   private award(playerId: string, delta: number): void {
     addPoints(this.state, playerId, delta, (p, max) => this.emit.toast(p.id, `🚀 Upgrade de plano! Agora você tem ${max} tokens`));
@@ -154,6 +170,7 @@ export class Game {
     if (r.ok && r.replaced) this.leaveLab(r.playerId);
     const me = r.ok ? this.state.players.get(r.playerId) : undefined;
     if (me && this.state.phase === 'daily' && !me.frozen) sit(this.state, me);
+    if (me && (this.state.phase === 'daily' || this.state.phase === 'day')) dealTasks(this.state, me.id, this.rng);
     return r;
   }
 
@@ -229,6 +246,7 @@ export class Game {
       this.award(p.id, pts);
       this.emit.toast(null, `🚀 ${p.name} entregou um app vibecodado!`);
       this.emit.toast(p.id, `Deploy feito! +${pts} ⭐`);
+      this.taskStep(p.id, 'vibe');
     }
   }
 
@@ -260,7 +278,7 @@ export class Game {
     const r = answerClean(s, p.id, choice, this.content.defects);
     if (!r) return;
     this.emit.cleanResult(p.id, r);
-    if (r.ok) { this.award(p.id, PTS_CLEAN_OK); onClean(s); }
+    if (r.ok) { this.award(p.id, PTS_CLEAN_OK); onClean(s); this.taskStep(p.id, 'clean'); }
   }
 
   disconnect(socketId: string): void {
@@ -350,7 +368,7 @@ export class Game {
     }
     const expect = typeof i.expect === 'string' ? i.expect : undefined;
     const r = interactPlot(s, p.id, i.id, this.rng, this.content.dashboards, expect);
-    if (r.harvested) onHarvest(s);
+    if (r.harvested) { onHarvest(s); this.taskStep(p.id, 'harvest'); }
     this.emit.toast(p.id, r.message);
     if (!r.ok) return;
     spendTokens(p, TOKEN_ACTION_COST);
@@ -473,6 +491,7 @@ export class Game {
         hand: handOf(s, p.id),
         hints: hintsOf(s, p.id),
         lab: labPublic(s, p.id),
+        tasks: (s.tasks.get(p.id) ?? []).map((t) => ({ ...t })),
       })),
       plots: s.plots.map((pl) => ({ ...pl })),
       missions: s.missions.map((m) => ({ ...m })),

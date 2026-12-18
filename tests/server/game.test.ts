@@ -6,6 +6,7 @@ import { MAP, isInside } from '../../shared/map';
 import type { CleanCase, CleanResult, InterviewEnd, InterviewStart, LabBox } from '../../shared/types';
 import { LAB_ALL_REVEALED_PTS, LAB_BOX_GAP_MS, LAB_RACE_COST, LAB_RACE_MS, LAB_SEND_COST } from '../../shared/constants';
 import { ALIGN_TAP_LIFT, INTERVIEW_GOAL, INTERVIEW_GRACE_MS, INTERVIEW_MIN_MS, INTERVIEW_TIME_MS } from '../../shared/constants';
+import { MORAL_TASK_DONE, MORAL_TASK_FAILED, PTS_TASK_DONE } from '../../shared/constants';
 import { CLEAN_TIME_MS, MORAL_DUBIOUS_HARVEST, POSTIT_HOLD_OFFLINE_MS, PROCESS_HEADLINE, TOKENS_BASE } from '../../shared/constants';
 
 const content = loadContent();
@@ -237,6 +238,62 @@ describe('Daily no Game', () => {
     expect(s.daily!.day).toBe(1);
     g.host('A', 'skip-day');
     expect(g.snapshot().daily).toBeNull();
+  });
+});
+
+describe('tarefas individuais no Game', () => {
+  const me = (name: string) => [...g.state.players.values()].find((p) => p.name === name)!;
+  const harvestOne = (name: string) => {
+    const pl = g.state.plots[0];
+    pl.state = 'ready';
+    g.move(name, { x: pl.x, y: pl.y + 20, dir: 'up', moving: false });
+    g.interact(name, { kind: 'plot', id: 0 });
+  };
+  it('a Daily do dia 1 já tem as tarefas de cada um no snapshot', () => {
+    join('A'); join('B');
+    g.start('A', { groupAreas: ['plantacao'], individualTasks: 2, days: 5, dayMinutes: 10 });
+    for (const p of g.snapshot().players) expect(p.tasks).toHaveLength(2);
+  });
+  it('colher conclui tarefa de dashboard: +3 Moral, +5 ⭐, toast e stats', () => {
+    join('A');
+    begin();
+    g.state.tasks.set(me('A').id, [{ type: 'harvest', target: 1, progress: 0, done: false }]);
+    const moral = g.state.moral; const pts = me('A').points;
+    harvestOne('A');
+    expect(g.state.tasks.get(me('A').id)![0].done).toBe(true);
+    expect(g.state.moral).toBe(moral + MORAL_TASK_DONE);
+    expect(me('A').points - pts).toBeGreaterThanOrEqual(PTS_TASK_DONE + 10);
+    expect(me('A').stats.tasksDone).toBe(1);
+    expect(emit.toast).toHaveBeenCalledWith(me('A').id, expect.stringContaining('Tarefa individual concluída'));
+  });
+  it('quem entra no meio do dia recebe tarefas; quem cai e volta mantém', () => {
+    join('A');
+    begin();
+    join('B');
+    const b = me('B');
+    expect(g.state.tasks.get(b.id)).toHaveLength(2);
+    g.state.tasks.get(b.id)![0].progress = 1;
+    const before = JSON.stringify(g.state.tasks.get(b.id));
+    g.disconnect('B');
+    join('B');
+    expect(JSON.stringify(g.state.tasks.get(me('B').id))).toBe(before);
+  });
+  it('fim do dia: resumo na daily seguinte com done/total; skip-day duas vezes não cobra duas vezes', () => {
+    join('A');
+    begin();
+    g.state.missions = [];
+    g.state.tasks.set(me('A').id, [
+      { type: 'harvest', target: 1, progress: 1, done: true },
+      { type: 'clean', target: 1, progress: 0, done: false },
+    ]);
+    const moral = g.state.moral;
+    g.host('A', 'skip-day');
+    expect(g.snapshot().daily!.tasks).toEqual({ [me('A').id]: { done: 1, total: 2 } });
+    expect(g.state.moral).toBe(moral + MORAL_TASK_FAILED);
+    const after = g.state.moral;
+    g.host('A', 'skip-day');
+    expect(g.state.moral).toBe(after);
+    expect(g.state.tasks.get(me('A').id)).toHaveLength(2);
   });
 });
 
