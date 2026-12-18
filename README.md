@@ -19,6 +19,15 @@ Para testar mais rápido, acelere o tempo do jogo (60 = a sessão inteira em ~1 
 DEBUG_SPEED=60 npm run dev
 ```
 
+## Daily e regras da sprint
+
+- ⚙️ No lobby, em **Regras da sprint**, quem vai começar escolhe: quais áreas viram tarefas do time (📊 Plantação, 💎 Mina, 💻 Laboratório, 📝 Pântano, 🧩 Reunião), quantas tarefas individuais cada pessoa recebe por dia (0 a 3), quantas dailies tem a sprint (1 a 10) e quanto dura um dia (3 a 20 min). Padrão: as 5 áreas, 2 tarefas, 5 dailies, 10 min.
+- ☕ Todo dia começa na **Daily**, com o time sentado na Sala de Reunião: na primeira, o "Como funciona"; nas outras, o resumo de ontem. O expediente começa quando todos clicam **Bora!** (ou em 30 s).
+- 👥 **Tarefas do time**: uma por área marcada. Cumprida: +10 de Moral e +1 entrega. Perdida: −10. No Pântano é mapear o processo do dia; na Reunião, sair alinhado da reunião de alinhamento.
+- 🤫 **Tarefas individuais**: sorteadas para cada pessoa (entregar dashboards, acertar na Mina, entregar um app) e só ela vê, acima da barra de baixo. Cumprida: +3 de Moral e +5 ⭐. Esquecida no fim do dia: −2 de Moral.
+- 📣 **Palestra do Diretor**: todo mundo a tempo dá +3 de Moral; cada atrasado tira 2.
+- 🏆 Depois do último dia, a cerimônia com o pódio e os prêmios.
+
 ## Mina de Dados
 
 - ⛏️ **Minerar**: segure E num bloco da Mina (5 tokens, +1 ⭐) para ganhar um arquivo bruto 📄. A mochila leva até 3 arquivos.
@@ -41,6 +50,7 @@ DEBUG_SPEED=60 npm run dev
 - 15 s para chegar, como na convocação: quem chega a tempo ganha uma peça; quem atrasa perde pontos e fica de fora.
 - 🧩 Cada peça cai sozinha; cada E a faz subir (não gasta tokens). Com todas as peças nas suas faixas, a barra enche; uma fora, ela para.
 - ✅ Barra cheia (4 s somados) em até 30 s: +10 ⭐ para cada peça, +8 de Moral, +1 entrega e o desenho se forma. ❌ Acabou o tempo: −5 de Moral e "nova reunião marcada".
+- Quando a Reunião é tarefa do time, a Moral e a entrega vêm da tarefa (+10 / −10) em vez do +8 / −5.
 
 ## Laboratório de Vibecoding
 

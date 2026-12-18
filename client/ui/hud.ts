@@ -1,68 +1,85 @@
-import { BAG_DATA_MAX, TOKEN_RECHARGE_PER_S, WEEKDAYS } from '../../shared/constants';
-import type { ProcessPublic, Snapshot } from '../../shared/types';
+import { BAG_DATA_MAX, TOKEN_RECHARGE_PER_S } from '../../shared/constants';
+import type { Snapshot } from '../../shared/types';
+import { taskLabel, weekday } from '../daily/text';
 import { myId, onSnapshot, socket } from '../net';
 import { ICON_LEGEND } from '../tutorial/logic';
-import { el, esc, hhmm, uiRoot } from './dom';
+import { el, esc, hhmm, rightCol, uiRoot } from './dom';
 
 const tip = (icon: string) => esc(ICON_LEGEND.find((i) => i.icon === icon)?.desc ?? '');
 
-let hud: HTMLDivElement;
+let status: HTMLDivElement;
+let bar: HTMLDivElement;
+let myTasks: HTMLDivElement;
 let toasts: HTMLDivElement;
 let prompt: HTMLDivElement;
 let lockBox: HTMLDivElement;
 
 export function initHud(): void {
-  if (hud) return;
-  hud = el('div', 'panel hud');
+  if (status) return;
+  status = el('div', 'panel hud-status');
+  bar = el('div', 'panel invbar');
+  myTasks = el('div', 'panel mytasks');
   toasts = el('div', 'toasts');
   prompt = el('div', 'prompt');
   prompt.hidden = true;
   lockBox = el('div', 'lock-box');
   lockBox.hidden = true;
-  uiRoot().append(hud, toasts, prompt, lockBox);
+  rightCol().prepend(status);
+  uiRoot().append(myTasks, bar, toasts, prompt, lockBox);
   onSnapshot(render);
   onSnapshot(renderLock);
   socket.on('toast', (m) => toast(m.text));
 }
 
+const slot = (icon: string, value: string, title: string, cls = '') =>
+  `<div class="slot ${cls}" title="${title}"><span class="slot-icon">${icon}</span><span class="slot-val">${value}</span></div>`;
+
+const FILE_ICON: Record<string, string> = { raw: '📄', clean: '💎', dubious: '⚠️' };
+
 function render(s: Snapshot): void {
   const me = s.players.find((p) => p.id === myId());
-  const when = s.phase === 'lobby'
-    ? '☕ Lobby: esperando o time'
-    : s.phase === 'ceremony'
-      ? '🏆 Fim da sprint'
-      : `📅 Dia ${s.day} · ${WEEKDAYS[s.day - 1] ?? ''} &nbsp; 🕘 ${s.phase === 'daily' ? '18:00' : hhmm(s.minuteOfDay)}`;
-  const inv = me?.inventory ?? [];
+  const playing = s.phase !== 'lobby';
+  status.hidden = !playing;
+  bar.hidden = !playing || !me;
+  const tasks = me?.tasks ?? [];
+  myTasks.hidden = s.phase !== 'day' || tasks.length === 0; // na Daily as tarefas já estão no painel
+  if (!playing) return;
+  const when = s.phase === 'ceremony'
+    ? '🏆 Fim da sprint'
+    : `📅 Dia ${s.day} · ${weekday(s.day)} &nbsp; 🕘 ${hhmm(s.minuteOfDay)}${s.phase === 'daily' ? ' ☕ Daily' : ''}`;
   const moralColor = s.moral >= 60 ? 'var(--good)' : s.moral >= 30 ? 'var(--accent)' : 'var(--bad)';
-  hud.innerHTML = `
+  const pr = s.process && s.phase === 'day' ? s.process : null;
+  const statusHtml = `
     <div class="hud-when">${when}</div>
+    <div class="hud-row" title="${tip('💪')}">💪 Moral <span class="bar"><span style="width:${s.moral}%;background:${moralColor}"></span></span> ${s.moral}</div>
     <div class="hud-row" title="${tip('📦')}">📦 Entregas: <b>${s.entregas}</b></div>
-    <div class="hud-row" title="${tip('💪')}">💪 Moral
-      <span class="bar"><span style="width:${s.moral}%;background:${moralColor}"></span></span> ${s.moral}</div>
-    <div class="hud-row" title="${tip('📊')}${inv.length ? `\n\n${esc(inv.map((i) => i.name).join('\n'))}` : ''}">📊 ${inv.length} dashboard${inv.length === 1 ? '' : 's'}</div>
-    ${me ? bagRow(me.bag) : ''}
-    ${me && s.process && s.phase === 'day' ? processRows(s.process, me.hand.length, me.hints.length) : ''}
-    ${me && s.phase !== 'lobby' ? tokenRows(me.points, me.tokens, me.tokensMax, me.locked) : ''}
+    ${pr ? `<div class="hud-row" title="${tip('🗂️')}">🗂️ ${esc(pr.name)}: ${pr.mapped ? '✅ mapeado' : `${pr.slots.filter((x) => x).length}/${pr.slots.length} no quadro`}</div>` : ''}
     ${s.paused ? '<div class="paused">⏸ Pausado pelo host</div>' : ''}`;
-}
-
-function bagRow(bag: { kind: string; name: string }[]): string {
-  const n = (k: string) => bag.filter((f) => f.kind === k).length;
-  return `<div class="hud-row" title="${tip('🎒')} 📄 bruto · 💎 limpo · ⚠️ duvidoso${bag.length ? `\n\n${esc(bag.map((f) => f.name).join('\n'))}` : ''}">🎒 📄 ${n('raw')} · 💎 ${n('clean')} · ⚠️ ${n('dubious')} (${bag.length}/${BAG_DATA_MAX})</div>`;
-}
-
-function processRows(pr: ProcessPublic, hand: number, hints: number): string {
-  const placed = pr.slots.filter((x) => x).length;
-  return `<div class="hud-row" title="${tip('🗂️')}">🗂️ ${esc(pr.name)}: ${pr.mapped ? '✅ mapeado' : `${placed}/${pr.slots.length} no quadro`}</div>
-    <div class="hud-row" title="${tip('📝')}">📝 ${hand} post-it${hand === 1 ? '' : 's'}</div>
-    <div class="hud-row" title="${tip('🔎')}">🔎 ${hints} dica${hints === 1 ? '' : 's'}</div>`;
-}
-
-function tokenRows(points: number, tokens: number, max: number, locked: boolean): string {
-  const frac = max > 0 ? tokens / max : 0;
-  const color = locked || frac < 0.2 ? 'var(--bad)' : 'var(--sky)';
-  return `<div class="hud-row" title="${tip('⭐')}">⭐ <b>${points}</b> pontos</div>
-    <div class="hud-row" title="${tip('🪙')}">🪙 Tokens <span class="bar"><span style="width:${Math.round(frac * 100)}%;background:${color}"></span></span> ${tokens}/${max}</div>`;
+  if (status.innerHTML !== statusHtml) status.innerHTML = statusHtml;
+  if (me) {
+    const inv = me.inventory;
+    const bag = Array.from({ length: BAG_DATA_MAX }, (_, i) => me.bag[i]);
+    const frac = me.tokensMax > 0 ? me.tokens / me.tokensMax : 0;
+    const tokColor = me.locked || frac < 0.2 ? 'var(--bad)' : 'var(--sky)';
+    const html = [
+      slot('📊', String(inv.length), `${tip('📊')}${inv.length ? `\n\n${esc(inv.map((i) => i.name).join('\n'))}` : ''}`),
+      '<div class="slot-gap"></div>',
+      ...bag.map((f) => (f
+        ? slot(FILE_ICON[f.kind] ?? '📄', '', `${tip('🎒')}\n\n${esc(f.name)}`, 'bag')
+        : slot('', '', `${tip('🎒')} (espaço vazio)`, 'bag empty'))),
+      '<div class="slot-gap"></div>',
+      slot('📝', String(me.hand.length), tip('📝')),
+      slot('🔎', String(me.hints.length), tip('🔎')),
+      slot('⭐', String(me.points), tip('⭐'), 'wide'),
+      `<div class="slot-tokens" title="${tip('🪙')}">🪙 <span class="bar"><span style="width:${Math.round(frac * 100)}%;background:${tokColor}"></span></span> ${me.tokens}/${me.tokensMax}</div>`,
+    ].join('');
+    if (bar.innerHTML !== html) bar.innerHTML = html;
+  }
+  if (!myTasks.hidden) {
+    const html = `<div class="mytasks-title" title="Só você vê as suas tarefas.">🤫 Suas tarefas de hoje</div>${tasks
+      .map((x) => `<div class="mytask ${x.done ? 'done' : ''}">${x.done ? '✅' : '⬜'} ${esc(taskLabel(x))}</div>`).join('')}`;
+    if (myTasks.innerHTML !== html) myTasks.innerHTML = html;
+  }
 }
 
 function renderLock(s: Snapshot): void {

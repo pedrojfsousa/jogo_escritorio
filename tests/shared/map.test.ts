@@ -85,3 +85,10 @@ it('3 terminais dentro do Laboratório, sem colidir', () => {
     expect(collides(p.x, p.y + TILE, 12)).toBe(false);
   }
 });
+
+it('zona design se chama Data lake em obras (até o final do ano fica pronto) e continua fechada com placa', () => {
+  const z = MAP.zones.find((z) => z.id === 'design')!;
+  expect(z.name).toBe('Data lake em obras (até o final do ano fica pronto)');
+  expect(z.open).toBe(false);
+  expect(z.sign).toBeDefined();
+});

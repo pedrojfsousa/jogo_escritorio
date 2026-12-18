@@ -8,7 +8,9 @@ export function initRanking(): void {
   if (panel) return;
   panel = el('div', 'panel ranking');
   panel.hidden = true;
-  rightCol().prepend(panel);
+  // logo abaixo do quadro de status (dia, Moral, entregas)
+  const st = rightCol().querySelector('.hud-status');
+  if (st) st.after(panel); else rightCol().prepend(panel);
   onSnapshot(render);
 }
 

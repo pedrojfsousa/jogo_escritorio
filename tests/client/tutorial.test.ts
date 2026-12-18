@@ -80,8 +80,8 @@ describe('textos', () => {
     expect(dueTutorials(snap(), center('vibecoding'), ME, ALL_BUT('laboratorio'))).toEqual(['laboratorio']);
     expect(dueTutorials(snap(), FAR, ME, ALL_BUT('laboratorio'))).toEqual([]);
   });
-  it('missionHowTo cobre os 4 tipos e tipo desconhecido não quebra', () => {
-    for (const t of ['harvest', 'clean', 'clean-harvest', 'vibe']) {
+  it('missionHowTo cobre os 6 tipos e tipo desconhecido não quebra', () => {
+    for (const t of ['harvest', 'clean', 'clean-harvest', 'vibe', 'process', 'align']) {
       const h = missionHowTo(t);
       expect(h.howTo.length).toBeGreaterThan(0);
       expect(h.unit.length).toBeGreaterThan(0);

@@ -30,6 +30,8 @@ const HOWTO: Record<string, { howTo: string; unit: string }> = {
   harvest: { howTo: 'Plante, regue e colha na Plantação (segure E nos canteiros)', unit: 'dashboards colhidos' },
   clean: { howTo: 'Minere na Mina e acerte o defeito na Estação de Limpeza', unit: 'dados limpos' },
   'clean-harvest': { howTo: 'Regue um canteiro com dados limpos 💎 e colha', unit: 'dashboards com dados limpos' },
+  process: { howTo: 'No Pântano, entreviste os personagens, junte os post-its e monte o fluxo no Quadro', unit: 'processo mapeado' },
+  align: { howTo: 'Quando chamarem a Reunião de Alinhamento, corram para a sala e segurem as peças na faixa', unit: 'reunião alinhada' },
   vibe: { howTo: 'No Laboratório, corra num terminal para revelar as frases e monte o prompt certo (1 por pessoa por dia)', unit: 'apps entregues' },
 };
 

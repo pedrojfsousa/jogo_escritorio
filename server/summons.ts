@@ -46,9 +46,12 @@ function seat(i: number): { x: number; y: number } {
   return { x: r.x + TILE * (1 + (i % cols)), y: r.y + TILE * (1 + Math.floor(i / cols) % 3) };
 }
 
+/** Senta na primeira cadeira livre (quem já está sentado mantém a sua). */
 export function sit(s: ServerState, p: ServerPlayer): void {
-  const others = [...s.players.values()].filter((o) => o !== p && o.frozen).length;
-  Object.assign(p, seat(others), { frozen: true, freeWalk: false, moving: false, dir: 'up' });
+  const taken = [...s.players.values()].filter((o) => o !== p && o.frozen).map((o) => `${o.x},${o.y}`);
+  let i = 0;
+  while (taken.includes(`${seat(i).x},${seat(i).y}`)) i++;
+  Object.assign(p, seat(i), { frozen: true, freeWalk: false, moving: false, dir: 'up' });
 }
 
 /** Daily: todos os conectados sentados na sala de reunião. */

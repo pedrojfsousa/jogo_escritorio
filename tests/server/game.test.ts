@@ -212,6 +212,15 @@ describe('Daily no Game', () => {
     expect(b.frozen).toBe(true);
     expect(isInside(MAP.meetingRoom, b.x, b.y)).toBe(true);
   });
+  it('quem recarrega na daily volta a sentar sem ocupar a cadeira de outro', () => {
+    join('A'); join('B'); join('C');
+    g.start('A');
+    g.disconnect('A'); g.disconnect('B');
+    join('A'); join('B');
+    const spots = [...g.state.players.values()].map((p) => `${p.x},${p.y}`);
+    expect(new Set(spots).size).toBe(3);
+    for (const p of g.state.players.values()) expect(p.frozen).toBe(true);
+  });
   it('dailyReady fora da daily é ignorado', () => {
     join('A');
     begin();
