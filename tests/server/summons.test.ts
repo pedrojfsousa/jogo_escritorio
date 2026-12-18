@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createInitialState, type ServerPlayer, type ServerState } from '../../server/state';
 import { disconnectPlayer, joinPlayer } from '../../server/room';
 import { startSession } from '../../server/clock';
-import { alignTap, cancelSummon, lectureTap, planSummons, tickSummons, type SummonEmit } from '../../server/summons';
+import { alignTap, cancelSummon, lectureTap, negotiateTap, onRejoin, planSummons, startChange, tickSummons, type SummonEmit } from '../../server/summons';
 import { addPoints } from '../../server/scoring';
 import { walkCost } from '../../server/tokens';
 import type { EventTemplate } from '../../server/content';
@@ -10,9 +10,10 @@ import {
   DAY_REAL_MS, LECTURE_CUT_MS, LECTURE_MIN_MS, LECTURE_MS, PTS_SUMMON_ARRIVE, PTS_SUMMON_FIRST, SUMMON_CALL_MS,
   SUMMON_MIN_GAP_MIN, SUMMON_WINDOW_MIN, ALIGN_CENTER_MAX, ALIGN_CENTER_MIN, ALIGN_FALL_PER_S, ALIGN_GAP_MIN, ALIGN_HOLD_MS,
   ALIGN_SHOW_MS, ALIGN_START_Y, ALIGN_TAP_LIFT, ALIGN_TIME_MS, LECTURE_MAX_TAPS_PER_S, MORAL_ALIGN, MORAL_ALIGN_FAIL, PTS_ALIGN,
-  MORAL_LECTURE_LATE, MORAL_LECTURE_ON_TIME, MORAL_MISSION_FAILED,
+  MORAL_LECTURE_LATE, MORAL_LECTURE_ON_TIME, MORAL_MISSION_FAILED, NEGOTIATE_MS, NEGOTIATE_TAPS_FULL, NEGOTIATE_TAPS_HALF, PTS_CHANGE_ARRIVE,
 } from '../../shared/constants';
 import { MAP, isInside } from '../../shared/map';
+import type { Mission } from '../../shared/types';
 
 const T: EventTemplate[] = [{ kind: 'email-meeting', title: 'Reunião', callTexts: ['Vem!'], texts: ['a', 'b', 'c', 'd'] }];
 const A = { callTexts: ['Entra nesse link!'], doneTexts: ['Ficou alinhado.'] };
@@ -493,5 +494,141 @@ describe('Moral da palestra e alinhamento como tarefa', () => {
     tick(SUMMON_CALL_MS);
     expect(s.summon).toBeNull();
     expect(s.missions[0].status).toBe('failed');
+  });
+});
+
+describe('mudancinha: convocação de negociação na Diretoria', () => {
+  const dir = MAP.directorRoom;
+  const inDir = (p: ServerPlayer) => Object.assign(p, { x: dir.x + dir.w / 2, y: dir.y + dir.h / 2 });
+  const demand = (type: 'harvest' | 'vibe' = 'harvest', target = 2) => ({
+    id: '1-x', templateId: 'x', type, title: 'Dashboard pra ontem', description: '', target, progress: target,
+    deadlineMin: 1080, status: 'active' as Mission['status'], mudancinha: false, negotiating: true,
+  });
+  const open = (n = 2, m = demand()) => {
+    const ps = players(n);
+    s.missions = [m];
+    startChange(s, m, 'O cliente quer em pizza 3D.', emit);
+    return { ps, m };
+  };
+  /** n toques de um jogador, respeitando o limite por segundo (avança 1 s a cada 12). */
+  const taps = (p: ServerPlayer, n: number) => {
+    for (let i = 0; i < n; i++) { if (i % LECTURE_MAX_TAPS_PER_S === 0) s.activeMs += 1000; negotiateTap(s, p.id); }
+  };
+  const toNegotiate = (ps: ServerPlayer[]) => { ps.forEach(inDir); tick(0); expect(s.summon?.phase).toBe('negotiate'); };
+
+  it('chama todos os conectados para a Sala da Diretoria', () => {
+    const { ps } = open(3);
+    expect(s.summon).toMatchObject({ kind: 'change', phase: 'calling' });
+    expect(s.summon!.calledIds.sort()).toEqual(ps.map((p) => p.id).sort());
+    expect(s.summon!.negotiation).toMatchObject({ extra: 2, meter: 0, missionTitle: 'Dashboard pra ontem' });
+    expect(emit.banner).toHaveBeenCalledTimes(1);
+  });
+  it('chegar à Diretoria dá 5 ⭐ e senta na sala certa', () => {
+    const { ps } = open(2);
+    inDir(ps[0]);
+    tick(0);
+    expect(emit.points).toHaveBeenCalledWith(ps[0].id, PTS_CHANGE_ARRIVE);
+    expect(isInside(MAP.directorRoom, ps[0].x, ps[0].y)).toBe(true);
+    expect(ps[0].frozen).toBe(true);
+  });
+  it('quem não chegou fica de fora sem penalidade e volta a andar livre', () => {
+    const { ps } = open(2);
+    inDir(ps[0]); away(ps[1]);
+    tick(SUMMON_CALL_MS);
+    expect(s.summon!.phase).toBe('negotiate');
+    expect(s.summon!.calledIds).toEqual([ps[0].id]);
+    expect(ps[1]).toMatchObject({ frozen: false, freeWalk: false });
+    expect(emit.points.mock.calls.every(([, d]) => d > 0)).toBe(true);
+  });
+  it('medidor cheio cancela a mudança', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    expect(s.summon!.negotiation).toMatchObject({ full: 2 * NEGOTIATE_TAPS_FULL, half: 2 * NEGOTIATE_TAPS_HALF });
+    ps.forEach((p) => taps(p, NEGOTIATE_TAPS_FULL));
+    tick(0);
+    expect(m).toMatchObject({ target: 2, mudancinha: true, negotiating: false, status: 'active' });
+    expect(s.summon).toBeNull();
+  });
+  it('pela metade reduz o extra para a metade', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    ps.forEach((p) => taps(p, NEGOTIATE_TAPS_HALF));
+    tick(NEGOTIATE_MS);
+    expect(m).toMatchObject({ target: 3, mudancinha: true, negotiating: false });
+    expect(s.summon).toBeNull();
+  });
+  it('sem negociar o extra vem cheio', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    tick(NEGOTIATE_MS);
+    expect(m).toMatchObject({ target: 4, mudancinha: true, negotiating: false });
+  });
+  it('ninguém chegou: extra cheio e a convocação encerra', () => {
+    const { ps, m } = open(2);
+    ps.forEach(away);
+    tick(SUMMON_CALL_MS);
+    expect(m.target).toBe(4);
+    expect(s.summon).toBeNull();
+    expect(emit.banner).toHaveBeenLastCalledWith(expect.any(String), expect.stringMatching(/Ninguém/));
+  });
+  it('demanda do Laboratório: extra cheio é +1 e reduzido é 0', () => {
+    const a = open(2, demand('vibe', 1));
+    toNegotiate(a.ps);
+    tick(NEGOTIATE_MS);
+    expect(a.m.target).toBe(2);
+    s = createInitialState(); startSession(s);
+    const b = open(2, demand('vibe', 1));
+    toNegotiate(b.ps);
+    b.ps.forEach((p) => taps(p, NEGOTIATE_TAPS_HALF));
+    tick(NEGOTIATE_MS);
+    expect(b.m.target).toBe(1);
+  });
+  it('o prazo vencer durante a negociação mantém a demanda falhada', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    m.status = 'failed';
+    tick(NEGOTIATE_MS);
+    expect(m).toMatchObject({ status: 'failed', target: 2 });
+    expect(s.summon).toBeNull();
+  });
+  it('todos caem durante a janela: resolve e libera a convocação', () => {
+    const { ps, m } = open(2);
+    toNegotiate(ps);
+    ps.forEach((p) => disconnectPlayer(s, p.name));
+    tick(0);
+    expect(s.summon).toBeNull();
+    expect(m).toMatchObject({ target: 4, negotiating: false });
+  });
+  it('rajada de toques respeita o limite por segundo', () => {
+    const { ps } = open(2);
+    toNegotiate(ps);
+    for (let i = 0; i < 40; i++) negotiateTap(s, ps[0].id);
+    expect(s.summon!.negotiation!.meter).toBe(LECTURE_MAX_TAPS_PER_S);
+  });
+  it('quem não chegou não negocia', () => {
+    const { ps } = open(2);
+    inDir(ps[0]); away(ps[1]);
+    tick(SUMMON_CALL_MS);
+    negotiateTap(s, ps[1].id);
+    expect(s.summon!.negotiation!.meter).toBe(0);
+  });
+  it('uma palestra planejada que vence durante a negociação começa depois', () => {
+    const { ps } = open(2);
+    s.summonPlan = [{ minute: 600, kind: 'lecture' }];
+    s.dayElapsedMs = DAY_REAL_MS / 2;
+    toNegotiate(ps);
+    expect(s.summon!.kind).toBe('change');
+    tick(NEGOTIATE_MS);
+    expect(s.summon).toBeNull();
+    tick(0);
+    expect(s.summon!.kind).toBe('lecture');
+  });
+  it('F5 de quem negociava volta sentado na Sala da Diretoria', () => {
+    const { ps } = open(2);
+    toNegotiate(ps);
+    Object.assign(ps[0], { frozen: false, x: MAP.spawn.x, y: MAP.spawn.y });
+    onRejoin(s, ps[0]);
+    expect(isInside(MAP.directorRoom, ps[0].x, ps[0].y)).toBe(true);
+    expect(ps[0].frozen).toBe(true);
   });
 });

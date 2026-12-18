@@ -3,12 +3,13 @@ import {
   ALIGN_TAP_LIFT, ALIGN_TIME_MS, MORAL_ALIGN, MORAL_ALIGN_FAIL, PTS_ALIGN, MORAL_LECTURE_LATE, MORAL_LECTURE_ON_TIME,
   LECTURE_CUT_MS, LECTURE_MAX_TAPS_PER_S, LECTURE_MIN_MS, LECTURE_MS, LECTURE_TAPS_PER_CUT, LECTURE_TAPS_PER_POINT,
   PTS_SUMMON_ARRIVE, PTS_SUMMON_FIRST, PTS_SUMMON_LATE, SUMMON_ALL_CHANCE, SUMMON_CALL_MS, SUMMON_MIN_GAP_MIN,
-  SUMMON_WINDOW_MIN, TILE, TOKEN_TAP_COST,
+  SUMMON_WINDOW_MIN, TILE, TOKEN_TAP_COST, MUDANCINHA_EXTRA, NEGOTIATE_MS, NEGOTIATE_TAPS_FULL, NEGOTIATE_TAPS_HALF, PTS_CHANGE_ARRIVE,
 } from '../shared/constants';
-import { MAP, isInside } from '../shared/map';
+import { MAP, isInside, type Rect } from '../shared/map';
+import type { Mission, SummonKind } from '../shared/types';
 import { minuteOfDay } from './clock';
 import type { AlignmentTexts, EventTemplate } from './content';
-import { addMoral, failAlign, hasMission, onAligned } from './missions';
+import { addMoral, failAlign, hasMission, onAligned, vibeCap } from './missions';
 import type { PlannedSummon, ServerPlayer, ServerState } from './state';
 import { spendTokens } from './tokens';
 
@@ -39,19 +40,21 @@ export function planSummons(s: ServerState, rng: () => number): void {
   s.summonPlan = plan.sort((x, y) => x.minute - y.minute);
 }
 
-/** Lugares distintos dentro da sala de reunião. */
-function seat(i: number): { x: number; y: number } {
-  const r = MAP.meetingRoom;
+/** Sala usada pela convocação: a mudancinha é na Diretoria; o resto na sala de reunião. */
+const roomOf = (kind: SummonKind): Rect => (kind === 'change' ? MAP.directorRoom : MAP.meetingRoom);
+
+/** Lugares distintos dentro de uma sala. */
+function seat(i: number, r: Rect = MAP.meetingRoom): { x: number; y: number } {
   const cols = Math.floor(r.w / TILE) - 1;
   return { x: r.x + TILE * (1 + (i % cols)), y: r.y + TILE * (1 + Math.floor(i / cols) % 3) };
 }
 
 /** Senta na primeira cadeira livre (quem já está sentado mantém a sua). */
-export function sit(s: ServerState, p: ServerPlayer): void {
+export function sit(s: ServerState, p: ServerPlayer, room: Rect = MAP.meetingRoom): void {
   const taken = [...s.players.values()].filter((o) => o !== p && o.frozen).map((o) => `${o.x},${o.y}`);
   let i = 0;
-  while (taken.includes(`${seat(i).x},${seat(i).y}`)) i++;
-  Object.assign(p, seat(i), { frozen: true, freeWalk: false, moving: false, dir: 'up' });
+  while (taken.includes(`${seat(i, room).x},${seat(i, room).y}`)) i++;
+  Object.assign(p, seat(i, room), { frozen: true, freeWalk: false, moving: false, dir: 'up' });
 }
 
 /** Daily: todos os conectados sentados na sala de reunião. */
@@ -120,6 +123,7 @@ export function tickSummons(
     }
     return;
   }
+  if (sm.kind === 'change') { tickChange(s, dtMs, emit); return; }
   const called = sm.calledIds.map((id) => s.players.get(id)).filter((p): p is ServerPlayer => !!p);
   if (sm.phase === 'calling') {
     for (const p of called) {
@@ -159,6 +163,81 @@ export function tickSummons(
     .join(' · ');
   cancelSummon(s);
   emit.banner('🎤 Palestra encerrada', summary || 'Ninguém prestou atenção. Como sempre.');
+}
+
+/** Mudancinha: o time é chamado à Diretoria; negociar (E) enche o medidor; o resultado muda a meta da demanda. */
+export function startChange(s: ServerState, mission: Mission, text: string, emit: SummonEmit): void {
+  const called = [...s.players.values()].filter((p) => p.connected);
+  const extra = mission.type === 'vibe' ? Math.min(vibeCap(s), mission.target + 1) - mission.target : MUDANCINHA_EXTRA;
+  for (const p of called) Object.assign(p, { freeWalk: true, locked: false });
+  s.summon = {
+    kind: 'change', phase: 'calling', calledIds: called.map((p) => p.id), arrivedIds: [], onTimeIds: [],
+    remainingMs: SUMMON_CALL_MS, title: '🔁 Só uma mudancinha…', teamTaps: 0, tapsPerCut: LECTURE_TAPS_PER_CUT, taps: {},
+    callText: text, texts: [text], lectureElapsedMs: 0, align: null,
+    negotiation: { missionId: mission.id, missionTitle: mission.title, extra, meter: 0, full: 0, half: 0 },
+  };
+  emit.banner('🔁 Só uma mudancinha… Todo mundo na Diretoria!', `${text} (+${extra} em "${mission.title}")`);
+}
+
+function tickChange(s: ServerState, dtMs: number, emit: SummonEmit): void {
+  const sm = s.summon!;
+  const neg = sm.negotiation!;
+  if (sm.phase === 'calling') {
+    const called = sm.calledIds.map((id) => s.players.get(id)).filter((p): p is ServerPlayer => !!p);
+    for (const p of called) {
+      if (!p.connected || sm.arrivedIds.includes(p.id)) continue;
+      Object.assign(p, { locked: false, freeWalk: true });
+      if (!isInside(MAP.directorRoom, p.x, p.y)) continue;
+      sm.arrivedIds.push(p.id);
+      sm.onTimeIds.push(p.id);
+      sit(s, p, MAP.directorRoom);
+      emit.points(p.id, PTS_CHANGE_ARRIVE);
+    }
+    sm.remainingMs -= dtMs;
+    const pending = called.filter((p) => p.connected && !sm.arrivedIds.includes(p.id));
+    if (pending.length > 0 && sm.remainingMs > 0) return;
+    // Quem não foi não é punido: volta ao trabalho e fica fora da negociação.
+    for (const p of pending) Object.assign(p, { freeWalk: false });
+    sm.calledIds = [...sm.arrivedIds];
+    if (sm.arrivedIds.length === 0) { resolveChange(s, emit); return; }
+    neg.full = NEGOTIATE_TAPS_FULL * sm.arrivedIds.length;
+    neg.half = NEGOTIATE_TAPS_HALF * sm.arrivedIds.length;
+    Object.assign(sm, { phase: 'negotiate', remainingMs: NEGOTIATE_MS });
+    return;
+  }
+  sm.remainingMs -= dtMs;
+  const alive = sm.arrivedIds.some((id) => s.players.get(id)?.connected);
+  if (neg.meter >= neg.full || sm.remainingMs <= 0 || !alive) resolveChange(s, emit);
+}
+
+/** Aplica o resultado na demanda (só se ainda estiver ativa) e encerra a convocação. */
+function resolveChange(s: ServerState, emit: SummonEmit): void {
+  const sm = s.summon!;
+  const neg = sm.negotiation!;
+  const nobody = sm.arrivedIds.length === 0;
+  const applied = !nobody && neg.meter >= neg.full ? 0 : !nobody && neg.meter >= neg.half ? Math.floor(neg.extra / 2) : neg.extra;
+  const m = s.missions.find((x) => x.id === neg.missionId);
+  if (m) {
+    m.negotiating = false;
+    if (m.status === 'active') { m.mudancinha = true; m.target += applied; }
+  }
+  cancelSummon(s);
+  const name = neg.missionTitle;
+  if (nobody) emit.banner('🔁 Só uma mudancinha…', `Ninguém foi negociar. O escopo de "${name}" cresceu sozinho (+${applied}).`);
+  else if (applied === 0) emit.banner('🤝 Escopo negociado!', `A mudança foi cancelada: "${name}" fica como estava.`);
+  else if (applied < neg.extra) emit.banner('🤝 Escopo reduzido', `Negociaram o possível: "${name}" cresce só +${applied}.`);
+  else emit.banner('😬 Negociação fracassada', `O cliente não cedeu: "${name}" cresce +${applied}.`);
+}
+
+/** Toque em E na negociação: enche o medidor do time. Não gasta tokens. */
+export function negotiateTap(s: ServerState, playerId: string): void {
+  const sm = s.summon;
+  const p = s.players.get(playerId);
+  if (sm?.kind !== 'change' || sm.phase !== 'negotiate' || !sm.negotiation || !p || !p.connected || !sm.arrivedIds.includes(p.id)) return;
+  p.tapTimes = p.tapTimes.filter((t) => t > s.activeMs - 1000 && t <= s.activeMs);
+  if (p.tapTimes.length >= LECTURE_MAX_TAPS_PER_S) return;
+  p.tapTimes.push(s.activeMs);
+  sm.negotiation.meter++;
 }
 
 export function lectureTap(s: ServerState, playerId: string, emit: SummonEmit): void {
@@ -244,7 +323,7 @@ export function onRejoin(s: ServerState, p: ServerPlayer): void {
   }
   if (sm.phase !== 'calling' || sm.arrivedIds.includes(p.id)) {
     p.frozen = false; // não contar o próprio lugar ao escolher assento
-    sit(s, p);
+    sit(s, p, roomOf(sm.kind));
     if (!sm.arrivedIds.includes(p.id)) sm.arrivedIds.push(p.id);
     return;
   }

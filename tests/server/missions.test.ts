@@ -88,19 +88,60 @@ describe('dealMissions', () => {
       const c = s.missions.find((x) => x.type === 'clean')!;
       c.progress = c.target;
       tickMissions(s, 10, () => r, emit);
-      expect(c.mudancinha).toBe(expected);
+      expect(!!c.negotiating).toBe(expected);
     }
   });
-  it('mudancinha em clean sobe o alvo e mantém o progresso', () => {
+  it('mudancinha em clean abre a negociação: meta e progresso ficam como estão', () => {
     players(1);
     dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
     const c = s.missions.find((x) => x.type === 'clean')!;
     onClean(s); onClean(s);
     const target = c.target;
     tickMissions(s, 10, YES, emit);
-    expect(c.mudancinha).toBe(true);
-    expect(c.target).toBe(target + 2);
-    expect(c.progress).toBe(2);
+    expect(c).toMatchObject({ negotiating: true, status: 'active', target, progress: 2, mudancinha: false });
+    expect(emitted.map((e) => e.kind)).toEqual(['mudancinha']);
+  });
+  it('demanda em negociação não fecha nem rola de novo enquanto negocia', () => {
+    players(1);
+    dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+    const c = s.missions.find((x) => x.type === 'clean')!;
+    c.progress = c.target;
+    tickMissions(s, 10, YES, emit);
+    tickMissions(s, 10, YES, emit);
+    expect(c.status).toBe('active');
+    expect(emitted.map((e) => e.kind)).toEqual(['mudancinha']);
+  });
+  it('não rola mudancinha com outra convocação ativa: a demanda espera pronta', () => {
+    players(1);
+    dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+    const c = s.missions.find((x) => x.type === 'clean')!;
+    c.progress = c.target;
+    s.summon = { kind: 'lecture' } as never;
+    tickMissions(s, 10, YES, emit);
+    expect(c.status).toBe('active');
+    expect(c.negotiating).toBeFalsy();
+    expect(emitted).toHaveLength(0);
+    s.summon = null;
+    tickMissions(s, 10, YES, emit);
+    expect(c.negotiating).toBe(true);
+  });
+  it('duas demandas na meta: só uma negocia por vez', () => {
+    players(2);
+    dealMissions(s, templates, () => 0);
+    const [a, b] = s.missions.filter((m) => m.type !== 'vibe');
+    a.progress = a.target; b.progress = b.target;
+    const start = (e: { kind: 'done' | 'failed' | 'mudancinha'; mission: Mission }) => { emitted.push(e); if (e.kind === 'mudancinha') s.summon = { kind: 'change' } as never; };
+    tickMissions(s, 10, YES, start);
+    expect([a.negotiating, b.negotiating].filter(Boolean)).toHaveLength(1);
+    expect([a.status, b.status].sort()).toEqual(['active', 'active']);
+  });
+  it('sem jogador conectado a demanda fecha sem rolar mudancinha', () => {
+    dealMissions(s, [templates[0], templates[3], templates[4]], () => 0);
+    const c = s.missions.find((x) => x.type === 'clean')!;
+    c.progress = c.target;
+    tickMissions(s, 10, YES, emit);
+    expect(c.status).toBe('done');
+    expect(emitted.map((e) => e.kind)).toEqual(['done']);
   });
 });
 
@@ -115,12 +156,13 @@ describe('harvest', () => {
     expect(s.moral).toBe(60);
     expect(emitted.map((e) => e.kind)).toEqual(['done']);
   });
-  it('mudancinha aumenta o alvo em 2 uma única vez', () => {
+  it('depois de negociada, a mudancinha não rola de novo (uma única vez)', () => {
     players(1);
     dealMissions(s, [templates[1], templates[3]], () => 0);
     onHarvest(s); onHarvest(s);
     tickMissions(s, 100, YES, emit);
-    expect(s.missions[0]).toMatchObject({ status: 'active', target: 4, mudancinha: true });
+    expect(s.missions[0]).toMatchObject({ status: 'active', target: 2, negotiating: true, mudancinha: false });
+    Object.assign(s.missions[0], { negotiating: false, mudancinha: true, target: 4 }); // o que a negociação faz
     onHarvest(s); onHarvest(s);
     tickMissions(s, 100, YES, emit);
     expect(s.missions[0].status).toBe('done');
@@ -191,7 +233,7 @@ describe('missão do Laboratório (vibe)', () => {
     v.progress = v.target;
     for (const p of ps.slice(0, 4)) s.lab.runs.set(p.id, { stage: 'done' } as never);
     tickMissions(s, 100, YES, emit);
-    expect(v.target).toBe(4);
+    expect(v).toMatchObject({ negotiating: true, target: 3, status: 'active' });
   });
   it('onVibe soma progresso só na missão vibe', () => {
     players(2);
